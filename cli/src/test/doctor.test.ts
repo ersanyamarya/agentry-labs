@@ -532,6 +532,72 @@ describe("agentry doctor (CLI)", () => {
   });
 });
 
+describe("opencode rules end to end", () => {
+  const TOKEN = "sk-live-0123456789abcdefSECRET";
+  let fx: Fixture;
+  let xdg: string;
+  beforeEach(() => {
+    fx = createFixture();
+    xdg = join(fx.root, "xdg");
+  });
+  afterEach(() => fx.cleanup());
+
+  const doctorJson = () =>
+    fx.run(["doctor", "--json"], {
+      env: { XDG_CONFIG_HOME: xdg, AGENTRY_TEST_UNSET_VAR: "" },
+    });
+  const ids = (stdout: string): string[] =>
+    JSON.parse(stdout).findings.map((item: { id: string }) => item.id);
+
+  test("a bad local entry, an unset variable, a missing instruction file and a literal token are listed, and the token is never printed", () => {
+    writeJson(join(xdg, "opencode", "opencode.json"), {
+      instructions: [join(xdg, "opencode", "gone.md")],
+      mcp: {
+        servers: {
+          nocmd: { type: "local" },
+          unset: {
+            type: "local",
+            command: ["srv"],
+            environment: { K: "{env:AGENTRY_TEST_UNSET_VAR}" },
+          },
+          remote: {
+            type: "remote",
+            url: "https://example.test/mcp",
+            headers: { Authorization: `Bearer ${TOKEN}` },
+          },
+        },
+      },
+    });
+    const json = doctorJson();
+    assert.equal(json.status, 0, json.stderr);
+    const found = ids(json.stdout);
+    for (const id of [
+      "opencode-mcp-invalid",
+      "opencode-unset-env",
+      "opencode-missing-instruction",
+      "opencode-mcp-secret",
+    ]) {
+      assert.ok(found.includes(id), `${id} in ${found.join(", ")}`);
+    }
+    const text = fx.run(["doctor"], { env: { XDG_CONFIG_HOME: xdg } });
+    for (const output of [json, text]) {
+      assert.ok(!(output.stdout + output.stderr).includes(TOKEN));
+      assert.ok(!(output.stdout + output.stderr).includes("0123456789"));
+    }
+  });
+
+  test("without an OpenCode directory the findings are those of a Claude-only setup", () => {
+    writeJson(join(fx.configDir, "settings.json"), {
+      enabledPlugins: { "ghost@mk": true },
+    });
+    // A repo file alone must not switch the OpenCode rules on.
+    writeJson(join(fx.repo, "opencode.json"), { instructions: ["nope.md"] });
+    const { status, stdout, stderr } = doctorJson();
+    assert.equal(status, 0, stderr);
+    assert.deepEqual(ids(stdout), ["plugin-not-installed"]);
+  });
+});
+
 describe("copilot-mcp-secret end to end", () => {
   test("a literal key in Copilot's MCP file is an error, and the raw value is in neither the text nor the JSON output", () => {
     const fx = createFixture();

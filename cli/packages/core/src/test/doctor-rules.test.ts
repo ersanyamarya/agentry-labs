@@ -15,12 +15,14 @@ import type { DoctorContext } from "../doctor-rules.js";
 import { hookRunKey, rules } from "../doctor-rules.js";
 import { createCopilotReader } from "../inventory/copilot.js";
 import { hookId } from "../inventory/hooks.js";
+import { createOpenCodeReader } from "../inventory/opencode.js";
 import { createPaths } from "../paths.js";
 import type {
   CopilotInventory,
   HookEntry,
   HookGroup,
   HookItem,
+  OpenCodeInventory,
   Scope,
   SettingsLayer,
 } from "../types.js";
@@ -108,12 +110,24 @@ const noCopilot: CopilotInventory = {
   trusted: false,
 };
 
+// No OpenCode directory: every OpenCode rule must stay quiet.
+const noOpenCode: OpenCodeInventory = {
+  agents: [],
+  errors: [],
+  instructions: [],
+  mcp: [],
+  present: false,
+  shape: "none",
+  skills: [],
+};
+
 // What the rule asked `line` to find, newest last.
 const needles: string[] = [];
 
 const context = (items: HookItem[]): DoctorContext => ({
   copilot: noCopilot,
   cwd: root,
+  env: {},
   hooks: { items },
   launchctlGetenv: () => "",
   layers: layersOf(items),
@@ -122,6 +136,7 @@ const context = (items: HookItem[]): DoctorContext => ({
     return 7;
   },
   mcp: { servers: [] },
+  opencode: noOpenCode,
   paths: createPaths({
     memoize: true,
     env: { AGENTRY_HOME: home, CLAUDE_CONFIG_DIR: `${home}/.claude` },
@@ -843,6 +858,450 @@ describe("copilot rules", () => {
       rmSync(join(repo, ".trail"), { recursive: true });
       execFileSync("git", ["add", "-f", "graft/INDEX.md"], { cwd: repo });
       assert.deepEqual(run("trail-old-index"), []);
+    });
+  });
+});
+
+describe("opencode rules", () => {
+  let tmp: string;
+  let h: string;
+  let oc: string;
+  let repo: string;
+  beforeEach(() => {
+    tmp = realpathSync(mkdtempSync(join(tmpdir(), "agentry-opencode-rules-")));
+    assert.ok(
+      !tmp.startsWith(realpathSync(homedir())),
+      "TMPDIR must be outside the home directory"
+    );
+    h = join(tmp, "home");
+    oc = join(tmp, "xdg", "opencode");
+    repo = join(h, "ws", "repo");
+    mkdirSync(repo, { recursive: true });
+    mkdirSync(join(h, ".claude"), { recursive: true });
+    execFileSync("git", ["init", "-q"], { cwd: repo });
+  });
+  afterEach(() => rmSync(tmp, { recursive: true, force: true }));
+
+  const write = (file: string, text: string) => {
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, text);
+  };
+  const config = () => join(oc, "opencode.json");
+  const run = (id: string, extra: Partial<DoctorContext> = {}) => {
+    const rule = rules.find((one) => one.id === id);
+    assert.ok(rule, `${id} is registered`);
+    const paths = createPaths({
+      memoize: true,
+      env: {
+        AGENTRY_HOME: h,
+        CLAUDE_CONFIG_DIR: join(h, ".claude"),
+        XDG_CONFIG_HOME: join(tmp, "xdg"),
+      },
+    });
+    return rule.run({
+      ...context([]),
+      ...extra,
+      cwd: repo,
+      line: () => 4,
+      opencode: createOpenCodeReader(paths).read({ cwd: repo }),
+      paths,
+      project: { cwd: repo, root: repo },
+    });
+  };
+  const withOpenCode = (json: unknown) =>
+    write(config(), typeof json === "string" ? json : JSON.stringify(json));
+  const ids = [
+    "opencode-config-invalid",
+    "opencode-mcp-invalid",
+    "opencode-missing-instruction",
+    "opencode-unset-env",
+    "opencode-mcp-secret",
+    "opencode-agent-invalid",
+    "opencode-stale-share",
+  ];
+
+  test("without an OpenCode directory no OpenCode rule fires, whatever the repo holds", () => {
+    write(
+      join(repo, "opencode.json"),
+      JSON.stringify({
+        instructions: ["nope.md"],
+        mcp: { servers: { x: { type: "local" } } },
+      })
+    );
+    for (const id of ids) {
+      assert.deepEqual(run(id), [], id);
+    }
+  });
+
+  test("a clean config gives none", () => {
+    write(join(oc, "rules.md"), "x\n");
+    withOpenCode({
+      instructions: [join(oc, "rules.md"), "docs/*.md", "https://h/x.md"],
+      mcp: {
+        servers: {
+          a: { type: "local", command: ["npx", "-y", "a"] },
+          b: { type: "remote", url: "https://h/mcp" },
+        },
+      },
+    });
+    for (const id of ids) {
+      assert.deepEqual(run(id), [], id);
+    }
+  });
+
+  describe("opencode-config-invalid", () => {
+    test("fires for text that does not parse, naming the file", () => {
+      withOpenCode("{ not json");
+      const [found, ...rest] = run("opencode-config-invalid");
+      assert.equal(rest.length, 0);
+      assert.equal(found?.severity, "warning");
+      assert.equal(found?.file, config());
+      assert.match(found?.message ?? "", /not JSON/);
+      assert.equal(
+        found?.fix,
+        `Fix the JSON in ${config()}; agentry does not write to it until it parses`
+      );
+    });
+
+    test("fires for an array at the root and for a link", () => {
+      withOpenCode("[]");
+      assert.equal(run("opencode-config-invalid").length, 1);
+      rmSync(config());
+      write(join(tmp, "real.json"), "{}");
+      symlinkSync(join(tmp, "real.json"), config());
+      const [found] = run("opencode-config-invalid");
+      assert.match(found?.message ?? "", /link/);
+    });
+
+    test("comments are fine, and a directory without a config gives none", () => {
+      withOpenCode('// note\n{ "instructions": [] }');
+      assert.deepEqual(run("opencode-config-invalid"), []);
+      rmSync(config());
+      mkdirSync(oc, { recursive: true });
+      assert.deepEqual(run("opencode-config-invalid"), []);
+    });
+  });
+
+  describe("opencode-mcp-invalid", () => {
+    test("fires once per bad server and never prints a value", () => {
+      withOpenCode({
+        mcp: {
+          servers: {
+            nocmd: { type: "local", environment: { K: SECRET } },
+            emptyarr: { type: "local", command: [] },
+            nourl: { type: "remote", headers: { A: SECRET } },
+            odd: { type: "websocket", url: "https://h" },
+            good: { type: "local", command: ["x"] },
+          },
+        },
+      });
+      const found = run("opencode-mcp-invalid");
+      assert.deepEqual(found.map((item) => item.message).sort(), [
+        'MCP server "emptyarr" is a local server without a command, so OpenCode cannot start it',
+        'MCP server "nocmd" is a local server without a command, so OpenCode cannot start it',
+        'MCP server "nourl" is a remote server without a url string, so OpenCode cannot start it',
+        'MCP server "odd" has an unknown type (use local or remote), so OpenCode cannot start it',
+      ]);
+      assert.ok(found.every((item) => item.severity === "warning"));
+      assert.ok(!JSON.stringify(found).includes(SECRET));
+      assert.equal(found[0]?.line, 4);
+    });
+
+    test("understands the V1 shape (command string plus args)", () => {
+      withOpenCode({
+        mcp: {
+          ok: { type: "local", command: "npx", args: ["-y", "a"] },
+          bad: { type: "local", command: "" },
+        },
+      });
+      assert.deepEqual(
+        run("opencode-mcp-invalid").map((item) => item.message),
+        [
+          'MCP server "bad" is a local server without a command, so OpenCode cannot start it',
+        ]
+      );
+    });
+  });
+
+  describe("opencode-missing-instruction", () => {
+    test("fires for a missing plain path, resolved like OpenCode", () => {
+      write(join(h, "have.md"), "x\n");
+      withOpenCode({
+        instructions: [
+          "~/gone.md",
+          "~/have.md",
+          join(tmp, "absent.md"),
+          "docs/rules.md",
+          "docs/*.md",
+          "https://h/r.md",
+        ],
+      });
+      const found = run("opencode-missing-instruction");
+      assert.deepEqual(found.map((item) => item.message).sort(), [
+        `Instruction file ${join(tmp, "absent.md")} does not exist (looked for ${join(tmp, "absent.md")})`,
+        `Instruction file docs/rules.md does not exist (looked for ${join(repo, "docs", "rules.md")})`,
+        `Instruction file ~/gone.md does not exist (looked for ${join(h, "gone.md")})`,
+      ]);
+      assert.ok(found.every((item) => item.severity === "warning"));
+      assert.ok(found.every((item) => item.file === config()));
+      assert.equal(found[0]?.fix, "Remove the entry or create the file");
+    });
+
+    test("a relative file that exists in the project is fine", () => {
+      write(join(repo, "docs", "rules.md"), "x\n");
+      withOpenCode({ instructions: ["docs/rules.md"] });
+      assert.deepEqual(run("opencode-missing-instruction"), []);
+    });
+  });
+
+  describe("opencode-unset-env", () => {
+    const servers = {
+      mcp: {
+        servers: {
+          a: {
+            type: "remote",
+            url: "https://h/{env:HOST_VAR}",
+            headers: { Authorization: "Bearer {env:API_TOKEN}" },
+          },
+          b: {
+            type: "local",
+            command: ["npx", "{env:CMD_VAR}"],
+            environment: { K: "{env:SET_VAR}" },
+          },
+          off: {
+            type: "local",
+            command: ["x"],
+            disabled: true,
+            environment: { K: "{env:OFF_VAR}" },
+          },
+        },
+      },
+    };
+
+    test("names the unset variables once per server, skips set ones and disabled servers", () => {
+      withOpenCode(servers);
+      const found = run("opencode-unset-env", {
+        env: { SET_VAR: "1" },
+        platform: "linux",
+      });
+      assert.deepEqual(found.map((item) => item.message).sort(), [
+        'MCP server "a" uses {env:API_TOKEN}, {env:HOST_VAR}, which are not set here, so they expand to nothing',
+        'MCP server "b" uses {env:CMD_VAR}, which is not set here, so it expands to nothing',
+      ]);
+      assert.ok(found.every((item) => item.severity === "warning"));
+      assert.match(
+        found[0]?.fix ?? "",
+        /opencode service set env \w+=<value>, then opencode service restart/
+      );
+    });
+
+    test("on darwin a variable set for launchd counts as set", () => {
+      withOpenCode(servers);
+      const found = run("opencode-unset-env", {
+        env: {},
+        platform: "darwin",
+        launchctlGetenv: (name) => (name === "HOST_VAR" ? "x" : ""),
+      });
+      assert.ok(found.some((item) => !item.message.includes("HOST_VAR")));
+      assert.ok(
+        found.every((item) => !item.message.includes("{env:HOST_VAR}"))
+      );
+      assert.ok(found.some((item) => item.message.includes("{env:API_TOKEN}")));
+    });
+
+    test("fully set gives none", () => {
+      withOpenCode(servers);
+      assert.deepEqual(
+        run("opencode-unset-env", {
+          env: { HOST_VAR: "1", API_TOKEN: "1", CMD_VAR: "1", SET_VAR: "1" },
+        }),
+        []
+      );
+    });
+  });
+
+  describe("opencode-mcp-secret", () => {
+    test("reports a literal token masked and never prints it", () => {
+      withOpenCode({
+        mcp: {
+          servers: {
+            a: {
+              type: "remote",
+              url: "https://h/mcp",
+              headers: { Authorization: `Bearer ${SECRET}` },
+            },
+            b: {
+              type: "local",
+              command: ["npx", "srv"],
+              environment: { API_KEY: SECRET },
+            },
+          },
+        },
+      });
+      const found = run("opencode-mcp-secret");
+      assert.equal(found.length, 2);
+      assert.ok(found.every((item) => item.severity === "warning"));
+      assert.ok(!JSON.stringify(found).includes(SECRET));
+      assert.ok(
+        found.some((item) => item.message.includes("in headers.Authorization"))
+      );
+      assert.ok(
+        found.some((item) => item.message.includes("in environment.API_KEY"))
+      );
+      assert.equal(
+        found[0]?.fix,
+        "Move the value to an environment variable and write {env:NAME} instead"
+      );
+    });
+
+    test("a secret in the url or command is masked too", () => {
+      withOpenCode({
+        mcp: {
+          servers: {
+            u: { type: "remote", url: `https://h/mcp?key=${SECRET}` },
+            c: { type: "local", command: ["srv", "--token", SECRET] },
+          },
+        },
+      });
+      const found = run("opencode-mcp-secret");
+      assert.equal(found.length, 2);
+      assert.ok(!JSON.stringify(found).includes(SECRET));
+    });
+
+    test("{env:...} values are not secrets", () => {
+      withOpenCode({
+        mcp: {
+          servers: {
+            a: {
+              type: "remote",
+              url: "https://h/mcp",
+              headers: { Authorization: "Bearer {env:API_TOKEN}" },
+            },
+            b: {
+              type: "local",
+              command: ["srv"],
+              environment: { API_KEY: "{env:API_KEY}" },
+            },
+          },
+        },
+      });
+      assert.deepEqual(run("opencode-mcp-secret"), []);
+    });
+  });
+
+  describe("opencode-agent-invalid", () => {
+    const agent = (name: string, text: string) =>
+      write(join(oc, "agents", `${name}.md`), text);
+
+    test("a good V2 agent gives none", () => {
+      agent(
+        "good",
+        '---\ndescription: "Does a thing"\nmode: subagent\npermissions:\n  - action: "edit"\n    resource: "*"\n    effect: deny\n---\nBody\n'
+      );
+      assert.deepEqual(run("opencode-agent-invalid"), []);
+    });
+
+    test("no description and V1 fields give one warning for the file", () => {
+      agent(
+        "old",
+        "---\ntools:\n  - Read\ntemperature: 0.2\nmaxSteps: 3\n---\nBody\n"
+      );
+      const [found, ...rest] = run("opencode-agent-invalid");
+      assert.equal(rest.length, 0);
+      assert.equal(found?.severity, "warning");
+      assert.equal(found?.file, join(oc, "agents", "old.md"));
+      assert.match(found?.message ?? "", /no description/);
+      assert.match(
+        found?.message ?? "",
+        /uses tools, temperature, maxSteps, which OpenCode ignores/
+      );
+      assert.ok(found?.fix?.startsWith(`Edit ${found.file}: `));
+    });
+
+    test("each V1 field is flagged", () => {
+      for (const key of [
+        "tools",
+        "permission",
+        "temperature",
+        "top_p",
+        "prompt",
+        "disable",
+        "maxSteps",
+      ]) {
+        agent("v1", `---\ndescription: d\n${key}: x\n---\n`);
+        const [found] = run("opencode-agent-invalid");
+        assert.match(found?.message ?? "", new RegExp(`uses ${key},`), key);
+      }
+    });
+
+    test("frontmatter that never closes or has a stray line is invalid", () => {
+      agent("open", "---\ndescription: d\nBody without a closing marker\n");
+      agent("stray", "---\ndescription: d\njust some words\n---\nBody\n");
+      const found = run("opencode-agent-invalid");
+      assert.equal(found.length, 2);
+      assert.ok(found.every((item) => /not valid YAML/.test(item.message)));
+    });
+  });
+
+  describe("opencode-stale-share", () => {
+    const store = (items: Record<string, unknown>) =>
+      write(
+        createPaths({
+          env: {
+            AGENTRY_HOME: h,
+            CLAUDE_CONFIG_DIR: join(h, ".claude"),
+            XDG_CONFIG_HOME: join(tmp, "xdg"),
+          },
+        }).opencodeShares,
+        JSON.stringify({ version: 1, items })
+      );
+    const entry = (name: string) => join(h, ".claude", "rules", `${name}.md`);
+    const rule = (name: string) => ({
+      path: config(),
+      target: `~/.claude/rules/${name}.md`,
+      sharedAt: "2026-12-01T00:00:00.000Z",
+    });
+
+    test("an intact share gives none", () => {
+      write(entry("a"), "x\n");
+      withOpenCode({ instructions: ["~/.claude/rules/a.md"] });
+      store({ "rule:a": rule("a") });
+      assert.deepEqual(run("opencode-stale-share"), []);
+    });
+
+    test("gone without a reason points at agentry sync", () => {
+      withOpenCode({ instructions: ["~/.claude/rules/a.md"] });
+      store({ "rule:a": rule("a") });
+      const [found, ...rest] = run("opencode-stale-share");
+      assert.equal(rest.length, 0);
+      assert.equal(found?.severity, "info");
+      assert.equal(found?.file, config());
+      assert.match(found?.message ?? "", /rule share "a" is gone/);
+      assert.equal(found?.fix, "agentry sync --to opencode");
+    });
+
+    test("changed explains that unshare refuses it", () => {
+      write(entry("a"), "x\n");
+      withOpenCode({ instructions: [] });
+      store({ "rule:a": rule("a") });
+      const [found] = run("opencode-stale-share");
+      assert.match(found?.message ?? "", /rule share "a" is changed/);
+      assert.equal(
+        found?.fix,
+        "Edited outside agentry; agentry opencode unshare refuses it, remove it by hand if you want it gone"
+      );
+    });
+
+    test("gone with a reason says sync will not act", () => {
+      const file = join(oc, "agents", "x.md");
+      write(file, "edited by hand\n");
+      store({
+        "agent:x": { path: file, sha256: "0".repeat(64), sharedAt: "t" },
+      });
+      const [found] = run("opencode-stale-share");
+      assert.equal(found?.file, file);
+      assert.match(found?.message ?? "", /agent share "x" is gone/);
+      assert.match(found?.fix ?? "", / agentry sync will not act on it$/);
     });
   });
 });

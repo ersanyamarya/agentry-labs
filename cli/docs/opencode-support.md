@@ -401,7 +401,7 @@ Acceptance:
 
 ### Phase 4, setup, doctor and sync
 
-**Status:** setup implemented (`scripts/setup.sh` `opencode` part, `scripts/lib/opencode-global.mjs`, `apply-global.mjs --opencode` and `--remove --part opencode`; no `global/opencode/` folder shipped). Sync implemented (`share-drift.ts`, `sync-command.ts`, `agentry sync [--to copilot,opencode] [--dry-run] [--yes] [--json]`: it refreshes or removes existing shares and never shares new items). The `Target` seam above was not built: sync is two branches over the existing engines (`createCopilotShare`, `createOpenCodeShare`). Doctor is not done yet.
+**Status:** setup implemented (`scripts/setup.sh` `opencode` part, `scripts/lib/opencode-global.mjs`, `apply-global.mjs --opencode` and `--remove --part opencode`; no `global/opencode/` folder shipped). Sync implemented (`share-drift.ts`, `sync-command.ts`, `agentry sync [--to copilot,opencode] [--dry-run] [--yes] [--json]`: it refreshes or removes existing shares and never shares new items). The `Target` seam above was not built: sync is two branches over the existing engines (`createCopilotShare`, `createOpenCodeShare`). Doctor implemented (`doctor-rules.ts`: `opencode-config-invalid`, `opencode-mcp-invalid`, `opencode-missing-instruction`, `opencode-unset-env`, `opencode-mcp-secret`, `opencode-agent-invalid` (warnings) and `opencode-stale-share` (info); all advice only, none is in `fix-rules.ts`). The service environment is not read: agentry never spawns `opencode`, so `opencode-unset-env` checks the shell environment and, on macOS, `launchctl getenv`, not `opencode service set env`.
 
 Deliverables:
 

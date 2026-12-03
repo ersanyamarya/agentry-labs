@@ -778,6 +778,24 @@ describe("copilot rules", () => {
   });
 });
 
+describe("opencode rules", () => {
+  test("opencode-agent-invalid and opencode-stale-share have no automatic fix", async () => {
+    const fixes = createFixes();
+    assert.equal(fixes["opencode-agent-invalid"], undefined);
+    assert.equal(fixes["opencode-stale-share"], undefined);
+    // Through agentry fix: the finding is listed as having no fix and the file stays as it was.
+    const agent = join(home, ".config", "opencode", "agents", "bad.md");
+    const original = "---\ntools: Read\n---\nBody\n";
+    put(agent, original);
+    const { fix, output } = setup();
+    await fix.run({ path: repo, yes: true });
+    assert.equal(readFileSync(agent, "utf8"), original, output());
+    assert.match(output(), /\[opencode-agent-invalid\]/);
+    assert.match(output(), /no automatic fix/);
+    assert.match(output(), /Nothing to apply/);
+  });
+});
+
 describe("copilot-dup-hook", () => {
   const ch = () => join(home, ".copilot");
   const userHook = () => join(ch(), "hooks", "u.json");

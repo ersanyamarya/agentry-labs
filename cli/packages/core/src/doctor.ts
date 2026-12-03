@@ -19,6 +19,7 @@ import { settingsLayers, uniqueErrors } from "./inventory/common.js";
 import { createCopilotReader } from "./inventory/copilot.js";
 import { createHooksReader } from "./inventory/hooks.js";
 import { createMcpReader } from "./inventory/mcp.js";
+import { createOpenCodeReader } from "./inventory/opencode.js";
 import { createPluginsReader } from "./inventory/plugins.js";
 import { createSkillsReader } from "./inventory/skills.js";
 import type { Paths } from "./paths.js";
@@ -75,6 +76,7 @@ export const createDoctor = (
   const hooksReader = createHooksReader(paths);
   const pluginsReader = createPluginsReader(paths);
   const copilotReader = createCopilotReader(paths);
+  const opencodeReader = createOpenCodeReader(paths);
 
   const executable = (file: string): boolean => {
     try {
@@ -126,11 +128,14 @@ export const createDoctor = (
     const hookResult = hooksReader.read({ cwd: start });
     const pluginResult = pluginsReader.read({ cwd: start });
     const copilot = copilotReader.read({ cwd: start });
+    const opencode = opencodeReader.read({ cwd: start });
     const layers = settingsLayers(paths, start, readErrors);
     const project = { cwd: start, root: paths.projectRoot(start) };
     const ctx: DoctorContext = {
       copilot,
       cwd: start,
+      env,
+      opencode,
       paths,
       platform,
       project,
@@ -182,6 +187,8 @@ export const createDoctor = (
         ...pluginResult.errors,
         // Without a Copilot home nothing of Copilot applies, so its (repo file) read errors stay out of the report.
         ...(copilot.present ? copilot.errors : []),
+        // Likewise without an OpenCode config directory.
+        ...(opencode.present ? opencode.errors : []),
         ...readErrors,
         ...ruleErrors,
       ]),

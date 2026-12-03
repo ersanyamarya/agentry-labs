@@ -6,6 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
+import { frontmatter } from "./agents.js";
 import { isObject, list, readJson } from "./inventory/common.js";
 import { copilotHookEntries, copilotHookFiles } from "./inventory/copilot.js";
 import { hookId } from "./inventory/hooks.js";
@@ -18,13 +19,20 @@ import {
   maskUrl,
   maskValue,
 } from "./mask.js";
+import {
+  findEntry,
+  opencodeConfigFile,
+  readOpenCodeConfig,
+} from "./opencode-mcp.js";
 import type { Paths } from "./paths.js";
+import { opencodeDrift } from "./share-drift.js";
 import type {
   CopilotInventory,
   Finding,
   HookGroup,
   HookItem,
   McpServerItem,
+  OpenCodeInventory,
   PluginInstall,
   PluginItem,
   SettingsLayer,
@@ -37,12 +45,16 @@ export interface DoctorContext {
   /** What GitHub Copilot loads here; every Copilot rule returns nothing when `copilot.present` is false. */
   copilot: CopilotInventory;
   cwd: string;
+  /** The process environment, for rules that check a variable is set. */
+  env: NodeJS.ProcessEnv;
   hooks: { items: HookItem[] };
   launchctlGetenv: (name: string) => string;
   layers: SettingsLayer[];
   /** The (skip+1)th line (1-based) of `file` that contains `needle`, or undefined. */
   line: (file: string, needle: string, skip?: number) => number | undefined;
   mcp: { servers: McpServerItem[] };
+  /** What OpenCode loads here; every OpenCode rule returns nothing when `opencode.present` is false. */
+  opencode: OpenCodeInventory;
   paths: Paths;
   platform: NodeJS.Platform;
   plugins: { items: PluginItem[] };
@@ -1239,6 +1251,393 @@ const copilotCannotSee: Rule = {
   },
 };
 
+// ---- OpenCode ----
+//
+// Every rule here returns [] when `opencode.present` is false (no OpenCode config directory).
+// Facts and the rule list: cli/docs/opencode-support.md.
+
+const opencodeConfigInvalid: Rule = {
+  id: "opencode-config-invalid",
+  run: ({ opencode, paths }) => {
+    if (!opencode.present) {
+      return [];
+    }
+    const file = opencodeConfigFile(paths);
+    const { error } = readOpenCodeConfig(file);
+    if (error === undefined) {
+      return [];
+    }
+    return [
+      finding(
+        "opencode-config-invalid",
+        "warning",
+        error === "notRegular"
+          ? `${file} is a link or not a regular file, so OpenCode settings in it are not read or changed by agentry`
+          : `${file} is not JSON (comments allowed) with an object at the top level`,
+        file,
+        {
+          fix: `Fix the JSON in ${file}; agentry does not write to it until it parses`,
+        }
+      ),
+    ];
+  },
+};
+
+// What is wrong with one raw MCP entry, in words that never include a value; undefined when it is fine.
+const opencodeMcpProblem = (entry: unknown): string | undefined => {
+  if (!isObject(entry)) {
+    return "is not an object";
+  }
+  const { type } = entry;
+  if (type !== undefined && type !== "local" && type !== "remote") {
+    return "has an unknown type (use local or remote)";
+  }
+  const remote = type === "remote" || (type === undefined && "url" in entry);
+  if (remote) {
+    return typeof entry.url === "string" && entry.url !== ""
+      ? undefined
+      : "is a remote server without a url string";
+  }
+  const { command } = entry;
+  const ok = Array.isArray(command)
+    ? typeof command[0] === "string" && command[0] !== ""
+    : typeof command === "string" && command !== "";
+  return ok ? undefined : "is a local server without a command";
+};
+
+const opencodeMcpInvalid: Rule = {
+  id: "opencode-mcp-invalid",
+  run: ({ opencode, line }) => {
+    if (!opencode.present) {
+      return [];
+    }
+    return [...new Set(opencode.mcp.map((server) => server.source))].flatMap(
+      (file) => {
+        const { json } = readOpenCodeConfig(file);
+        return opencode.mcp
+          .filter((server) => server.source === file)
+          .flatMap((server) => {
+            const found = findEntry(json, server.name);
+            const problem = found ? opencodeMcpProblem(found.entry) : undefined;
+            return problem === undefined
+              ? []
+              : [
+                  finding(
+                    "opencode-mcp-invalid",
+                    "warning",
+                    `MCP server "${server.name}" ${problem}, so OpenCode cannot start it`,
+                    file,
+                    {
+                      line: line(file, `"${server.name}"`),
+                      fix: `Edit the "${server.name}" entry in ${file}: a local server needs a command, a remote one a url`,
+                    }
+                  ),
+                ];
+          });
+      }
+    );
+  },
+};
+
+const opencodeMissingInstruction: Rule = {
+  id: "opencode-missing-instruction",
+  run: ({ opencode, paths, project, line }) => {
+    if (!opencode.present) {
+      return [];
+    }
+    const repoConfig = [
+      join(project.root, ".opencode", "opencode.json"),
+      join(project.root, ".opencode", "opencode.jsonc"),
+      join(project.root, "opencode.json"),
+      join(project.root, "opencode.jsonc"),
+    ].find(existsSync);
+    return opencode.instructions.flatMap((item) => {
+      const plain =
+        item.source === "config" &&
+        !/^https?:\/\//i.test(item.file) &&
+        !/[*?]/.test(item.file);
+      if (!plain) {
+        return [];
+      }
+      const target = item.file.startsWith("~/")
+        ? join(paths.home, item.file.slice(2))
+        : resolve(project.root, item.file);
+      const file =
+        item.scope === "user" ? opencodeConfigFile(paths) : repoConfig;
+      if (existsSync(target) || file === undefined) {
+        return [];
+      }
+      return [
+        finding(
+          "opencode-missing-instruction",
+          "warning",
+          `Instruction file ${item.file} does not exist (looked for ${target})`,
+          file,
+          {
+            line: line(file, JSON.stringify(item.file)),
+            fix: "Remove the entry or create the file",
+          }
+        ),
+      ];
+    });
+  },
+};
+
+// The raw entry of each MCP server, for the two rules below: the inventory's copy is masked, which could hide a reference.
+const opencodeRawServers = (
+  opencode: OpenCodeInventory
+): {
+  entry: Record<string, unknown>;
+  file: string;
+  name: string;
+  disabled: boolean;
+}[] =>
+  [...new Set(opencode.mcp.map((server) => server.source))].flatMap((file) => {
+    const { json } = readOpenCodeConfig(file);
+    return opencode.mcp
+      .filter((server) => server.source === file)
+      .flatMap((server) => {
+        const found = findEntry(json, server.name);
+        return found && isObject(found.entry)
+          ? [
+              {
+                entry: found.entry,
+                file,
+                name: server.name,
+                disabled: server.disabled,
+              },
+            ]
+          : [];
+      });
+  });
+
+const OC_REF = /\{env:([A-Za-z_][A-Za-z0-9_]*)\}/g;
+
+// Every string OpenCode substitutes {env:VAR} in: environment (or env), headers, url, command and args.
+const opencodeTexts = (entry: Record<string, unknown>): string[] => {
+  const strings = (value: unknown): string[] =>
+    Object.values(isObject(value) ? value : {}).filter(
+      (item): item is string => typeof item === "string"
+    );
+  const { command } = entry;
+  return [
+    ...strings(entry.environment),
+    ...strings(entry.env),
+    ...strings(entry.headers),
+    ...(typeof entry.url === "string" ? [entry.url] : []),
+    ...(typeof command === "string" ? [command] : []),
+    ...list(command),
+    ...list(entry.args),
+  ].filter((item): item is string => typeof item === "string");
+};
+
+const opencodeUnsetEnv: Rule = {
+  id: "opencode-unset-env",
+  run: ({ opencode, env, platform, launchctlGetenv, line }) => {
+    if (!opencode.present) {
+      return [];
+    }
+    return opencodeRawServers(opencode)
+      .filter((server) => !server.disabled)
+      .flatMap(({ entry, file, name }) => {
+        const unset = new Set<string>();
+        for (const text of opencodeTexts(entry)) {
+          for (const [, variable] of text.matchAll(OC_REF)) {
+            const set =
+              Boolean(env[variable]) ||
+              (platform === "darwin" && Boolean(launchctlGetenv(variable)));
+            if (variable !== undefined && !set) {
+              unset.add(variable);
+            }
+          }
+        }
+        if (unset.size === 0) {
+          return [];
+        }
+        const vars = [...unset];
+        return [
+          finding(
+            "opencode-unset-env",
+            "warning",
+            `MCP server "${name}" uses ${vars.map((variable) => `{env:${variable}}`).join(", ")}, which ${vars.length === 1 ? "is" : "are"} not set here, so ${vars.length === 1 ? "it expands" : "they expand"} to nothing`,
+            file,
+            {
+              line: line(file, `"${name}"`),
+              fix: `export ${vars.join(", ")} in your shell profile for the CLI; for the desktop service run opencode service set env ${vars[0]}=<value>, then opencode service restart`,
+            }
+          ),
+        ];
+      });
+  },
+};
+
+const opencodeMcpSecret: Rule = {
+  id: "opencode-mcp-secret",
+  run: ({ opencode, line }) => {
+    if (!opencode.present) {
+      return [];
+    }
+    const unref = (text: string): string => text.replace(OC_REF, "${$1}");
+    const mapStrings = (value: unknown): Record<string, unknown> =>
+      Object.fromEntries(
+        Object.entries(isObject(value) ? value : {}).map(([key, item]) => [
+          key,
+          typeof item === "string" ? unref(item) : item,
+        ])
+      );
+    return opencodeRawServers(opencode).flatMap(({ entry, file, name }) => {
+      const { command } = entry;
+      const words = [
+        ...(typeof command === "string" ? [command] : list(command)),
+        ...(typeof command === "string" ? list(entry.args) : []),
+      ].map((word) => (typeof word === "string" ? unref(word) : word));
+      const normalized: Record<string, unknown> = {
+        url: typeof entry.url === "string" ? unref(entry.url) : undefined,
+        headers: mapStrings(entry.headers),
+        env: mapStrings(
+          isObject(entry.environment) ? entry.environment : entry.env
+        ),
+        args: words,
+      };
+      return secretSpots(normalized).map(({ where, masked }) => {
+        const label = where
+          .replace(/^env\./, "environment.")
+          .replace(/^args\[/, "command[");
+        return finding(
+          "opencode-mcp-secret",
+          "warning",
+          `MCP server "${name}" has a literal secret in ${label} (${shown(masked)})`,
+          file,
+          {
+            line: line(file, `"${name}"`),
+            fix: "Move the value to an environment variable and write {env:NAME} instead",
+          }
+        );
+      });
+    });
+  },
+};
+
+// Fields of the old (V1) agent format that OpenCode ignores in a V2 agent file (agentry writes `permissions`, plural).
+const OC_V1_AGENT_FIELDS = [
+  "tools",
+  "permission",
+  "temperature",
+  "top_p",
+  "prompt",
+  "disable",
+  "maxSteps",
+];
+
+// Frontmatter that opens with --- but never closes, or has a line that is neither `key: value`, a list item, an indented
+// continuation nor a comment. The parser agentry uses is lenient, so this is a shape check, not a full YAML parse.
+const frontmatterMalformed = (text: string): boolean => {
+  if (!/^---\r?\n/.test(text)) {
+    return false;
+  }
+  const match = text.match(/^---\r?\n([\s\S]*?)\r?\n---/);
+  if (!match) {
+    return true;
+  }
+  return (match[1] as string)
+    .split(/\r?\n/)
+    .some(
+      (line) =>
+        !/^(\s*|\s*#.*|[A-Za-z_][\w-]*\s*:(\s.*)?|-\s.*|\s+\S.*)$/.test(line)
+    );
+};
+
+const opencodeAgentInvalid: Rule = {
+  id: "opencode-agent-invalid",
+  run: ({ opencode, line }) => {
+    if (!opencode.present) {
+      return [];
+    }
+    return opencode.agents
+      .filter((agent) => agent.scope === "user")
+      .flatMap((agent) => {
+        let text: string;
+        try {
+          text = readFileSync(agent.source, "utf8");
+        } catch {
+          return [];
+        }
+        const fields = frontmatter(text);
+        const problems: string[] = [];
+        const fixes: string[] = [];
+        if (frontmatterMalformed(text)) {
+          problems.push("its frontmatter is not valid YAML");
+          fixes.push("fix the frontmatter");
+        }
+        if (!fields.description?.trim()) {
+          problems.push("it has no description");
+          fixes.push("add a description");
+        }
+        const old = OC_V1_AGENT_FIELDS.filter((key) =>
+          Object.hasOwn(fields, key)
+        );
+        if (old.length > 0) {
+          problems.push(
+            `it uses ${old.join(", ")}, which OpenCode ignores in a V2 agent file`
+          );
+          fixes.push(`replace ${old.join(", ")} with their V2 equivalents`);
+        }
+        return problems.length === 0
+          ? []
+          : [
+              finding(
+                "opencode-agent-invalid",
+                "warning",
+                `OpenCode agent "${agent.name}": ${problems.join("; ")}`,
+                agent.source,
+                {
+                  line: line(agent.source, "---"),
+                  fix: `Edit ${agent.source}: ${fixes.join("; ")}`,
+                }
+              ),
+            ];
+      });
+  },
+};
+
+const STALE_SHARE_MESSAGE = {
+  gone: "its Claude original no longer exists",
+  outdated: "sharing the Claude original now would write something different",
+  changed: "it was edited or removed outside agentry",
+} as const;
+
+// Advice only: `agentry sync --to opencode` refreshes or removes the share, and the drift module says when it cannot.
+const opencodeStaleShare: Rule = {
+  id: "opencode-stale-share",
+  run: ({ opencode, paths }) => {
+    if (!opencode.present) {
+      return [];
+    }
+    return opencodeDrift(paths)
+      .filter((item) => item.drift !== "ok")
+      .map((item) => {
+        const state = item.drift as keyof typeof STALE_SHARE_MESSAGE;
+        const file =
+          item.kind === "agent"
+            ? join(paths.opencodeDir, "agents", `${item.name}.md`)
+            : opencodeConfigFile(paths);
+        const fix =
+          item.drift === "changed"
+            ? "Edited outside agentry; agentry opencode unshare refuses it, remove it by hand if you want it gone"
+            : item.why === undefined
+              ? "agentry sync --to opencode"
+              : `${item.why} agentry sync will not act on it`;
+        return finding(
+          "opencode-stale-share",
+          "info",
+          `OpenCode ${item.kind} share "${item.name}" is ${item.drift}: ${STALE_SHARE_MESSAGE[state]}${item.drift === "changed" && item.why !== undefined ? ` (${item.why})` : ""}`,
+          file,
+          { fix }
+        );
+      });
+  },
+};
+
 export const rules: Rule[] = [
   dupPluginScope,
   dupSkillName,
@@ -1262,4 +1661,11 @@ export const rules: Rule[] = [
   copilotUntrustedHooks,
   copilotDupHook,
   copilotCannotSee,
+  opencodeConfigInvalid,
+  opencodeMcpInvalid,
+  opencodeMissingInstruction,
+  opencodeUnsetEnv,
+  opencodeMcpSecret,
+  opencodeAgentInvalid,
+  opencodeStaleShare,
 ];
