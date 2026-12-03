@@ -40,7 +40,7 @@ their `exports` point at TypeScript source. They reach the tarball only by being
 - Tests sit with the package whose code they import: `packages/core/src/test/` (in-process lib tests), `packages/tui/src/test/` (`tui-*.test.ts`, helper `helpers/tui.tsx`), `src/test/` (tests that spawn the CLI: router, scan, shelf and the other command tests, `tui-pty`, `tui-loader`)
 - `src/test/helpers/`: shared by every package's tests: `fixture.ts` and `fake-claude.ts` build temp HOME and project dirs, `paths.ts` locates the CLI root and bin, `build.ts` is the vitest globalSetup, `pty-run.py` drives the TUI in a pty
 - `vitest.config.ts` (projects `cli`, `core`, `tui`), `tsconfig.base.json` (shared options, `noEmit`) extended by each `tsconfig.json`, `biome.jsonc` covers all packages
-- `docs/`: design docs; `claude-config-sources.md` and `copilot-config-sources.md` are the specs for the inventory readers; `web-ui-design.md` is the web UI spec
+- `docs/`: design docs; `claude-config-sources.md` and `copilot-config-sources.md` are the specs for the inventory readers; `opencode-support.md` is the OpenCode sharing design and phase plan; `web-ui-design.md` is the web UI spec
 - `dist/`, `node_modules/`: generated, git-ignored
 
 ## Conventions
