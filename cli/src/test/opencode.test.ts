@@ -7,6 +7,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
+import { parseJsonc } from "@agentry/core/jsonc-edit";
 import { afterEach, beforeEach, describe, test } from "vitest";
 import { createFixture, type Fixture } from "./helpers/fixture.js";
 
@@ -119,8 +120,9 @@ describe("agentry opencode status", () => {
   });
 
   test("rejects unknown actions and arguments", () => {
-    assert.equal(opencode(["share", "x"], withConfig()).status, 2);
+    assert.equal(opencode(["frobnicate"], withConfig()).status, 2);
     assert.equal(opencode(["status", "extra"], withConfig()).status, 2);
+    assert.equal(opencode(["share"], withConfig()).status, 2);
   });
 
   test("writes nothing", () => {
@@ -147,5 +149,119 @@ describe("agentry opencode status", () => {
     const result = opencode(["status", "--json"], env);
     assert.equal(result.status, 0, result.stderr);
     assert.deepEqual(snapshot(xdg), before);
+  });
+});
+
+describe("agentry opencode share", () => {
+  const shareConfig = () => {
+    const xdg = join(fx.root, "xdg");
+    put(
+      join(xdg, "opencode", "opencode.jsonc"),
+      `{
+  // a comment agentry keeps
+  "mcp": { "servers": {} }
+}
+`
+    );
+    return xdg;
+  };
+
+  test("shares an MCP server, reports it, and unshare restores the bytes", () => {
+    const xdg = shareConfig();
+    const env = { XDG_CONFIG_HOME: xdg };
+    const file = join(xdg, "opencode", "opencode.jsonc");
+    const before = readFileSync(file, "utf8");
+    const shared = opencode(
+      ["share", "missing", "--kind", "mcp", "--yes"],
+      env
+    );
+    assert.equal(shared.status, 0, shared.stderr);
+    assert.match(shared.stdout, /Shared the MCP server missing/);
+    const text = readFileSync(file, "utf8");
+    assert.match(text, /"missing"/);
+    assert.match(text, /\/\/ a comment agentry keeps/);
+    assert.deepEqual(
+      (parseJsonc(text) as { mcp: { servers: Record<string, unknown> } }).mcp
+        .servers.missing,
+      { type: "local", command: ["y"] }
+    );
+    const state = JSON.parse(opencode(["status", "--json"], env).stdout);
+    assert.equal(
+      state.items.find(
+        (item: { kind: string; name: string }) =>
+          item.kind === "mcp" && item.name === "missing"
+      ).state,
+      "shared"
+    );
+    const un = opencode(["unshare", "missing", "--yes"], env);
+    assert.equal(un.status, 0, un.stderr);
+    assert.equal(readFileSync(file, "utf8"), before);
+  });
+
+  test("a preview writes nothing", () => {
+    const xdg = shareConfig();
+    const file = join(xdg, "opencode", "opencode.jsonc");
+    const before = readFileSync(file, "utf8");
+    const result = opencode(["share", "missing", "--dry-run"], {
+      XDG_CONFIG_HOME: xdg,
+    });
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(readFileSync(file, "utf8"), before);
+    assert.match(result.stdout, /share the MCP server missing/);
+  });
+
+  test("--json needs --yes or --dry-run", () => {
+    const result = opencode(["share", "missing", "--json"], {
+      XDG_CONFIG_HOME: shareConfig(),
+    });
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--json needs --yes or --dry-run/);
+  });
+
+  test("the JSON output carries the action and result", () => {
+    const xdg = shareConfig();
+    const result = opencode(
+      ["share", "missing", "--kind", "mcp", "--yes", "--json"],
+      { XDG_CONFIG_HOME: xdg }
+    );
+    assert.equal(result.status, 0, result.stderr);
+    const body = JSON.parse(result.stdout);
+    assert.equal(body.action, "share");
+    assert.equal(body.ok, true);
+    assert.equal(body.kind, "mcp");
+    assert.equal(body.name, "missing");
+    assert.ok(body.output.some((line: string) => line.includes("Shared")));
+  });
+
+  test("rejects --kind other than mcp and --yes with --dry-run", () => {
+    const xdg = shareConfig();
+    assert.equal(
+      opencode(["share", "missing", "--kind", "skill", "--yes"], {
+        XDG_CONFIG_HOME: xdg,
+      }).status,
+      2
+    );
+    assert.equal(
+      opencode(["share", "missing", "--yes", "--dry-run"], {
+        XDG_CONFIG_HOME: xdg,
+      }).status,
+      2
+    );
+  });
+
+  test("refuses a server that is not in Claude's user servers", () => {
+    const result = opencode(["share", "absent", "--yes"], {
+      XDG_CONFIG_HOME: shareConfig(),
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /No MCP server absent/);
+  });
+
+  test("unshare of an unshared server is a no-op", () => {
+    const result = opencode(["unshare", "missing", "--yes"], {
+      XDG_CONFIG_HOME: shareConfig(),
+    });
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /not shared/);
   });
 });

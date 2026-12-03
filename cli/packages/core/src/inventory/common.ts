@@ -17,6 +17,14 @@ export const isObject = (value: unknown): value is Record<string, unknown> =>
 export const list = (value: unknown): unknown[] =>
   Array.isArray(value) ? value : [];
 
+/** An object under an MCP block that looks like a server, not a config block such as OpenCode's `timeout`. */
+export const looksLikeMcpServer = (value: unknown): boolean =>
+  isObject(value) &&
+  (typeof value.type === "string" ||
+    typeof value.url === "string" ||
+    typeof value.command === "string" ||
+    Array.isArray(value.command));
+
 // Node's JSON.parse message quotes the file's text, which may hold a secret, so it is never passed on.
 // `T` is what the caller expects to find; the parsed value is not validated against it, so narrow with isObject/list.
 export const readJson = <T = unknown>(

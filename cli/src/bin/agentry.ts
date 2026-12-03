@@ -92,7 +92,10 @@ Commands:
                                       Turn "Copilot in this repo" on or off (trustedFolders in Copilot's config.json), so
                                       Copilot runs the repo's hooks and MCP servers. --json needs --yes or --dry-run
   opencode status [--json]            Show what OpenCode loads for this folder (instructions, MCP servers, agents and
-                                      skills) and which Claude user items it reads natively; read-only.
+                                      skills) and which Claude user items it reads natively or shares.
+  opencode share <server> [--kind mcp] [--dry-run] [--yes] [--json]
+                                      Share a Claude user MCP server with OpenCode for all projects; unshare takes it
+                                      back. Sharing a skill is unnecessary: OpenCode reads ~/.claude/skills already.
                                       OpenCode not found: exit 1
   tui                                 Open the terminal UI (needs a terminal); a bare agentry in a terminal opens it too
   ui [--port <n>] [--no-open]         Serve the web UI on 127.0.0.1 behind a one-time token and open it in the browser
@@ -221,7 +224,10 @@ const SHELF_USAGE =
 const COPILOT_USAGE =
   "Usage: agentry copilot status [--json] | share <name> [--kind skill|agent|rule|mcp] [--dry-run] [--yes] [--json] | unshare <name> [--kind ...] [--dry-run] [--yes] [--json] | trust [path] [--dry-run] [--yes] [--json] | untrust [path] [--dry-run] [--yes] [--json]\nSharing applies to all projects; trust is for one repo. Nothing is written without a preview and a confirmation (or --yes).";
 
-const OPENCODE_USAGE = "Usage: agentry opencode status [--json]";
+const OPENCODE_USAGE =
+  "Usage: agentry opencode status [--json] | share <server> [--kind mcp] [--dry-run] [--yes] [--json] | unshare <server> [--dry-run] [--yes] [--json]";
+
+const OPENCODE_ACTIONS = ["status", "share", "unshare"] as const;
 
 const COPILOT_ACTIONS = [
   "status",
@@ -354,13 +360,31 @@ const runCopilot = (
   });
 };
 
-const runOpenCode = (args: string[], { json }: Values): number => {
-  const [action, ...extra] = args;
-  if (action !== "status" || extra.length > 0) {
+const runOpenCode = (
+  args: string[],
+  { json, kind, yes, "dry-run": dryRun }: Values
+): number | Promise<number> => {
+  const [action, name, ...extra] = args;
+  const known = OPENCODE_ACTIONS.find((item) => item === action);
+  const needsName = known === "share" || known === "unshare";
+  if (
+    !known ||
+    extra.length > 0 ||
+    (known === "status" && name !== undefined) ||
+    (needsName && !name) ||
+    (kind !== undefined && !needsName)
+  ) {
     console.error(OPENCODE_USAGE);
     return 2;
   }
-  return createOpenCodeCommand(createPaths()).run({ action, json });
+  return createOpenCodeCommand(createPaths()).run({
+    action: known,
+    name,
+    kind,
+    json,
+    yes,
+    dryRun,
+  });
 };
 
 const runBackups = async (

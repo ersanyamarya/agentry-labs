@@ -74,6 +74,8 @@ export type ShareState =
 
 /** What agentry recorded for one share: a link's target or a generated file's sha256. */
 export interface ShareRecord {
+  /** OpenCode MCP: the containers (objects) a share created, so unshare removes only those. */
+  created?: string[][];
   path: string;
   sha256?: string;
   sharedAt: string;
@@ -162,6 +164,12 @@ export const parseShareStore = (text: string | undefined): ShareStore => {
           sharedAt: value.sharedAt,
           ...(typeof value.target === "string" && { target: value.target }),
           ...(typeof value.sha256 === "string" && { sha256: value.sha256 }),
+          ...(Array.isArray(value.created) &&
+            value.created.every(
+              (item) =>
+                Array.isArray(item) &&
+                item.every((part) => typeof part === "string")
+            ) && { created: value.created as string[][] }),
         };
       }
     }
@@ -184,11 +192,18 @@ export const readShareStore = (
 // What setup.sh recorded in its install manifest (read only): file paths (resolved) and MCP server names it added.
 export const readSetupOwned = (
   paths: Pick<Paths, "installManifest">
-): { files: Set<string>; mcp: Set<string>; copilotMcp: Set<string> } => {
+): {
+  files: Set<string>;
+  mcp: Set<string>;
+  copilotMcp: Set<string>;
+  opencodeMcp: Set<string>;
+} => {
   const files = new Set<string>();
   const mcp = new Set<string>();
   // Only setup's copilot part writes <ch>/mcp-config.json; its other parts' names are Claude servers.
   const copilotMcp = new Set<string>();
+  // Only setup's opencode part writes <oc>/opencode.json(c).
+  const opencodeMcp = new Set<string>();
   try {
     const json: unknown = JSON.parse(
       readFileSync(paths.installManifest, "utf8")
@@ -209,13 +224,16 @@ export const readSetupOwned = (
           if (partName === "copilot") {
             copilotMcp.add(name);
           }
+          if (partName === "opencode") {
+            opencodeMcp.add(name);
+          }
         }
       }
     }
   } catch {
     // no manifest (setup never ran) or not JSON: nothing is setup's
   }
-  return { files, mcp, copilotMcp };
+  return { files, mcp, copilotMcp, opencodeMcp };
 };
 
 // <ch>/... for a kind and name; the share's location whether or not it exists. MCP has no file of its own.

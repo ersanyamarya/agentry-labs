@@ -1691,7 +1691,7 @@ export const en = {
         `${file} could not be edited safely (${why}); not touching it.`,
     },
   },
-  // What OpenCode loads and what it gets from Claude (inventory/opencode.ts, opencode-command.ts).
+  // What OpenCode loads and what it gets from Claude (inventory/opencode.ts, opencode-mcp.ts, opencode-share.ts).
   opencode: {
     states: {
       native: "Loaded by OpenCode",
@@ -1699,12 +1699,92 @@ export const en = {
       notShared: capital(notShared),
       other: "Something else is there",
     },
+    kinds: { skill: "skill", agent: "agent", rule: "rule", mcp: "MCP server" },
     whyNot: {
       other: "Something is already there; agentry will not touch it.",
+      unreadable: "The OpenCode config could not be read; not touching it.",
+    },
+    badName: (name: string) => `"${name}" is not a valid name.`,
+    // The terminal UI: preview titles, the done lines, and the note that the service caches its config.
+    preview: {
+      share: (kind: string, name: string) =>
+        `Share the ${kind} ${name} with OpenCode for ${allProjects}`,
+      unshare: (kind: string, name: string) =>
+        `Stop sharing the ${kind} ${name} with OpenCode`,
+    },
+    describeShare: (kind: string, name: string, path: string) =>
+      `share the ${kind} ${name} with OpenCode for ${allProjects}: ${path}`,
+    describeUnshare: (kind: string, name: string, path: string) =>
+      `stop sharing the ${kind} ${name} with OpenCode: ${path}`,
+    describeRecord: (file: string) => `record what agentry shared in ${file}`,
+    sharedDone: (kind: string, name: string) =>
+      `${capital(shared)} the ${kind} ${name} with OpenCode for ${allProjects}. Undo with agentry fix --undo.`,
+    unsharedDone: (kind: string, name: string) =>
+      `The ${kind} ${name} is no longer ${shared} with OpenCode. Undo with agentry fix --undo.`,
+    alreadyShared: (kind: string, name: string) =>
+      `The ${kind} ${name} is already ${shared} with OpenCode; nothing to do.`,
+    alreadyNotShared: (kind: string, name: string) =>
+      `The ${kind} ${name} is ${notShared} with OpenCode; nothing to do.`,
+    restartNote:
+      "Restart the OpenCode service (opencode service restart) so it reads the new config.",
+    // MCP servers (opencode-mcp.ts). Values are never quoted: only names of servers, keys, headers and variables.
+    mcp: {
+      noUserServer: (name: string, file: string) =>
+        `No MCP server ${name} in the user servers (mcpServers) of ${file}.`,
+      repoServer: (name: string) =>
+        `This repo's OpenCode config already defines the MCP server ${name}; it would hide the user entry here.`,
+      notObject: (name: string) =>
+        `The MCP server ${name} is not an object; nothing to share.`,
+      badType: (name: string, type: string) =>
+        `The MCP server ${name} has type ${type}; OpenCode takes stdio (local), http, streamable-http and sse.`,
+      noCommand: (name: string) =>
+        `The MCP server ${name} has no command; nothing to share.`,
+      noUrl: (name: string) =>
+        `The MCP server ${name} has no url; nothing to share.`,
+      badField: (name: string, field: string) =>
+        `The ${field} of the MCP server ${name} is not in a shape OpenCode takes; not sharing it.`,
+      badKey: (name: string, key: string) =>
+        `The env key ${key} of the MCP server ${name} is not a variable name, so it cannot become {env:${key}}; not sharing it.`,
+      withDefault: (name: string, field: string) =>
+        `The ${field} of the MCP server ${name} uses \${VAR:-default}, which OpenCode does not expand; use a plain \${VAR} first.`,
+      refNotExpanded: (name: string, field: string) =>
+        `The ${field} of the MCP server ${name} uses \${VAR}, which OpenCode does not expand there; not sharing it.`,
+      secretInCommand: (name: string) =>
+        `The command of the MCP server ${name} looks like it holds a secret; move it to env or an argument first.`,
+      secretInUrl: (name: string) =>
+        `The url of the MCP server ${name} holds a secret; OpenCode does not expand a reference there, so it would be written as is. Move it to a header first.`,
+      notRegular: (file: string) =>
+        `${file} is not a regular file (a link?); not touching it.`,
+      notJson: (file: string) =>
+        `${file} is not JSONC with an object at the root; not touching it.`,
+      taken: (name: string, file: string) =>
+        `The MCP server ${name} already exists in ${file} and agentry did not add it; not touching it.`,
+      sharedDiffers: (name: string) =>
+        `agentry already shared the MCP server ${name} with other settings; unshare it first.`,
+      changed: (name: string, file: string) =>
+        `The MCP server ${name} in ${file} changed since agentry shared it; not touching it.`,
+      setupOwned: (name: string) =>
+        `The MCP server ${name} was added by setup; remove it with setup.sh uninstall --only opencode.`,
+      dropped: (keys: string) =>
+        `Not copied (OpenCode does not take them): ${keys}.`,
+      exportTitle:
+        "OpenCode reads these variables from its own environment; set them before it starts:",
+      exportVar: (variable: string, what: string) => `  ${variable}  (${what})`,
+      noVars: "No variables to set: the entry holds no values.",
+      serviceNote:
+        "Set them with `opencode service set env NAME=value`, or export them in the service environment.",
+      whatEnv: (key: string) => `env ${key}`,
+      whatHeader: (header: string) => `header ${header}`,
+      whatArg: (index: number, masked: string) =>
+        `argument ${index}: ${masked}`,
     },
     cli: {
       noOpenCode: (dir: string) =>
-        `OpenCode not found (${dir} does not exist); nothing read.`,
+        `OpenCode not found (${dir} does not exist); nothing read or written.`,
+      badKind: (kind: string) =>
+        `--kind takes mcp, not ${kind}. Only MCP servers can be shared so far.`,
+      jsonNeedsYes: "--json needs --yes or --dry-run with this subcommand.",
+      yesAndDryRun: "--yes and --dry-run cannot be used together",
       home: (dir: string, config: string, shape: string) =>
         `OpenCode: ${dir} (config ${config}, MCP shape ${shape})`,
       noConfig: "none",

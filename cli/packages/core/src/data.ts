@@ -4,7 +4,6 @@
 import { createAgents } from "./agents.js";
 import { createBackups } from "./backups.js";
 import { type CatalogOptions, createCatalog } from "./catalog.js";
-import { claudeUserServers } from "./copilot-mcp.js";
 import {
   claudeShareItems,
   createCopilotShare,
@@ -23,6 +22,7 @@ import type { AddArgs, SetArgs } from "./mcp-edit.js";
 import { createMcpEdit } from "./mcp-edit.js";
 import { createMcpToggle } from "./mcp-toggle.js";
 import { messages } from "./messages.js";
+import { opencodeMcpStates } from "./opencode-share.js";
 import type { Paths } from "./paths.js";
 import type { PluginInstallArgs } from "./plugin-install.js";
 import { createPluginInstall } from "./plugin-install.js";
@@ -148,37 +148,27 @@ export const createData = ({
       })),
     };
   };
-  // What OpenCode loads, and what each Claude user item gets. Read-only in Phase 1: no share store exists yet, so
-  // "shared" is never returned and an entry already in OpenCode is "other".
-  const opencodeWords = messages().opencode;
+  // What OpenCode loads, and what each Claude user item gets: skills are native, MCP servers are shared, notShared or
+  // other (see opencode-share.ts). Agents and rules become shareable in the next phase.
   const opencodeState = (dir: string): OpenCodeState | undefined => {
     const paths = makePaths(dir);
     const inventory = createOpenCodeReader(paths).read({ cwd: dir });
     if (!inventory.present) {
       return;
     }
-    const userMcp = new Set(
-      inventory.mcp
-        .filter((server) => server.scope === "user")
-        .map((server) => server.name)
-    );
     const items: OpenCodeShareItem[] = claudeShareItems(paths).map(
       ({ kind, name }) =>
         kind === "skill"
           ? { kind, name, state: "native" }
           : { kind, name, state: "notShared" }
     );
-    for (const name of Object.keys(claudeUserServers(paths)).sort()) {
-      items.push(
-        userMcp.has(name)
-          ? {
-              kind: "mcp",
-              name,
-              state: "other",
-              why: opencodeWords.whyNot.other,
-            }
-          : { kind: "mcp", name, state: "notShared" }
-      );
+    for (const server of opencodeMcpStates(paths)) {
+      items.push({
+        kind: "mcp",
+        name: server.name,
+        state: server.state,
+        ...(server.why ? { why: server.why } : {}),
+      });
     }
     return { home: paths.opencodeDir, ...inventory, items };
   };

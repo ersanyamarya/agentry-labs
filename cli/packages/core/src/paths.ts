@@ -107,6 +107,8 @@ export const createPaths = ({
     parkedHooks: join(configDir, "agentry", "parked-hooks.json"),
     // What agentry shared with Copilot (links, generated files, MCP entries), so it removes only its own. See copilot-share.ts.
     copilotShares: join(configDir, "agentry", "copilot-shares.json"),
+    // What agentry shared with OpenCode (MCP entries so far), same version-1 store shape. See opencode-share.ts.
+    opencodeShares: join(configDir, "agentry", "opencode-shares.json"),
     // setup.sh's record of what it installed (scripts/setup-manifest.mjs); agentry only reads it.
     installManifest: join(configDir, "agentry", "install-manifest.json"),
     backupsDir: join(configDir, "backups", "agentry"),

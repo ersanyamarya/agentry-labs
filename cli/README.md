@@ -159,14 +159,16 @@ The terminal UI and the web UI show the Copilot column and the trust switch only
 
 ### agentry opencode
 
-OpenCode reads its own folder, `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). It already loads `~/.claude/skills` and `.claude/skills`, and falls back to `CLAUDE.md` when a folder has no `AGENTS.md`, so those need no share. Status is read-only today:
+OpenCode reads its own folder, `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). It already loads `~/.claude/skills` and `.claude/skills`, and falls back to `CLAUDE.md` when a folder has no `AGENTS.md`, so those need no share. Status is read-only; MCP servers can be shared and unshared:
 
 ```bash
 agentry opencode status          # what OpenCode loads here, and what each Claude user item gets
 agentry opencode status --json   # the same as JSON
+agentry opencode share <server> --kind mcp [--dry-run] [--yes]   # copy a Claude user MCP server into OpenCode, as {env:VAR} references
+agentry opencode unshare <server> [--dry-run] [--yes]            # remove only what agentry added; fix --undo also restores
 ```
 
-Exit codes: `0` read, `1` OpenCode not found, `2` usage. The JSON holds the config file and MCP shape (`v1` or `v2`), instruction entries, MCP servers, agents, skills, and one state per Claude user item (`native`, `shared`, `notShared` or `other`). Nothing is written; share and unshare arrive with MCP sharing. The design and phases are in `docs/opencode-support.md`.
+Exit codes: `0` read, `1` OpenCode not found, `2` usage. The JSON holds the config file and MCP shape (`v1` or `v2`), instruction entries, MCP servers, agents, skills, and one state per Claude user item (`native`, `shared`, `notShared` or `other`). Only `share` and `unshare` write (to `opencode.json(c)` and `agentry/opencode-shares.json`, with a preview, backup and `--yes`); they keep comments, the V1 or V2 shape, and never write a secret. Set the named variables in OpenCode's environment. The design and phases are in `docs/opencode-support.md`.
 
 ### agentry ui
 

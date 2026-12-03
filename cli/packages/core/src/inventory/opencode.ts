@@ -27,7 +27,13 @@ import type {
   OpenCodeSkill,
   ReadError,
 } from "../types.js";
-import { isObject, list, readJsonc, uniqueErrors } from "./common.js";
+import {
+  isObject,
+  list,
+  looksLikeMcpServer,
+  readJsonc,
+  uniqueErrors,
+} from "./common.js";
 import { inspectSkillFolder } from "./skills.js";
 
 type Scope = "user" | "repo";
@@ -77,7 +83,7 @@ const mcpShape = (
     return { entries: block.servers, shape: "v2" };
   }
   const entries = Object.fromEntries(
-    Object.entries(block).filter(([, value]) => isObject(value))
+    Object.entries(block).filter(([, value]) => looksLikeMcpServer(value))
   );
   return {
     entries,

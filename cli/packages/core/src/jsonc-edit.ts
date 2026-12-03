@@ -395,6 +395,306 @@ export function addToArray(
  * Removes every element of text's top-level `key` array equal to one of `unwanted`, one at a time.
  * `removed` holds the distinct values taken out. An emptied array stays as [].
  */
+// --- Object paths (OpenCode's config: mcp.servers.<name>, instructions) -------------------------------
+
+const isJsonObject = (value: unknown): value is Json =>
+  value !== null && typeof value === "object" && !Array.isArray(value);
+
+// The value at a path, or undefined when a step is missing or not an object.
+const valueAt = (value: Json, path: string[]): unknown => {
+  let current: unknown = value;
+  for (const key of path) {
+    if (!(isJsonObject(current) && Object.hasOwn(current, key))) {
+      return undefined;
+    }
+    current = current[key];
+  }
+  return current;
+};
+
+const nest = (path: string[], value: unknown): unknown =>
+  path.length === 0
+    ? value
+    : { [path[0] as string]: nest(path.slice(1), value) };
+
+const clone = (value: unknown): unknown =>
+  JSON.parse(JSON.stringify(value)) as unknown;
+
+const setIn = (target: Json, path: string[], value: unknown): void => {
+  let current = target;
+  for (const key of path.slice(0, -1)) {
+    if (!isJsonObject(current[key])) {
+      current[key] = {};
+    }
+    current = current[key] as Json;
+  }
+  current[path.at(-1) as string] = value;
+};
+
+const deleteIn = (target: Json, path: string[]): void => {
+  let current = target;
+  for (const key of path.slice(0, -1)) {
+    const next = current[key];
+    if (!isJsonObject(next)) {
+      return;
+    }
+    current = next;
+  }
+  delete current[path.at(-1) as string];
+};
+
+// JSON.stringify with every line after the first indented by `indent` (the value follows `"key": `).
+const render = (value: unknown, indent: string): string =>
+  JSON.stringify(value, null, 2).replaceAll("\n", `\n${indent}`);
+
+const unitOf = (text: string, node: ObjectNode): string => {
+  const [first] = node.props;
+  const keyIndent = first ? indentOf(text, first.keyStart) : null;
+  const closeIndent = indentOf(text, node.end - 1);
+  return keyIndent !== null &&
+    closeIndent !== null &&
+    keyIndent.length > closeIndent.length
+    ? keyIndent.slice(closeIndent.length)
+    : "  ";
+};
+
+// Adds `"key": value` to the object, formatted like its neighbours.
+const insertProp = (
+  text: string,
+  node: ObjectNode,
+  key: string,
+  value: unknown,
+  edits: Edit[]
+): void => {
+  const eol = text.includes("\r\n") ? "\r\n" : "\n";
+  const unit = unitOf(text, node);
+  const closeIndent = indentOf(text, node.end - 1) ?? "";
+  const [first] = node.props;
+  const childIndent =
+    (first && indentOf(text, first.keyStart)) || `${closeIndent}${unit}`;
+  const last = node.props.at(-1);
+  if (!text.slice(node.start, node.end).includes("\n")) {
+    const inline = `${JSON.stringify(key)}: ${JSON.stringify(value)}${node.trailingComma ? "," : ""}`;
+    edits.push(
+      last
+        ? { at: last.value.end, ins: `, ${inline}` }
+        : {
+            at: node.start + 1,
+            del: node.end - node.start - 2,
+            ins: inline,
+          }
+    );
+    return;
+  }
+  const property = `${JSON.stringify(key)}: ${render(value, childIndent + unit)}${node.trailingComma ? "," : ""}`;
+  if (!last) {
+    const empty = text.slice(node.start + 1, node.end - 1);
+    edits.push({
+      at: node.start + 1,
+      del: empty.trim() === "" ? empty.length : 0,
+      ins: `${eol}${childIndent}${property}${eol}${closeIndent}`,
+    });
+    return;
+  }
+  if (ownLine(text, node.end - 1)) {
+    if (!node.trailingComma) {
+      edits.push({ at: last.value.end, ins: "," });
+    }
+    edits.push({
+      at: lineStart(text, node.end - 1),
+      ins: `${childIndent}${property}${eol}`,
+    });
+  } else {
+    edits.push({
+      at: last.value.end,
+      ins: `${node.trailingComma ? "" : ","}${eol}${childIndent}${property}`,
+    });
+  }
+};
+
+// Walks to the object that holds the last key, creating missing parents as objects.
+const walkSet = (
+  text: string,
+  node: ObjectNode,
+  path: string[],
+  value: unknown,
+  edits: Edit[]
+): void => {
+  const [key, ...rest] = path;
+  const prop = node.props.findLast((item) => item.key === key);
+  if (rest.length === 0) {
+    if (!prop) {
+      insertProp(text, node, key as string, value, edits);
+      return;
+    }
+    const keyIndent = indentOf(text, prop.keyStart);
+    const multiline = text.slice(node.start, node.end).includes("\n");
+    edits.push({
+      at: prop.value.start,
+      del: prop.value.end - prop.value.start,
+      ins:
+        multiline && keyIndent !== null
+          ? render(value, `${keyIndent}${unitOf(text, node)}`)
+          : JSON.stringify(value),
+    });
+    return;
+  }
+  if (!prop) {
+    insertProp(text, node, key as string, nest(rest, value), edits);
+    return;
+  }
+  if (prop.value.kind !== "object") {
+    throw new Error(`${key} is not an object`);
+  }
+  walkSet(text, prop.value, rest, value, edits);
+};
+
+// Removes one property, taking its comma and line with it.
+const removeProp = (
+  text: string,
+  node: ObjectNode,
+  prop: ObjectProp,
+  edits: Edit[]
+): void => {
+  const index = node.props.lastIndexOf(prop);
+  const prev = node.props[index - 1];
+  const after = prop.commaAfter >= 0 ? prop.commaAfter + 1 : prop.value.end;
+  const nl = text.indexOf("\n", after);
+  const alone =
+    ownLine(text, prop.keyStart) &&
+    nl >= 0 &&
+    text.slice(after, nl).trim() === "";
+  if (alone) {
+    edits.push({
+      at: lineStart(text, prop.keyStart),
+      del: nl + 1 - lineStart(text, prop.keyStart),
+    });
+    if (prop.commaAfter < 0 && prev) {
+      edits.push({ at: prev.commaAfter, del: 1 });
+    }
+  } else if (prop.commaAfter >= 0) {
+    const spaces = (/^[ \t]*/.exec(text.slice(prop.commaAfter + 1)) ?? [""])[0]
+      .length;
+    edits.push({
+      at: prop.keyStart,
+      del: prop.commaAfter + 1 + spaces - prop.keyStart,
+    });
+  } else if (prev) {
+    edits.push({ at: prev.commaAfter, del: prop.value.end - prev.commaAfter });
+  } else {
+    edits.push({ at: prop.keyStart, del: prop.value.end - prop.keyStart });
+  }
+};
+
+const walkDelete = (
+  text: string,
+  node: ObjectNode,
+  path: string[],
+  edits: Edit[]
+): boolean => {
+  const [key, ...rest] = path;
+  const prop = node.props.findLast((item) => item.key === key);
+  if (!prop) {
+    return false;
+  }
+  if (rest.length === 0) {
+    removeProp(text, node, prop, edits);
+    return true;
+  }
+  return prop.value.kind === "object"
+    ? walkDelete(text, prop.value, rest, edits)
+    : false;
+};
+
+const verifyObjectEdit = (out: string, expected: Json): string => {
+  const after = parseJsonc(out);
+  if (stable(after) !== stable(expected)) {
+    throw new Error("the edit did not verify; nothing was written");
+  }
+  return out;
+};
+
+/**
+ * Sets `path` to `value` in a JSONC object, creating missing objects on the way; comments and every other byte stay.
+ * A missing text starts a new file. Throws when the text cannot be parsed or the edit would change another value.
+ */
+export function setObjectPath(
+  text: string | undefined,
+  path: string[],
+  value: unknown
+): string {
+  if (path.length === 0) {
+    throw new Error("empty path");
+  }
+  if (!text?.trim()) {
+    return `${JSON.stringify(nest(path, value), null, 2)}\n`;
+  }
+  const before = parseJsonc(text);
+  if (!isJsonObject(before)) {
+    throw new Error("does not hold a JSON object");
+  }
+  const root = parseTree(text);
+  if (root.kind !== "object") {
+    throw new Error("does not hold a JSON object");
+  }
+  const edits: Edit[] = [];
+  walkSet(text, root, path, value, edits);
+  const expected = clone(before) as Json;
+  setIn(expected, path, value);
+  return verifyObjectEdit(applyEdits(text, edits), expected);
+}
+
+/**
+ * Removes `path` from a JSONC object. `prune` lists the containers a share created (deepest paths, as recorded in the
+ * ownership store): each one is removed once the removal leaves it empty, so a share and an unshare round-trip and a
+ * container the user already had is never touched. Throws when the path is absent or the edit would change another
+ * value.
+ */
+export function deleteObjectPath(
+  text: string,
+  path: string[],
+  prune: string[][] = []
+): string {
+  if (path.length === 0) {
+    throw new Error("empty path");
+  }
+  const before = parseJsonc(text);
+  if (!isJsonObject(before)) {
+    throw new Error("does not hold a JSON object");
+  }
+  const root = parseTree(text);
+  if (root.kind !== "object") {
+    throw new Error("does not hold a JSON object");
+  }
+  const edits: Edit[] = [];
+  if (!walkDelete(text, root, path, edits)) {
+    throw new Error(`${path.join(".")} is not there`);
+  }
+  let out = applyEdits(text, edits);
+  // Prune only the containers agentry created, so a share restores the bytes around it and a folder the user had stays.
+  for (const parent of [...prune].sort((a, b) => b.length - a.length)) {
+    const value = valueAt(parseJsonc(out) as Json, parent);
+    if (!(isJsonObject(value) && Object.keys(value).length === 0)) {
+      continue;
+    }
+    const next = parseTree(out);
+    const pruneEdits: Edit[] = [];
+    if (next.kind !== "object" || !walkDelete(out, next, parent, pruneEdits)) {
+      continue;
+    }
+    out = applyEdits(out, pruneEdits);
+  }
+  const expected = clone(before) as Json;
+  deleteIn(expected, path);
+  for (const parent of [...prune].sort((a, b) => b.length - a.length)) {
+    const value = valueAt(expected, parent);
+    if (isJsonObject(value) && Object.keys(value).length === 0) {
+      deleteIn(expected, parent);
+    }
+  }
+  return verifyObjectEdit(out, expected);
+}
+
 export function removeFromArray(
   text: string,
   key: string,
