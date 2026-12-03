@@ -1,7 +1,7 @@
 // Text edits of a string array in a JSONC file (Copilot's <ch>/config.json): comments and every byte outside the
 // edited array stay as they were. parseJsonc checks the file (comments and trailing commas allowed); addToArray and
 // removeFromArray edit one top-level key and verify the result parses to the expected value before returning it.
-// Port of scripts/lib/jsonc-edit.mjs.
+// Port of scripts/lib/jsonc-edit.mjs; kept in step with it: change one, change the other.
 
 type TokenType = "comment" | "str" | "lit" | "{" | "}" | "[" | "]" | "," | ":";
 

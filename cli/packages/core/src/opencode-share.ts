@@ -268,6 +268,7 @@ export const opencodeRuleStates = (paths: Paths): OpenCodeItemState[] => {
   const file = opencodeConfigFile(paths);
   const read = readOpenCodeConfig(file);
   const store = readOpenCodeStore(paths);
+  const setupEntries = readSetupOwned(paths).opencodeInstructions;
   const instructions = read.json?.instructions ?? [];
   const strings =
     read.error === undefined && Array.isArray(instructions)
@@ -280,6 +281,9 @@ export const opencodeRuleStates = (paths: Paths): OpenCodeItemState[] => {
         return { name, state: "other", why: words.whyNot.unreadable };
       }
       const entry = ruleEntry(paths, name);
+      if (setupEntries.has(entry) && strings.includes(entry)) {
+        return { name, state: "other", why: words.whyNot.setupRule };
+      }
       if (strings.includes(entry)) {
         const record = store.items[shareKey("rule", name)];
         return record?.path === file && record.target === entry
@@ -678,6 +682,10 @@ export const createOpenCodeShare = (
     }
     const { file, list } = current;
     const entry = ruleEntry(paths, name);
+    if (readSetupOwned(paths).opencodeInstructions.has(entry)) {
+      err(core.refused(words.rule.setupOwned(name)));
+      return 1;
+    }
     const record = store().items[shareKey("rule", name)];
     const strings = (list ?? []).filter(
       (item): item is string => typeof item === "string"
@@ -731,6 +739,10 @@ export const createOpenCodeShare = (
     if (!list?.includes(entry)) {
       out(words.alreadyNotShared(words.kinds.rule, name));
       return 0;
+    }
+    if (readSetupOwned(paths).opencodeInstructions.has(entry)) {
+      err(core.refused(words.rule.setupOwned(name)));
+      return 1;
     }
     const record = store().items[shareKey("rule", name)];
     if (record?.path !== file || record.target !== entry) {

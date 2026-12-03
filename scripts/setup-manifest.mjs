@@ -10,13 +10,17 @@
 //   diff-settings <before> <after>  print the hook entries and top-level keys added between two settings.json files
 //   show                          print the manifest
 //   forget <part> [key...]        drop a part, or only those keys of it (after its uninstall)
-//   config-status [part]         print which recorded entries of part config (default) or copilot are present, missing or changed (JSON)
+//   config-status [part]         print which recorded entries of part config (default), copilot or opencode are present, missing or changed (JSON)
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameSync, rmdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { stable } from "./lib/global-common.mjs";
+import { findEntry, readConfig, recordedConfigFile, translatedServers } from "./lib/opencode-global.mjs";
+
+const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export const manifestPath = (configDir) => join(configDir, "agentry", "install-manifest.json");
 export const defaultConfigDir = () => (process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(homedir(), ".claude"));
@@ -44,7 +48,8 @@ function merge(current, incoming) {
 	}
 	if (isPlain(current) && isPlain(incoming)) {
 		const out = { ...current };
-		for (const [k, v] of Object.entries(incoming)) out[k] = k in current ? merge(current[k], v) : v;
+		// fileCreated stays true once a run created the file: a later run that adds more must not forget that
+		for (const [k, v] of Object.entries(incoming)) out[k] = k === "fileCreated" && current[k] === true ? true : k in current ? merge(current[k], v) : v;
 		return out;
 	}
 	return incoming;
@@ -87,10 +92,12 @@ export function diffSettings(before, after) {
 }
 
 // Which entries recorded for the config (default) or copilot part are still in place: files (and whether they changed),
-// hooks, settings keys, MCP servers. The copilot part reads <home>/.copilot/settings.json and mcp-config.json.
-export function configStatus(configDir, home = homedir(), part = "config") {
+// hooks, settings keys, MCP servers. The copilot part reads <home>/.copilot/settings.json and mcp-config.json; the
+// opencode part reads <oc>/opencode.json(c) (MCP servers and instructions entries, see opencodeStatus).
+export function configStatus(configDir, home = homedir(), part = "config", root = REPO_ROOT) {
 	const entries = load(configDir).parts[part];
 	if (!entries) return { recorded: false, total: 0, present: 0, missing: [], changed: [] };
+	if (part === "opencode") return opencodeStatus(entries, home, root);
 	const readJson = (p) => (existsSync(p) ? JSON.parse(readFileSync(p, "utf8")) : {});
 	const copilot = part === "copilot";
 	const copilotDir = process.env.COPILOT_HOME ? resolve(process.env.COPILOT_HOME) : join(home, ".copilot");
@@ -121,6 +128,31 @@ export function configStatus(configDir, home = homedir(), part = "config") {
 	for (const name of entries.mcp ?? []) {
 		total++;
 		if (!userConfig.mcpServers?.[name]) missing.push(`mcp ${name}`);
+	}
+	return { recorded: true, total, present: total - missing.length, missing, changed };
+}
+
+// The opencode part: <oc> is $XDG_CONFIG_HOME/opencode, else <home>/.config/opencode; the config file is the recorded
+// one, else opencode.json, else opencode.jsonc. An MCP server is changed when it no longer equals the translation of
+// the same server in <root>/global/mcp.json. A config that does not parse counts every entry as missing.
+function opencodeStatus(entries, home, root) {
+	const opencodeDir = process.env.XDG_CONFIG_HOME ? join(resolve(process.env.XDG_CONFIG_HOME), "opencode") : join(home, ".config", "opencode");
+	const read = readConfig(recordedConfigFile(opencodeDir, entries));
+	const json = read.error ? {} : read.json;
+	const sources = translatedServers(root);
+	const missing = [];
+	const changed = [];
+	let total = 0;
+	for (const name of entries.mcp ?? []) {
+		total++;
+		const found = findEntry(json, name);
+		if (found === undefined) missing.push(`mcp ${name}`);
+		else if (!sources[name]?.entry || stable(found.entry) !== stable(sources[name].entry)) changed.push(`mcp ${name}`);
+	}
+	const listed = Array.isArray(json.instructions) ? json.instructions : [];
+	for (const entry of entries.instructions ?? []) {
+		total++;
+		if (!listed.includes(entry)) missing.push(`instructions ${entry}`);
 	}
 	return { recorded: true, total, present: total - missing.length, missing, changed };
 }

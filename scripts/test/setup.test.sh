@@ -126,7 +126,7 @@ echo "usage errors"
 new_env x npm node git
 run --only bogus
 assert_eq "bogus part: exit 2" "$RC" 2
-assert_has "lists valid parts" "$OUT" "agentry trail context-mode config copilot"
+assert_has "lists valid parts" "$OUT" "agentry trail context-mode config copilot opencode"
 ENVX="SETUP_TTY=$T/none" run
 assert_eq "no tty no args: exit 2" "$RC" 2
 assert_has "bash -s hint" "$OUT" "bash -s -- install --all --yes"
@@ -472,6 +472,75 @@ ENVX="SETUP_TTY=$T/ans" run --source "$REPO"
 assert_has "menu answer adds typed folder" "$(cat "$T/home/.copilot/config.json")" "typed one"
 run --source "$REPO" install --only copilot --yes --trust relative
 assert_eq "relative --trust is a usage error" "$RC" 2
+done_env
+
+echo "opencode part"
+new_env x npm realnode git claude
+run --source "$REPO" install --only opencode
+assert_has "skipped without OpenCode dir" "$OUT" "OpenCode not found"
+done_env
+
+new_env x npm realnode git claude
+mkdir -p "$T/home/.config/opencode"
+run --source "$REPO" install --only opencode
+assert_eq "exit 0" "$RC" 0
+OC="$T/home/.config/opencode/opencode.json"
+assert_has "context7 entry added" "$(cat "$OC")" "mcp.context7.com"
+assert_has "env reference" "$(cat "$OC")" "{env:CONTEXT7_API_KEY}"
+assert_has "oauth key" "$(cat "$OC")" "oauth"
+assert_lacks "no Claude-style reference" "$(cat "$OC")" '${CONTEXT7_API_KEY}'
+assert_has "restart hint" "$OUT" "opencode service restart"
+run --source "$REPO" install --only opencode
+assert_has "second install says already applied" "$OUT" "already applied"
+run --source "$REPO" status --only opencode
+assert_has "status installed" "$OUT" "opencode: installed"
+run --source "$REPO" uninstall --only opencode --yes
+assert_eq "uninstall exit 0" "$RC" 0
+assert_eq "file setup created is removed" "$(test -f "$OC" && echo yes || echo no)" no
+run --source "$REPO" status --only opencode
+assert_has "status missing after uninstall" "$OUT" "opencode: missing"
+done_env
+
+echo "opencode: existing file restored byte for byte"
+new_env x npm realnode git claude
+mkdir -p "$T/home/.config/opencode"
+OC="$T/home/.config/opencode/opencode.json"
+printf '{\n  "theme": "x"\n}\n' > "$OC"
+cp "$OC" "$T/oc.orig"
+run --source "$REPO" install --only opencode
+assert_has "entry added" "$(cat "$OC")" "mcp.context7.com"
+run --source "$REPO" uninstall --only opencode --yes
+assert_eq "restored byte for byte" "$(cmp -s "$OC" "$T/oc.orig" && echo same)" same
+done_env
+
+echo "opencode: second partial install keeps fileCreated"
+new_env x npm realnode git claude
+mkdir -p "$T/home/.config/opencode"
+OC="$T/home/.config/opencode/opencode.json"
+run --source "$REPO" install --only opencode
+node -e 'const fs = require("fs"); const f = process.argv[1]; const j = JSON.parse(fs.readFileSync(f, "utf8")); delete j.mcp; fs.writeFileSync(f, JSON.stringify(j));' "$OC"
+run --source "$REPO" install --only opencode
+assert_has "second install re-adds" "$OUT" "recorded opencode"
+assert_has "fileCreated still true" "$(cat "$T/home/.claude/agentry/install-manifest.json")" '"fileCreated": true'
+run --source "$REPO" uninstall --only opencode --yes
+assert_eq "file removed after install, install, uninstall" "$(test -f "$OC" && echo yes || echo no)" no
+done_env
+
+echo "opencode: JSONC comment kept"
+new_env x npm realnode git claude
+mkdir -p "$T/home/.config/opencode"
+printf '// my config\n{\n  "theme": "x"\n}\n' > "$T/home/.config/opencode/opencode.jsonc"
+run --source "$REPO" install --only opencode
+assert_has "comment kept" "$(cat "$T/home/.config/opencode/opencode.jsonc")" "// my config"
+assert_has "entry in jsonc" "$(cat "$T/home/.config/opencode/opencode.jsonc")" "mcp.context7.com"
+run --source "$REPO" uninstall --only opencode --yes
+assert_has "comment kept after uninstall" "$(cat "$T/home/.config/opencode/opencode.jsonc")" "// my config"
+done_env
+
+echo "opencode: --all lists the part"
+new_env x npm realnode git claude
+run --source "$REPO" install --all --dry-run
+assert_has "plan lists OpenCode" "$OUT" "Apply OpenCode config"
 done_env
 
 echo "---"

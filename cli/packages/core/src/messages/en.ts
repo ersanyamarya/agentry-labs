@@ -1707,6 +1707,8 @@ export const en = {
         "An instructions entry you wrote already loads this rule; agentry will not add a duplicate.",
       repoAgent:
         "A repo agent of the same name wins in this folder; agentry will not shadow it.",
+      setupRule:
+        "Added by setup; remove it with setup uninstall --only opencode.",
     },
     // Translating a Claude agent file into an OpenCode one (opencode-agents.ts): why-nots refuse the share, warnings
     // say what the OpenCode file does not carry.
@@ -1829,6 +1831,8 @@ export const en = {
         `The instructions in ${file} already list the rule ${name} and agentry did not add it; not touching it.`,
       loaded: (name: string, pattern: string, file: string) =>
         `The instructions in ${file} already load the rule ${name} through "${pattern}"; sharing it would load it twice.`,
+      setupOwned: (name: string) =>
+        `The rule ${name} was added by setup; remove it with setup.sh uninstall --only opencode.`,
     },
     // Agents (opencode-share.ts): a generated file <oc>/agents/<name>.md that agentry owns by its sha256.
     agent: {

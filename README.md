@@ -23,9 +23,10 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- status
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- uninstall --all --yes
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only trail --dry-run
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only opencode --dry-run
 ```
 
-It installs five parts, each one optional (`--only <part>`):
+It installs six parts, each one optional (`--only <part>`):
 
 | Part | What it does |
 |---|---|
@@ -34,10 +35,13 @@ It installs five parts, each one optional (`--only <part>`):
 | `context-mode` | The context-mode CLI (npm `context-mode`), wired as a Claude Code plugin by its own `setup`. Needs Node 24.15.0 or newer: setup stops early when it is older (fix: `mise use -g node@24` or `nvm install 24`) |
 | `copilot` | GitHub Copilot (CLI and VS Code), kept apart from Claude: `includeCoAuthoredBy: false`, the trail autobuild hook, the context7 MCP entry and the rules, all in `~/.copilot` (or `$COPILOT_HOME`). Runs only when the `copilot` CLI is on PATH and that folder exists. When the `context-mode` CLI is also on PATH it then runs `context-mode setup --yes --no-input --agents copilot-cli` (MCP entry with the absolute path of the node running at that moment, a hook and three `ctx-*` skills); otherwise that sub-step is skipped with a reason |
 | `config` | User-level rules, the settings fragment (trail env and hooks, and `attribution` so Claude adds no AI lines to commits or PRs), the trail autobuild hook and status line, and the context7 MCP entry |
+| `opencode` | OpenCode: the context7 MCP entry (`{env:CONTEXT7_API_KEY}` references, never a literal secret) and the rules as `instructions` entries in `~/.config/opencode/opencode.json(c)` (or `$XDG_CONFIG_HOME/opencode`). Runs only when that folder exists, with no CLI check, since OpenCode may be the desktop app. Nothing for skills: OpenCode reads `~/.claude/skills` |
 
 Requirements: Node.js (24.15 or newer when the `context-mode` part is selected), plus Claude Code. Tools install at `@latest` with mise if it is on your PATH, else with `npm install -g`. Setup never installs mise or Node. It clones this repo into a temp folder and deletes it afterwards, records what it added in `<config>/agentry/install-manifest.json`, and backs up every file it changes. `uninstall` removes only what it recorded and keeps anything you edited. `uninstall --only copilot` keeps the context-mode wiring for Copilot, since `context-mode setup --remove` also unwires Claude Code; `uninstall --only context-mode` removes it. `status` also shows the context-mode copilot-cli state under `copilot`. Use `--dry-run` to preview any command.
 
 `--trust <dir>` (repeatable) adds a folder to Copilot's trusted folders, so the hooks in that repo's `.github/hooks` and `.claude/settings.json` run in Copilot. Setup never sets `COPILOT_ALLOW_ALL`, and adds no folder unless you name it.
+
+The `opencode` part edits the OpenCode config as text, so comments, trailing commas and unknown keys stay. It adds only the servers and `instructions` entries that are missing, and a server you already changed is left as it is with a warning. It refuses to run (nothing written) when a value would be a literal secret, or when the config is a symlink or does not parse. `uninstall --only opencode` removes only the entries it recorded that are still unchanged, and deletes the config file only if setup created it and it is now empty. After install, run `opencode service restart` to apply it.
 
 ### GitHub Copilot
 

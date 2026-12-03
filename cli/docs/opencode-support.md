@@ -401,6 +401,8 @@ Acceptance:
 
 ### Phase 4, setup, doctor and sync
 
+**Status:** setup implemented (`scripts/setup.sh` `opencode` part, `scripts/lib/opencode-global.mjs`, `apply-global.mjs --opencode` and `--remove --part opencode`; no `global/opencode/` folder shipped). Sync and doctor are not done yet.
+
 Deliverables:
 
 - `scripts/setup.sh --only opencode` (and `--all`): merge `global/mcp.json` into `<oc>/opencode.json(c)` with

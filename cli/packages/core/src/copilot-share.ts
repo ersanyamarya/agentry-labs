@@ -197,6 +197,7 @@ export const readSetupOwned = (
   mcp: Set<string>;
   copilotMcp: Set<string>;
   opencodeMcp: Set<string>;
+  opencodeInstructions: Set<string>;
 } => {
   const files = new Set<string>();
   const mcp = new Set<string>();
@@ -204,6 +205,8 @@ export const readSetupOwned = (
   const copilotMcp = new Set<string>();
   // Only setup's opencode part writes <oc>/opencode.json(c).
   const opencodeMcp = new Set<string>();
+  // The literal `instructions` entries setup's opencode part added to <oc>/opencode.json(c).
+  const opencodeInstructions = new Set<string>();
   try {
     const json: unknown = JSON.parse(
       readFileSync(paths.installManifest, "utf8")
@@ -216,6 +219,13 @@ export const readSetupOwned = (
       for (const file of list(part.files)) {
         if (isObject(file) && typeof file.path === "string") {
           files.add(resolve(file.path));
+        }
+      }
+      if (partName === "opencode") {
+        for (const entry of list(part.instructions)) {
+          if (typeof entry === "string") {
+            opencodeInstructions.add(entry);
+          }
         }
       }
       for (const name of list(part.mcp)) {
@@ -233,7 +243,7 @@ export const readSetupOwned = (
   } catch {
     // no manifest (setup never ran) or not JSON: nothing is setup's
   }
-  return { files, mcp, copilotMcp, opencodeMcp };
+  return { files, mcp, copilotMcp, opencodeMcp, opencodeInstructions };
 };
 
 // <ch>/... for a kind and name; the share's location whether or not it exists. MCP has no file of its own.

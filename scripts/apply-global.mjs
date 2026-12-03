@@ -27,6 +27,19 @@
 // --trust-file (one absolute folder per line) appends those folders to trustedFolders in <ch>/config.json, a JSONC
 // file Copilot manages: a text edit that keeps comments, backed up and written atomically; the report lists the
 // folders added and --remove takes them out again.
+//
+// OpenCode target (scripts/lib/opencode-global.mjs; <oc> is $XDG_CONFIG_HOME/opencode, else <home>/.config/opencode,
+// and --home ignores XDG_CONFIG_HOME):
+//        node scripts/apply-global.mjs --opencode [--write] [--home <dir>] [--report <file>]
+//        node scripts/apply-global.mjs --remove <manifest> --part opencode [--write] [--home <dir>]
+// --opencode adds the servers of global/mcp.json (as {env:VAR} references, never a literal secret) and the installed
+// rules/*.md as `instructions` entries to <oc>/opencode.json(c), as JSONC text edits that keep comments. No <oc> prints
+// "OpenCode not found" and exits 0; a linked or unparsable config, or a server that would need a literal secret,
+// refuses the run (exit 1, nothing written).
+// --remove --part opencode takes out each recorded MCP server still equal to its translation of global/mcp.json and
+// each recorded instructions entry still listed, then the containers install created once empty, and the file when
+// install created it and it is now {}. A changed server is kept and reported.
+// --root <dir> reads global/ and rules/ from <dir> instead of this repo (tests only).
 
 import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -34,6 +47,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyCopilot, copilotDirFor, removeCopilot } from "./lib/copilot-global.mjs";
 import { loadManifestPart, readJson, sha256, stable, writeBackupSet } from "./lib/global-common.mjs";
+import { applyOpenCode, opencodeDirFor, removeOpenCode } from "./lib/opencode-global.mjs";
 
 const args = process.argv.slice(2);
 const write = args.includes("--write");
@@ -43,15 +57,15 @@ const valueOf = (flag) => {
 };
 const home = valueOf("--home") ? resolve(valueOf("--home")) : homedir();
 const reportPath = valueOf("--report") ? resolve(valueOf("--report")) : undefined;
-const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
+const root = valueOf("--root") ? resolve(valueOf("--root")) : resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const configDir = process.env.CLAUDE_CONFIG_DIR ? resolve(process.env.CLAUDE_CONFIG_DIR) : join(home, ".claude");
 
 const expand = (text) => text.replaceAll("${HOME}", home);
 
 // The Copilot target runs on its own and never reads or writes the Claude files.
 const part = valueOf("--part") ?? "config";
-if (args.includes("--remove") && part !== "config" && part !== "copilot") {
-	console.error(`apply-global: --part must be config or copilot, not ${part}`);
+if (args.includes("--remove") && part !== "config" && part !== "copilot" && part !== "opencode") {
+	console.error(`apply-global: --part must be config, copilot or opencode, not ${part}`);
 	process.exit(2);
 }
 // --trust-file: one absolute folder per line (blank lines skipped, each line trimmed). Any other line refuses the run.
@@ -83,6 +97,16 @@ if (args.includes("--copilot") || (args.includes("--remove") && part === "copilo
 	const copilotDir = copilotDirFor(home, valueOf("--home") !== undefined);
 	const ctx = { write, home, copilotDir, configDir, root, reportPath, trustFolders };
 	process.exit(args.includes("--remove") ? removeCopilot({ ...ctx, manifestFile: valueOf("--remove") }) : applyCopilot(ctx));
+}
+
+// The OpenCode target runs on its own and only reads the Claude files (installed rules, CLAUDE.md).
+if ((args.includes("--opencode") && !args.includes("--remove")) || (args.includes("--remove") && part === "opencode")) {
+	const opencodeDir = opencodeDirFor(home, valueOf("--home") !== undefined);
+	process.exit(
+		args.includes("--remove")
+			? removeOpenCode({ write, home, opencodeDir, configDir, root, manifestFile: valueOf("--remove") })
+			: applyOpenCode({ write, home, opencodeDir, configDir, root, reportPath }),
+	);
 }
 
 const fragment = JSON.parse(expand(readFileSync(join(root, "global/settings.fragment.json"), "utf8")));

@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_URL="${AGENTRY_LABS_REPO_URL:-https://github.com/ersanyamarya/agentry-labs.git}"
 UTILS_URL="${AGENTRY_LABS_UTILS_URL:-https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/utils.sh}"
 SETUP_URL="https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh"
-ALL_PARTS="agentry trail context-mode config copilot"
+ALL_PARTS="agentry trail context-mode config copilot opencode"
 MIN_NODE="24.15.0"
 
 usage() {
@@ -31,9 +31,11 @@ Parts (--only, repeatable):
   config         user-level rules, settings, hooks, status line and MCP entry
   copilot        GitHub Copilot: settings, trail hook, context7 entry and the rules, in ~/.copilot, plus context-mode
                  for Copilot (context-mode setup --agents copilot-cli) when both CLIs are on PATH (needs the copilot CLI)
+  opencode       OpenCode: context7 MCP entry ({env:...} references) and the rules as instructions entries in
+                 ~/.config/opencode/opencode.json(c); nothing for skills, OpenCode reads ~/.claude/skills
 
 Options:
-  --all            all four parts
+  --all            all parts
   --only <part>    one part; repeat for several
   --yes            never ask questions
   --dry-run        show what would happen, change nothing
@@ -173,6 +175,7 @@ TRAIL_KEPT=false
 TRAIL_RAN=false
 CONFIG_RAN=false
 COPILOT_RAN=false
+OPENCODE_RAN=false
 CM_COPILOT_RAN=false
 
 add_step() { # title, changes text, function
@@ -401,6 +404,29 @@ step_apply_copilot() {
   return 0
 }
 
+# OpenCode home: $XDG_CONFIG_HOME/opencode, else ~/.config/opencode
+opencode_dir() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"; }
+
+# No CLI check: OpenCode may be the desktop app, so the directory is the signal.
+step_apply_opencode() {
+  has_part opencode || { STEP_REASON="not selected"; return 3; }
+  if [ -z "$SOURCE_DIR" ]; then STEP_REASON="dry run: repo not cloned"; return 3; fi
+  if [ ! -d "$(opencode_dir)" ]; then STEP_REASON="OpenCode not found"; return 3; fi
+  command -v node >/dev/null 2>&1 || { say "    ${RED}node is required.${NC}"; return 1; }
+  make_tmp
+  local out rc=0 flag="--write"
+  [ "$DRY_RUN" = true ] && flag=""
+  show_cmd node "$SOURCE_DIR/scripts/apply-global.mjs" --opencode "${flag:-(preview)}" --report "$TMP_ROOT/opencode-report.json"
+  # shellcheck disable=SC2086
+  out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" --opencode $flag --report "$TMP_ROOT/opencode-report.json" </dev/null 2>&1)" || rc=$?
+  printf '%s\n' "$out" | sed 's/^/    /'
+  [ "$rc" -eq 0 ] || return 1
+  case "$out" in *"Nothing to add."*) STEP_REASON="already applied"; return 3 ;; esac
+  [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
+  OPENCODE_RAN=true
+  return 0
+}
+
 # Why the context-mode wiring for Copilot cannot run, or nothing when it can. Needs both CLIs on PATH.
 cm_copilot_blocker() {
   command -v context-mode >/dev/null 2>&1 || { echo "context-mode CLI not on PATH"; return 0; }
@@ -452,6 +478,10 @@ step_manifest() {
   if [ "$COPILOT_RAN" = true ] && [ -f "$TMP_ROOT/copilot-report.json" ]; then
     mf record copilot "$TMP_ROOT/copilot-report.json" || return 1
     say "    recorded copilot"; changed=true
+  fi
+  if [ "$OPENCODE_RAN" = true ] && [ -f "$TMP_ROOT/opencode-report.json" ]; then
+    mf record opencode "$TMP_ROOT/opencode-report.json" || return 1
+    say "    recorded opencode"; changed=true
   fi
   if [ "$TRAIL_RAN" = true ] && [ -f "$TMP_ROOT/settings.before.json" ]; then
     mf diff-settings "$TMP_ROOT/settings.before.json" "$HOME/.claude/settings.json" > "$TMP_ROOT/trail-diff.json" || return 1
@@ -515,6 +545,7 @@ build_install_steps() {
   add_step "Apply config" "<config>/ rules, settings, helpers, MCP entry" step_apply_config
   add_step "Apply Copilot config" "<copilot>/ settings, hook, MCP entry, instructions" step_apply_copilot
   add_step "Wire context-mode for Copilot" "<copilot>/ MCP entry, hook and ctx-* skills (context-mode setup)" step_wire_context_mode_copilot
+  add_step "Apply OpenCode config" "<opencode>/opencode.json(c) context7 entry and instructions" step_apply_opencode
   add_step "Write manifest" "<config>/agentry/install-manifest.json" step_manifest
   add_step "Verify" "nothing" step_verify
 }
@@ -525,6 +556,7 @@ next_steps() {
   say ""
   say "${BOLD}Next steps${NC}"
   say "  ${G_ARROW} Open a new Claude Code session."
+  [ "$OPENCODE_RAN" != true ] || say "  ${G_ARROW} Restart the OpenCode service: ${BOLD}opencode service restart${NC}"
   for c in "tui|agentry tui|pick skill bundles in the terminal UI" "ui|agentry ui|pick skill bundles in the web UI" \
     "catalog list|agentry catalog list|see the skill catalog" "shelf list|agentry shelf list|see the skill shelf" \
     "shelf on|agentry shelf on <group> [--global]|turn a bundle on"; do
@@ -601,6 +633,28 @@ part_status() {
         status_line "${YELLOW}${G_SKIP}${NC}" copilot missing "nothing recorded; run setup install --only copilot"
       else
         status_line "${YELLOW}${G_SKIP}${NC}" copilot missing "Copilot not found"
+      fi ;;
+    opencode)
+      local ojs
+      if [ -n "$SOURCE_DIR" ] && ojs="$(mf config-status opencode 2>/dev/null)" && [ -n "$ojs" ]; then
+        node -e 'const s = JSON.parse(process.argv[1]);
+          if (!s.recorded) process.exit(3);
+          const bad = s.missing.length + s.changed.length;
+          console.log((bad === 0 ? "installed" : s.present === 0 ? "missing" : "partial") + "|" + s.present + "/" + s.total + " entries present" +
+            (s.missing.length ? "; missing: " + s.missing.join(", ") : "") + (s.changed.length ? "; changed since install: " + s.changed.join(", ") : ""));' "$ojs" > "$TMP_ROOT/oc.status" 2>/dev/null && {
+          local ost det3
+          ost="$(cut -d'|' -f1 "$TMP_ROOT/oc.status")"; det3="$(cut -d'|' -f2- "$TMP_ROOT/oc.status")"
+          case "$ost" in
+            installed) status_line "${GREEN}${G_OK}${NC}" opencode installed "$det3" ;;
+            missing) status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "$det3" ;;
+            *) status_line "${YELLOW}~${NC}" opencode partial "$det3" ;;
+          esac
+          return 0; }
+      fi
+      if [ -d "$(opencode_dir)" ]; then
+        status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "nothing recorded; run setup install --only opencode"
+      else
+        status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "OpenCode not found"
       fi ;;
     config)
       local js
@@ -691,6 +745,21 @@ step_remove_copilot() {
   if manifest_has context-mode copilot; then
     say "    ${YELLOW}note:${NC} context-mode's Copilot wiring is kept: its undo (context-mode setup --remove) also unwires Claude Code. Remove it with: setup uninstall --only context-mode"
   fi
+}
+
+step_remove_opencode() {
+  has_part opencode || { STEP_REASON="not selected"; return 3; }
+  if ! manifest_has opencode; then STEP_REASON="not installed (nothing recorded by setup)"; return 3; fi
+  ensure_source || return 1
+  local flag="--write" out rc=0
+  [ "$DRY_RUN" = true ] && flag=""
+  show_cmd node "$SOURCE_DIR/scripts/apply-global.mjs" --remove "$(manifest_file)" --part opencode "${flag:-(preview)}"
+  # shellcheck disable=SC2086
+  out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" --remove "$(manifest_file)" --part opencode $flag </dev/null 2>&1)" || rc=$?
+  printf '%s\n' "$out" | sed 's/^/    /'
+  [ "$rc" -eq 0 ] || return 1
+  if [ "$DRY_RUN" = true ]; then STEP_REASON="dry run"; return 3; fi
+  mf forget opencode || return 1
 }
 
 step_remove_trail() {
@@ -801,6 +870,7 @@ do_uninstall() {
   if [ "$DRY_RUN" != true ]; then ensure_source || return 1; fi
   add_step "Remove config entries" "only what the manifest lists and that still matches" step_remove_config
   add_step "Remove Copilot config" "only what the manifest lists and that still matches" step_remove_copilot
+  add_step "Remove OpenCode config" "only what the manifest lists and that still matches" step_remove_opencode
   add_step "Remove trail wiring" "<config>/ hooks and skill of trail" step_remove_trail
   add_step "Remove context-mode wiring" "plugin registration" step_remove_context_mode
   add_step "Remove tools" "global CLIs, only with --remove-tools or a yes" step_remove_tools

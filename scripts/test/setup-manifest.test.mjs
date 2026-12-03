@@ -106,6 +106,30 @@ test("configStatus reads the copilot part from <home>/.copilot", () => {
 	assert.equal(configStatus(dir, home).recorded, false);
 });
 
+test("configStatus reads the opencode part from <home>/.config/opencode", () => {
+	const saved = process.env.XDG_CONFIG_HOME;
+	delete process.env.XDG_CONFIG_HOME;
+	try {
+		const dir = cfg();
+		const home = cfg();
+		const oc = join(home, ".config", "opencode");
+		mkdirSync(oc, { recursive: true });
+		const context7 = { type: "remote", url: "https://mcp.context7.com/mcp", oauth: false, headers: { CONTEXT7_API_KEY: "{env:CONTEXT7_API_KEY}" } };
+		writeFileSync(join(oc, "opencode.jsonc"), `{\n  // mine\n  "mcp": { "servers": { "context7": ${JSON.stringify(context7)} } },\n  "instructions": ["~/.claude/rules/a.md"],\n}\n`);
+		assert.equal(configStatus(dir, home, "opencode").recorded, false);
+		record(dir, "opencode", { mcp: ["context7"], instructions: ["~/.claude/rules/a.md", "~/.claude/rules/b.md"] });
+		assert.deepEqual(configStatus(dir, home, "opencode"), { recorded: true, total: 3, present: 2, missing: ["instructions ~/.claude/rules/b.md"], changed: [] });
+
+		writeFileSync(join(oc, "opencode.jsonc"), `{ "mcp": { "servers": { "context7": { "type": "remote", "url": "https://other.example/mcp" } } } }\n`);
+		const st = configStatus(dir, home, "opencode");
+		assert.deepEqual(st.changed, ["mcp context7"]);
+		assert.deepEqual(st.missing.sort(), ["instructions ~/.claude/rules/a.md", "instructions ~/.claude/rules/b.md"]);
+		assert.equal(configStatus(dir, home).recorded, false);
+	} finally {
+		if (saved !== undefined) process.env.XDG_CONFIG_HOME = saved;
+	}
+});
+
 test("forgetting the last part deletes the manifest and its empty folder", () => {
 	const dir = cfg();
 	record(dir, "trail", { wired: true });
