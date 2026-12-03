@@ -428,3 +428,75 @@ export interface CopilotStatus extends Omit<CopilotInventory, "errors"> {
     mcp: string[];
   };
 }
+
+// What OpenCode loads for a folder. Spec: cli/docs/opencode-support.md.
+export interface OpenCodeSkill {
+  name: string;
+  /** Loaded through Claude compatibility (~/.claude/skills, .agents/skills), not an OpenCode folder. */
+  native: boolean;
+  scope: "user" | "repo";
+  /** Lost to a same-named skill from a higher-precedence folder. */
+  shadowed: boolean;
+  /** The skill folder, or the .md file for a single-file skill. */
+  source: string;
+  state: "ok" | "broken";
+  /** Where a symlink points. */
+  target?: string;
+}
+
+export interface OpenCodeInstruction {
+  file: string;
+  scope: "user" | "repo";
+  /** The config's `instructions` array, an AGENTS.md, or a CLAUDE.md fallback. */
+  source: "config" | "agents" | "claude";
+}
+
+export interface OpenCodeAgent {
+  name: string;
+  scope: "user" | "repo";
+  source: string;
+}
+
+export interface OpenCodeMcpServer {
+  args?: string[];
+  command?: string;
+  disabled: boolean;
+  env?: Record<string, string>;
+  headers?: Record<string, string>;
+  name: string;
+  scope: "user" | "repo";
+  source: string;
+  /** "local" or "remote" in the V2 shape; the entry's `type` otherwise. */
+  transport: string;
+  /** Masked. */
+  url?: string;
+}
+
+export interface OpenCodeInventory {
+  agents: OpenCodeAgent[];
+  /** The user config file read, when one exists. */
+  configFile?: string;
+  errors: ReadError[];
+  instructions: OpenCodeInstruction[];
+  mcp: OpenCodeMcpServer[];
+  /** The OpenCode config directory exists. */
+  present: boolean;
+  /** Which MCP shape the user config uses. */
+  shape: "v1" | "v2" | "none";
+  skills: OpenCodeSkill[];
+}
+
+/** One Claude user item and what OpenCode gets (the facade's `opencodeState`; Phase 1 is read-only, so `shared` is unused). */
+export interface OpenCodeShareItem {
+  kind: "skill" | "agent" | "rule" | "mcp";
+  name: string;
+  state: "native" | "shared" | "notShared" | "other";
+  /** Why the item cannot be shared, for the states other and repoWins. */
+  why?: string;
+}
+
+/** What the UIs show about sharing with OpenCode; only present when the OpenCode config directory exists. */
+export interface OpenCodeState extends OpenCodeInventory {
+  home: string;
+  items: OpenCodeShareItem[];
+}

@@ -1691,4 +1691,36 @@ export const en = {
         `${file} could not be edited safely (${why}); not touching it.`,
     },
   },
+  // What OpenCode loads and what it gets from Claude (inventory/opencode.ts, opencode-command.ts).
+  opencode: {
+    states: {
+      native: "Loaded by OpenCode",
+      shared: capital(shared),
+      notShared: capital(notShared),
+      other: "Something else is there",
+    },
+    whyNot: {
+      other: "Something is already there; agentry will not touch it.",
+    },
+    cli: {
+      noOpenCode: (dir: string) =>
+        `OpenCode not found (${dir} does not exist); nothing read.`,
+      home: (dir: string, config: string, shape: string) =>
+        `OpenCode: ${dir} (config ${config}, MCP shape ${shape})`,
+      noConfig: "none",
+      repo: (dir: string) => `Repo: ${dir}`,
+      instructions: (count: number) => `Instructions (${count}):`,
+      instruction: (scope: string, source: string, file: string) =>
+        `  ${scope} ${source} ${file}`,
+      noInstructions: "No instruction files or entries found.",
+      mcp: (count: number) => `MCP servers in OpenCode (${count}):`,
+      mcpServer: (name: string, transport: string, disabled: boolean) =>
+        `  ${name} ${transport}${disabled ? " disabled" : ""}`,
+      noMcp: "No MCP servers in OpenCode.",
+      items: "Claude user items:",
+      item: (kind: string, name: string, state: string, why?: string) =>
+        `  ${kind} ${name} ${state}${why ? ` (${why})` : ""}`,
+      noItems: "No Claude user skills, agents, rules or MCP servers found.",
+    },
+  },
 };

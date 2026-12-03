@@ -157,6 +157,17 @@ Every write goes through the fix path: a preview first, a backup, then a check. 
 
 The terminal UI and the web UI show the Copilot column and the trust switch only when Copilot is signed in (see the keys below).
 
+### agentry opencode
+
+OpenCode reads its own folder, `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). It already loads `~/.claude/skills` and `.claude/skills`, and falls back to `CLAUDE.md` when a folder has no `AGENTS.md`, so those need no share. Status is read-only today:
+
+```bash
+agentry opencode status          # what OpenCode loads here, and what each Claude user item gets
+agentry opencode status --json   # the same as JSON
+```
+
+Exit codes: `0` read, `1` OpenCode not found, `2` usage. The JSON holds the config file and MCP shape (`v1` or `v2`), instruction entries, MCP servers, agents, skills, and one state per Claude user item (`native`, `shared`, `notShared` or `other`). Nothing is written; share and unshare arrive with MCP sharing. The design and phases are in `docs/opencode-support.md`.
+
 ### agentry ui
 
 `agentry ui` serves a local web UI for the same things the terminal UI does: Skills, MCP, Hooks, Plugins, Rules, Agents, Catalog, Doctor and Backups, in a sidebar with the same three sections. Run it from the project folder:

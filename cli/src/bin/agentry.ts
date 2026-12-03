@@ -13,6 +13,7 @@ import type { HookAction } from "@agentry/core/hook-toggle";
 import { createHookToggle } from "@agentry/core/hook-toggle";
 import { createMcpEdit } from "@agentry/core/mcp-edit";
 import { createMcpToggle } from "@agentry/core/mcp-toggle";
+import { createOpenCodeCommand } from "@agentry/core/opencode-command";
 import { createPaths } from "@agentry/core/paths";
 import { createPluginInstall } from "@agentry/core/plugin-install";
 import { createPluginToggle } from "@agentry/core/plugin-toggle";
@@ -90,6 +91,9 @@ Commands:
   copilot trust|untrust [path] [--dry-run] [--yes] [--json]
                                       Turn "Copilot in this repo" on or off (trustedFolders in Copilot's config.json), so
                                       Copilot runs the repo's hooks and MCP servers. --json needs --yes or --dry-run
+  opencode status [--json]            Show what OpenCode loads for this folder (instructions, MCP servers, agents and
+                                      skills) and which Claude user items it reads natively; read-only.
+                                      OpenCode not found: exit 1
   tui                                 Open the terminal UI (needs a terminal); a bare agentry in a terminal opens it too
   ui [--port <n>] [--no-open]         Serve the web UI on 127.0.0.1 behind a one-time token and open it in the browser
   shelf list                          List the library's bundles, their token cost and whether each is on
@@ -217,6 +221,8 @@ const SHELF_USAGE =
 const COPILOT_USAGE =
   "Usage: agentry copilot status [--json] | share <name> [--kind skill|agent|rule|mcp] [--dry-run] [--yes] [--json] | unshare <name> [--kind ...] [--dry-run] [--yes] [--json] | trust [path] [--dry-run] [--yes] [--json] | untrust [path] [--dry-run] [--yes] [--json]\nSharing applies to all projects; trust is for one repo. Nothing is written without a preview and a confirmation (or --yes).";
 
+const OPENCODE_USAGE = "Usage: agentry opencode status [--json]";
+
 const COPILOT_ACTIONS = [
   "status",
   "share",
@@ -315,7 +321,11 @@ const runShelf = (
 };
 
 const helpFor = (command?: string): string =>
-  command === "copilot" ? COPILOT_USAGE : USAGE;
+  command === "copilot"
+    ? COPILOT_USAGE
+    : command === "opencode"
+      ? OPENCODE_USAGE
+      : USAGE;
 
 const runCopilot = (
   args: string[],
@@ -342,6 +352,15 @@ const runCopilot = (
     yes,
     dryRun,
   });
+};
+
+const runOpenCode = (args: string[], { json }: Values): number => {
+  const [action, ...extra] = args;
+  if (action !== "status" || extra.length > 0) {
+    console.error(OPENCODE_USAGE);
+    return 2;
+  }
+  return createOpenCodeCommand(createPaths()).run({ action, json });
 };
 
 const runBackups = async (
@@ -793,6 +812,7 @@ const main = (argv: string[]): number | Promise<number> => {
     rules: runRules,
     agents: runAgents,
     copilot: runCopilot,
+    opencode: runOpenCode,
   }[command];
   if (listing) {
     return listing(rest, values);

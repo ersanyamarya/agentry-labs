@@ -4,7 +4,9 @@
 import { createAgents } from "./agents.js";
 import { createBackups } from "./backups.js";
 import { type CatalogOptions, createCatalog } from "./catalog.js";
+import { claudeUserServers } from "./copilot-mcp.js";
 import {
+  claudeShareItems,
   createCopilotShare,
   RULE as SHARE_RULE,
   type ShareKind,
@@ -16,6 +18,7 @@ import { createFix, findingKey } from "./fix.js";
 import { createFixUndo } from "./fix-undo.js";
 import { createHookToggle, type HookAction } from "./hook-toggle.js";
 import { createCopilotReader } from "./inventory/copilot.js";
+import { createOpenCodeReader } from "./inventory/opencode.js";
 import type { AddArgs, SetArgs } from "./mcp-edit.js";
 import { createMcpEdit } from "./mcp-edit.js";
 import { createMcpToggle } from "./mcp-toggle.js";
@@ -27,7 +30,13 @@ import { createPluginToggle } from "./plugin-toggle.js";
 import { createRules } from "./rules.js";
 import { createShelf } from "./shelf.js";
 import { createStatus } from "./status.js";
-import type { CopilotShareState, Finding, FixOptions } from "./types.js";
+import type {
+  CopilotShareState,
+  Finding,
+  FixOptions,
+  OpenCodeShareItem,
+  OpenCodeState,
+} from "./types.js";
 
 const failure = (error: unknown) =>
   `failed (${(error as { code?: string; name?: string } | undefined)?.code ?? (error as { name?: string } | undefined)?.name ?? "error"})`;
@@ -139,6 +148,40 @@ export const createData = ({
       })),
     };
   };
+  // What OpenCode loads, and what each Claude user item gets. Read-only in Phase 1: no share store exists yet, so
+  // "shared" is never returned and an entry already in OpenCode is "other".
+  const opencodeWords = messages().opencode;
+  const opencodeState = (dir: string): OpenCodeState | undefined => {
+    const paths = makePaths(dir);
+    const inventory = createOpenCodeReader(paths).read({ cwd: dir });
+    if (!inventory.present) {
+      return;
+    }
+    const userMcp = new Set(
+      inventory.mcp
+        .filter((server) => server.scope === "user")
+        .map((server) => server.name)
+    );
+    const items: OpenCodeShareItem[] = claudeShareItems(paths).map(
+      ({ kind, name }) =>
+        kind === "skill"
+          ? { kind, name, state: "native" }
+          : { kind, name, state: "notShared" }
+    );
+    for (const name of Object.keys(claudeUserServers(paths)).sort()) {
+      items.push(
+        userMcp.has(name)
+          ? {
+              kind: "mcp",
+              name,
+              state: "other",
+              why: opencodeWords.whyNot.other,
+            }
+          : { kind: "mcp", name, state: "notShared" }
+      );
+    }
+    return { home: paths.opencodeDir, ...inventory, items };
+  };
   const copilotRun = async (
     { dir, action, kind, name }: CopilotCall,
     dryRun: boolean
@@ -218,10 +261,22 @@ export const createData = ({
       trusted: false,
       items: [],
     });
+    // Only when the OpenCode config directory exists; same failure handling as Copilot.
+    const opencode = attempt("opencode", () => opencodeState(dir) ?? {}, {
+      present: false,
+      home: "",
+      items: [],
+      instructions: [],
+      mcp: [],
+      agents: [],
+      skills: [],
+      shape: "none",
+    });
     return {
       dir,
       paths,
       ...(Object.keys(copilot).length > 0 ? { copilot } : {}),
+      ...(Object.keys(opencode).length > 0 ? { opencode } : {}),
       status: attempt(
         "status",
         () =>
@@ -902,5 +957,6 @@ export const createData = ({
     copilotState,
     previewCopilot,
     applyCopilot,
+    opencodeState,
   };
 };

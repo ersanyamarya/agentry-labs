@@ -236,6 +236,8 @@ not a CLI feature.
 
 ### Phase 1, read-only inventory and status
 
+**Status:** implemented (`inventory/opencode.ts`, `opencode-command.ts`, `agentry opencode status [--json]`).
+
 Deliverables:
 
 - `packages/core/src/inventory/opencode.ts`: config parse (JSONC), `mcp.servers` (both shapes), `instructions`,

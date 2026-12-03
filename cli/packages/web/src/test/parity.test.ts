@@ -8,7 +8,10 @@ import { expect, test } from "vitest";
 import { contract } from "../contract/index.js";
 
 // Not procedures on purpose.
-const LEFT_OUT: Record<string, string> = {};
+const LEFT_OUT: Record<string, string> = {
+  opencodeState:
+    "Phase 5 adds the OpenCode column; the web reads the opencode block from load() until then.",
+};
 
 // `load` sits at the top of the contract; every other procedure is nested under its section.
 const procedures = () => {

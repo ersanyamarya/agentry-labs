@@ -50,6 +50,12 @@ export const createPaths = ({
   const configDir = env.CLAUDE_CONFIG_DIR || join(home, ".claude");
   // GitHub Copilot's home; COPILOT_HOME moves it. Facts: cli/docs/copilot-config-sources.md.
   const copilotDir = env.COPILOT_HOME || join(home, ".copilot");
+  // OpenCode's global config directory; XDG_CONFIG_HOME moves it. OPENCODE_CONFIG_DIR is an extra search dir, not this
+  // one. Facts and phases: cli/docs/opencode-support.md.
+  const opencodeDir =
+    env.XDG_CONFIG_HOME && env.XDG_CONFIG_HOME.length > 0
+      ? join(env.XDG_CONFIG_HOME, "opencode")
+      : join(home, ".config", "opencode");
 
   const projectRoot = (dir: string = cwd): string => {
     try {
@@ -88,6 +94,7 @@ export const createPaths = ({
     home,
     configDir,
     copilotDir,
+    opencodeDir,
     // Copilot also reads personal skills here, unless COPILOT_HOME is not the default.
     agentsSkillsDir: join(home, ".agents", "skills"),
     // False when COPILOT_HOME points away from <home>/.copilot (then ~/.agents/skills is not loaded).
