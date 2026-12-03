@@ -6,7 +6,11 @@
 import { formatAge, formatBytes } from "@agentry/core/backups";
 import type { CatalogEntry } from "@agentry/core/catalog";
 import { messages } from "@agentry/core/messages";
-import type { CopilotShareState, SkillItem } from "@agentry/core/types";
+import type {
+  CopilotShareState,
+  OpenCodeState,
+  SkillItem,
+} from "@agentry/core/types";
 import { type Icons, iconsFor } from "./icons.js";
 import {
   badgeText,
@@ -34,6 +38,7 @@ const {
   plugins: P,
   doctor: Dr,
   copilot: CP,
+  opencode: { states: OCStates, ui: OCU },
   core: { detail: D, columns: COL, scopeTitle },
 } = messages();
 
@@ -84,6 +89,7 @@ const STATE_WIDTH = 12;
 const SCOPE_WIDTH = 12;
 // Wide enough for "Not shared".
 const COPILOT_WIDTH = 11;
+const OPENCODE_WIDTH = 11;
 const INFO_WIDTH = 9;
 
 // What the UI shows about Copilot: only when ~/.copilot exists and Copilot is signed in (nothing changes on screen otherwise).
@@ -170,6 +176,93 @@ export const copilotKeys = (
 const copilotHeader = (state: CopilotShareState | undefined): Cell[] =>
   state ? [cell(seg(CP.column, DIM), COPILOT_WIDTH)] : [];
 
+// What the UI shows about OpenCode: only when the OpenCode folder exists (nothing changes on screen otherwise).
+export const opencodeOf = (data: Data): OpenCodeState | undefined => {
+  const state = (data as { opencode?: Partial<OpenCodeState> }).opencode;
+  return state?.present && Array.isArray(state.items)
+    ? (state as OpenCodeState)
+    : undefined;
+};
+
+interface OpenCodeShare {
+  cell: Seg[];
+  detail: string;
+  fields: Pick<
+    Row,
+    "opencodeKind" | "opencodeName" | "opencodeShared" | "opencodeWhy"
+  >;
+}
+// The OpenCode cell, detail line and row fields of one Claude item, like shareOf: shared and notShared set kind and name,
+// anything else sets why (the item's own reason, else `fallback`). Undefined when OpenCode is not shown.
+export const opencodeShareOf = (
+  state: OpenCodeState | undefined,
+  kind: "skill" | "agent" | "rule" | "mcp",
+  name: string | undefined,
+  fallback: string = OCU.cannot
+): OpenCodeShare | undefined => {
+  if (!state) {
+    return;
+  }
+  const item =
+    name === undefined
+      ? undefined
+      : state.items.find((one) => one.kind === kind && one.name === name);
+  if (item && (item.state === "shared" || item.state === "notShared")) {
+    const shared = item.state === "shared";
+    return {
+      cell: [
+        shared
+          ? seg(OCStates.shared, stateStyle("on"))
+          : seg(OCStates.notShared, DIM),
+      ],
+      detail: OCU.detail(shared ? OCU.detailShared : OCU.detailNotShared),
+      fields: {
+        opencodeKind: kind,
+        opencodeName: item.name,
+        opencodeShared: shared,
+      },
+    };
+  }
+  const why = item?.why ?? fallback;
+  return {
+    cell: [
+      seg(
+        item && (item.state === "native" || item.state === "other")
+          ? OCU.cell[item.state]
+          : OCU.cell.none,
+        DIM
+      ),
+    ],
+    detail: OCU.detail(why),
+    fields: { opencodeWhy: why },
+  };
+};
+// A skill OpenCode loads by itself from ~/.claude/skills: no cell, only a details line and the why-not for the O key.
+const opencodeNative = (
+  state: OpenCodeState | undefined
+): Pick<OpenCodeShare, "detail" | "fields"> | undefined =>
+  state
+    ? {
+        detail: OCU.detail(OCU.detailNative),
+        fields: { opencodeWhy: OCU.whyNot.native },
+      }
+    : undefined;
+// The footer key for OpenCode: O on a row agentry can share or unshare.
+export const opencodeKeys = (
+  row: Row | undefined,
+  state: OpenCodeState | undefined
+): KeyHint[] =>
+  state && row?.opencodeKind
+    ? [
+        row.opencodeShared
+          ? (["O", OCU.keys.unshare, OCU.keys.unshareShort] as KeyHint)
+          : (["O", OCU.keys.share, OCU.keys.shareShort] as KeyHint),
+      ]
+    : [];
+// A header cell for the OpenCode column.
+const opencodeHeader = (state: OpenCodeState | undefined): Cell[] =>
+  state ? [cell(seg(OCU.column, DIM), OPENCODE_WIDTH)] : [];
+
 // Skills tab: count, cost, then two state columns (P and G for shelf rows; scope and state for plugin skills).
 const skillCells = (
   info: string | Seg | Seg[],
@@ -191,8 +284,13 @@ const skillCells = (
 // The footer keys of the selected Skills row: only what works on it. [key, text, short text].
 export const skillKeys = (
   row: Row | undefined,
-  copilot?: Pick<CopilotShareState, "trusted">
-): KeyHint[] => [...baseSkillKeys(row), ...copilotKeys(row, copilot)];
+  copilot?: Pick<CopilotShareState, "trusted">,
+  opencode?: OpenCodeState
+): KeyHint[] => [
+  ...baseSkillKeys(row),
+  ...copilotKeys(row, copilot),
+  ...opencodeKeys(row, opencode),
+];
 const baseSkillKeys = (row: Row | undefined): KeyHint[] => {
   const both: KeyHint[] = [
     ["space", K.skills.projectToggle, K.skills.projectToggleShort],
@@ -300,6 +398,7 @@ const spacer = (id: string): Row => ({
 // Shelf groups (expandable), then what loads from global, project and plugin folders.
 export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
   const copilot = copilotOf(data);
+  const opencode = opencodeOf(data);
   const infoWidth = copilot ? COPILOT_WIDTH : INFO_WIDTH;
   const cells = (
     info: string | Seg | Seg[],
@@ -369,6 +468,8 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
               CP.whyNot.libraryOnly
             )
           : undefined;
+        const native =
+          isSkill && item.global ? opencodeNative(opencode) : undefined;
         rows.push({
           id: `item:${group.name}/${item.kind}/${item.name}`,
           kind: isSkill ? "skill" : "agent",
@@ -376,6 +477,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
           target: isSkill ? `${group.name}/${item.name}` : undefined,
           label: `    ${item.name}${isSkill ? "" : S.agentSuffix}`,
           ...share?.fields,
+          ...native?.fields,
           ...cells(
             share?.cell ??
               (isSkill ? scopeBadge("shelf") : seg(S.agentWord, DIM)),
@@ -396,6 +498,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
             D.source(item.source),
             D.toggle(isSkill ? S.item.toggleSkill : S.item.toggleAgent),
             ...(share ? [share.detail] : []),
+            ...(native ? [native.detail] : []),
           ],
           file: isSkill ? `${item.source}/SKILL.md` : item.source,
         });
@@ -417,8 +520,11 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
       skill.scope === "user"
         ? shareOf(copilot, "skill", skill.source.split("/").at(-1))
         : shareOf(copilot, "skill", undefined, CP.whyNot.projectOnly);
+    const native =
+      skill.scope === "user" ? opencodeNative(opencode) : undefined;
     return {
       ...share?.fields,
+      ...native?.fields,
       id: `skill:${skill.scope}:${skill.source}`,
       kind: skill.scope === "user" ? "global" : "loaded",
       shelvable: skill.kind === "file" && skill.scope === "user",
@@ -444,6 +550,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
         whyFixed(skill),
         ...skillDetails(skill),
         ...(share ? [share.detail] : []),
+        ...(native ? [native.detail] : []),
       ],
       file: skill.kind === "broken" ? undefined : `${skill.source}/SKILL.md`,
     };
@@ -656,7 +763,8 @@ export const catalogRows = (data: Data, icons: Icons = iconsFor({})): Row[] => {
 
 export const ruleKeys = (
   row: Row | undefined,
-  copilot?: Pick<CopilotShareState, "trusted">
+  copilot?: Pick<CopilotShareState, "trusted">,
+  opencode?: OpenCodeState
 ): KeyHint[] => [
   ...(row?.ruleFile
     ? ([
@@ -666,6 +774,7 @@ export const ruleKeys = (
       ] as KeyHint[])
     : []),
   ...copilotKeys(row, copilot),
+  ...opencodeKeys(row, opencode),
 ];
 
 // The top-level file name (without .md) of a user rule or agent that agentry can share; anything nested is not.
@@ -684,6 +793,7 @@ export const ruleRows = (data: Data): Row[] => {
     ];
   }
   const copilot = copilotOf(data);
+  const opencode = opencodeOf(data);
   const rows = [
     header(
       "h:rules",
@@ -692,6 +802,7 @@ export const ruleRows = (data: Data): Row[] => {
         cell(seg(R.headers.cost, DIM), 5, "right"),
         cell(seg(R.headers.kind, DIM), 9),
         ...copilotHeader(copilot),
+        ...opencodeHeader(opencode),
       ])
     ),
   ];
@@ -714,8 +825,24 @@ export const ruleRows = (data: Data): Row[] => {
                     : undefined
                 )
               : shareOf(copilot, "rule", undefined, CP.whyNot.projectOnly);
+          const ocShare =
+            entry.scope === "user"
+              ? opencodeShareOf(
+                  opencode,
+                  "rule",
+                  entry.kind === "rule"
+                    ? userName(entry.id, "rules/")
+                    : undefined
+                )
+              : opencodeShareOf(
+                  opencode,
+                  "rule",
+                  undefined,
+                  OCU.whyNot.projectOnly
+                );
           return {
             ...share?.fields,
+            ...ocShare?.fields,
             id: `rule:${entry.id}`,
             ruleFile: entry.path,
             ruleTitle: entry.title,
@@ -727,6 +854,7 @@ export const ruleRows = (data: Data): Row[] => {
                 9
               ),
               ...(share ? [cell(share.cell, COPILOT_WIDTH)] : []),
+              ...(ocShare ? [cell(ocShare.cell, OPENCODE_WIDTH)] : []),
             ]),
             details: [
               R.detail.file(entry.label),
@@ -739,6 +867,7 @@ export const ruleRows = (data: Data): Row[] => {
               D.note(R.detail.note),
               D.toggle(R.detail.toggle),
               ...(share ? [share.detail] : []),
+              ...(ocShare ? [ocShare.detail] : []),
             ],
             file: entry.path,
           };
@@ -751,10 +880,12 @@ export const ruleRows = (data: Data): Row[] => {
 
 export const agentKeys = (
   row: Row | undefined,
-  copilot?: Pick<CopilotShareState, "trusted">
+  copilot?: Pick<CopilotShareState, "trusted">,
+  opencode?: OpenCodeState
 ): KeyHint[] => [
   ...(row?.file ? ([["e", K.openFile, K.openFileShort]] as KeyHint[]) : []),
   ...copilotKeys(row, copilot),
+  ...opencodeKeys(row, opencode),
 ];
 
 // The subagents Claude Code can start (core/agents.ts), user then project. Cost is the name and description Claude lists.
@@ -769,6 +900,7 @@ export const agentRows = (data: Data): Row[] => {
     ];
   }
   const copilot = copilotOf(data);
+  const opencode = opencodeOf(data);
   const rows = [
     header(
       "h:agents",
@@ -777,6 +909,7 @@ export const agentRows = (data: Data): Row[] => {
         cell(seg(A.headers.cost, DIM), 5, "right"),
         cell(seg(A.headers.model, DIM), 8),
         ...copilotHeader(copilot),
+        ...opencodeHeader(opencode),
       ])
     ),
   ];
@@ -793,14 +926,25 @@ export const agentRows = (data: Data): Row[] => {
             entry.scope === "user"
               ? shareOf(copilot, "agent", userName(entry.id, ""))
               : shareOf(copilot, "agent", undefined, CP.whyNot.projectOnly);
+          const ocShare =
+            entry.scope === "user"
+              ? opencodeShareOf(opencode, "agent", userName(entry.id, ""))
+              : opencodeShareOf(
+                  opencode,
+                  "agent",
+                  undefined,
+                  OCU.whyNot.projectOnly
+                );
           return {
             ...share?.fields,
+            ...ocShare?.fields,
             id: `agent:${entry.id}`,
             label: `  ${entry.name}`,
             ...withCells([
               cell(cost(entry.tokens), 5, "right"),
               cell(seg(entry.model ?? "-", DIM), 8),
               ...(share ? [cell(share.cell, COPILOT_WIDTH)] : []),
+              ...(ocShare ? [cell(ocShare.cell, OPENCODE_WIDTH)] : []),
             ]),
             details: [
               A.detail.agent(entry.name),
@@ -814,6 +958,7 @@ export const agentRows = (data: Data): Row[] => {
               D.path(entry.path),
               D.note(A.detail.note),
               ...(share ? [share.detail] : []),
+              ...(ocShare ? [ocShare.detail] : []),
             ],
             file: entry.path,
           };
@@ -892,8 +1037,13 @@ export const PLUGIN_NOTE = P.note;
 
 export const mcpKeys = (
   row: Row | undefined,
-  copilot?: Pick<CopilotShareState, "trusted">
-): KeyHint[] => [...baseMcpKeys(row), ...copilotKeys(row, copilot)];
+  copilot?: Pick<CopilotShareState, "trusted">,
+  opencode?: OpenCodeState
+): KeyHint[] => [
+  ...baseMcpKeys(row),
+  ...copilotKeys(row, copilot),
+  ...opencodeKeys(row, opencode),
+];
 const baseMcpKeys = (row: Row | undefined): KeyHint[] => [
   ["a", K.mcp.add, K.mcp.addShort],
   ...(row?.mcp
@@ -941,6 +1091,7 @@ const MCP_WHY: Record<string, string> = {
 
 export const mcpRows = (data: Data): Row[] => {
   const copilot = copilotOf(data);
+  const opencode = opencodeOf(data);
   return [
     ...(data.status.mcp.servers.length > 0 || data.parked?.length
       ? [
@@ -948,6 +1099,9 @@ export const mcpRows = (data: Data): Row[] => {
             [COL.scope, SCOPE_WIDTH],
             [X.columns.transport, 9],
             [copilot ? CP.column : "", 16],
+            ...(opencode
+              ? ([[OCU.column, OPENCODE_WIDTH]] as [string, number][])
+              : []),
           ]),
         ]
       : []),
@@ -972,8 +1126,14 @@ export const mcpRows = (data: Data): Row[] => {
               ? shareOf(copilot, "mcp", undefined, CP.whyNot.projectOnly)
               : shareOf(copilot, "mcp", undefined);
       const mark = unmarked(server.state);
+      // Only a Claude user server can be shared with OpenCode; every other row has an empty cell.
+      const ocShare =
+        server.scope === "user"
+          ? opencodeShareOf(opencode, "mcp", server.name)
+          : undefined;
       return {
         ...share?.fields,
+        ...ocShare?.fields,
         id: `mcp:${server.scope}:${server.name}:${server.source}`,
         label: server.name,
         ...(mine
@@ -990,6 +1150,7 @@ export const mcpRows = (data: Data): Row[] => {
           cell(seg(server.transport, DIM), 9),
           // The state word wins the last cell on the rare row that has one (pending-approval, rejected...).
           cell(Array.isArray(mark) && share ? share.cell : mark, 16),
+          ...(opencode ? [cell(ocShare?.cell ?? [], OPENCODE_WIDTH)] : []),
         ]),
         file: server.source,
         details: [
@@ -1013,6 +1174,7 @@ export const mcpRows = (data: Data): Row[] => {
               ]
             : []),
           ...(share ? [share.detail] : []),
+          ...(ocShare ? [ocShare.detail] : []),
         ],
       };
     }),
@@ -1029,6 +1191,7 @@ export const mcpRows = (data: Data): Row[] => {
           cell(scopeBadge("user"), SCOPE_WIDTH),
           cell(seg("-", DIM), 9),
           cell(share?.cell ?? [], 16),
+          ...(opencode ? [cell([], OPENCODE_WIDTH)] : []),
         ]),
         details: [
           X.detail.server(entry.name),

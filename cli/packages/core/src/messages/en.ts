@@ -1700,6 +1700,31 @@ export const en = {
       other: "Something else is there",
     },
     kinds: { skill: "skill", agent: "agent", rule: "rule", mcp: "MCP server" },
+    // The terminal UI (and later the web UI): column, short cell words, detail lines, footer keys and why-not texts.
+    ui: {
+      column: "OpenCode",
+      cell: { native: "Native", other: "Other", none: "-" },
+      // A row with no reason of its own (CLAUDE.md, a nested rule) that O cannot share.
+      cannot: "agentry cannot share this item with OpenCode.",
+      detail: (text: string) => `OpenCode: ${text}`,
+      detailShared: `Shared for ${allProjects}`,
+      detailNotShared: `Not shared; O shares it for ${allProjects}`,
+      detailNative: "native, it reads ~/.claude/skills",
+      help: [
+        ["O", `share or stop sharing with OpenCode, for ${allProjects}`],
+      ] as [string, string][],
+      keys: {
+        share: "share with OpenCode",
+        shareShort: "OC share",
+        unshare: "stop sharing with OpenCode",
+        unshareShort: "OC unshare",
+      },
+      whyNot: {
+        projectOnly:
+          "A project item: OpenCode reads this repo's own files, so there is nothing to share.",
+        native: "Loaded by OpenCode already: it reads ~/.claude/skills.",
+      },
+    },
     whyNot: {
       other: "Something is already there; agentry will not touch it.",
       unreadable: "The OpenCode config could not be read; not touching it.",

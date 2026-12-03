@@ -2,6 +2,7 @@
 // Plugin rows also toggle: space previews enabling or disabling the plugin, y applies (see tui/plugin-flow.ts).
 
 import { messages } from "@agentry/core/messages";
+import type { OpenCodeState } from "@agentry/core/types";
 import { useInput } from "ink";
 import React from "react";
 import { startBulk } from "../bulk-flow.js";
@@ -13,12 +14,13 @@ import {
   startMcpSet,
   startMcpToggle,
 } from "../mcp-flow.js";
+import { opencodeKey } from "../opencode-flow.js";
 import {
   startPluginInstall,
   startPluginToggle,
   startPluginUninstall,
 } from "../plugin-flow.js";
-import { copilotOf } from "../rows.js";
+import { copilotOf, opencodeOf } from "../rows.js";
 import type { Data, KeyHint, Row, TabProps } from "../types.js";
 import { useFlow } from "../use-flow.js";
 import { useList } from "../use-list.js";
@@ -41,7 +43,11 @@ interface InventoryTabProps extends Omit<TabProps, "setKeys"> {
   // MCP only: rows can be shared with Copilot (C) and the repo switch (T) works.
   canShare?: boolean;
   makeRows: (data: Data) => Row[];
-  rowKeys?: (row: Row | undefined, copilot?: { trusted: boolean }) => KeyHint[];
+  rowKeys?: (
+    row: Row | undefined,
+    copilot?: { trusted: boolean },
+    opencode?: OpenCodeState
+  ) => KeyHint[];
   setKeys?: TabProps["setKeys"];
 }
 
@@ -69,7 +75,8 @@ export const InventoryTab = ({
   const { rows, cursor, row, move } = list;
   const flow = useFlow({ lock, notify, reload, copy });
   const copilot = canShare ? copilotOf(data) : undefined;
-  const keys = rowKeys ? rowKeys(row, copilot) : [];
+  const opencode = canShare ? opencodeOf(data) : undefined;
+  const keys = rowKeys ? rowKeys(row, copilot, opencode) : [];
   // biome-ignore lint/correctness/useExhaustiveDependencies: the effect is meant to run only when the listed value changes
   React.useEffect(() => {
     if (active && setKeys) {
@@ -170,6 +177,11 @@ export const InventoryTab = ({
         copilotKey(input, { api, data, dir, flow, notify, row })
       ) {
         // C shares or stops sharing the server with Copilot, T turns Copilot on or off in this repo
+      } else if (
+        canShare &&
+        opencodeKey(input, { api, data, dir, flow, notify, row })
+      ) {
+        // O shares or stops sharing the server with OpenCode
       } else if (input === "e") {
         openFile(row?.file);
       } else if (input === " " && row?.plugin) {

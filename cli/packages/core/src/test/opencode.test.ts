@@ -13,6 +13,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "vitest";
 import { readSetupOwned } from "../copilot-share.js";
+import { createData } from "../data.js";
 import { createOpenCodeReader } from "../inventory/opencode.js";
 import {
   createOpenCodeShare,
@@ -245,6 +246,72 @@ describe("agents and skills", () => {
       skills.find((skill) => skill.name === "single")?.native,
       false
     );
+  });
+});
+
+describe("data facade", () => {
+  const config = () => join(oc, "opencode.json");
+  const data = () =>
+    createData({
+      makePaths: () => paths(),
+      fixOptions: { isTTY: () => false },
+    });
+  const setup = () => {
+    put(
+      join(configDir, ".claude.json"),
+      JSON.stringify({
+        mcpServers: {
+          demo: {
+            type: "http",
+            url: "https://example.com/mcp",
+            headers: { Authorization: "Bearer ${DEMO_TOKEN}" },
+          },
+        },
+      })
+    );
+    put(config(), "{}\n");
+    put(
+      join(configDir, "skills", "native-one", "SKILL.md"),
+      "---\nname: native-one\n---\n"
+    );
+  };
+  const call = {
+    action: "share",
+    dir: repo,
+    kind: "mcp",
+    name: "demo",
+  } as const;
+
+  test("previewOpenCode of an MCP share is appliable and writes nothing", async () => {
+    setup();
+    const preview = await data().previewOpenCode(call);
+    assert.equal(preview.appliable, true);
+    assert.ok(preview.text.includes("[opencode-share]"));
+    assert.equal(readFileSync(config(), "utf8"), "{}\n");
+    assert.equal(existsSync(paths().opencodeShares), false);
+  });
+
+  test("applyOpenCode writes the entry with an {env:} reference", async () => {
+    setup();
+    const outcome = await data().applyOpenCode(call);
+    assert.equal(outcome.ok, true);
+    const text = readFileSync(config(), "utf8");
+    assert.ok(text.includes("demo"));
+    assert.ok(text.includes("{env:DEMO_TOKEN}"));
+    assert.equal(existsSync(paths().opencodeShares), true);
+  });
+
+  test("a skill share preview is not appliable and says native", async () => {
+    setup();
+    const preview = await data().previewOpenCode({
+      action: "share",
+      dir: repo,
+      kind: "skill",
+      name: "native-one",
+    });
+    assert.equal(preview.appliable, false);
+    assert.ok(preview.text.includes("already"));
+    assert.equal(readFileSync(config(), "utf8"), "{}\n");
   });
 });
 

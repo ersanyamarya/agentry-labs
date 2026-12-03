@@ -417,6 +417,8 @@ without a literal secret; uninstall removes only what the manifest recorded.
 
 ### Phase 5, TUI and web
 
+**Status:** terminal UI implemented (`packages/tui/src/opencode-flow.tsx`, `opencodeOf` and `opencodeKeys` in `rows.ts`; `O` on Skills, MCP, Agents and Rules shares or unshares through a preview and `y`, shown only when the OpenCode folder exists; a skill row only shows a notice). The web UI is not done yet (Phase 5b).
+
 Deliverables:
 
 - Replace `copilotOf`/`copilotHeader` with `targetsOf(data)` and one cell per detected target.

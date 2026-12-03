@@ -68,6 +68,11 @@ export interface Row {
   mcpProject?: boolean;
   mcpUser?: boolean;
   note?: string;
+  // OpenCode (only when it is shown): what the O key does on this row, set like the copilot fields.
+  opencodeKind?: "skill" | "agent" | "rule" | "mcp";
+  opencodeName?: string;
+  opencodeShared?: boolean;
+  opencodeWhy?: string;
   outdated?: boolean;
   plugin?: string;
   // plugins

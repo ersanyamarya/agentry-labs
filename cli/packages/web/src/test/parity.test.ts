@@ -11,6 +11,8 @@ import { contract } from "../contract/index.js";
 const LEFT_OUT: Record<string, string> = {
   opencodeState:
     "Phase 5 adds the OpenCode column; the web reads the opencode block from load() until then.",
+  previewOpenCode: "Phase 5b adds the OpenCode procedures",
+  applyOpenCode: "Phase 5b adds the OpenCode procedures",
 };
 
 // `load` sits at the top of the contract; every other procedure is nested under its section.

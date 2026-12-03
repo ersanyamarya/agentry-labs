@@ -37,6 +37,7 @@ import {
   hookRows,
   mcpKeys,
   mcpRows,
+  opencodeOf,
   pluginKeys,
   pluginRows,
 } from "./rows.js";
@@ -316,7 +317,11 @@ export const App = ({
             <SectionLine counts={counts} summary={summary} tab={tab} />
           ) : null}
           {overlay === "help" ? (
-            <Help copilot={Boolean(copilot)} tab={tab} />
+            <Help
+              copilot={Boolean(copilot)}
+              opencode={Boolean(data && opencodeOf(data))}
+              tab={tab}
+            />
           ) : null}
           {overlay === "picker" ? (
             <Picker

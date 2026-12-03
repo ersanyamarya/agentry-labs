@@ -23,6 +23,8 @@ import { createMcpEdit } from "./mcp-edit.js";
 import { createMcpToggle } from "./mcp-toggle.js";
 import { messages } from "./messages.js";
 import {
+  createOpenCodeShare,
+  RULE as OPENCODE_RULE,
   opencodeAgentStates,
   opencodeMcpStates,
   opencodeRuleStates,
@@ -75,6 +77,12 @@ interface CopilotCall {
   dir: string;
   kind?: ShareKind;
   name?: string;
+}
+export interface OpenCodeCall {
+  action: "share" | "unshare";
+  dir: string;
+  kind: "skill" | "agent" | "rule" | "mcp";
+  name: string;
 }
 type McpAddCall = Omit<AddArgs, "path" | "dryRun" | "yes"> & {
   dir: string;
@@ -232,6 +240,50 @@ export const createData = ({
   };
   const applyCopilot = async (call: CopilotCall): Promise<Outcome> => {
     const { code, lines } = await copilotRun(call, false);
+    return { ok: code === 0, text: lines.join("\n").trim() };
+  };
+
+  // Sharing Claude user items with OpenCode (opencode-share.ts). Skills are native: nothing to write, so the engine is
+  // not called for them (it would treat the name as an MCP server).
+  const opencodeRun = async (
+    { dir, action, kind, name }: OpenCodeCall,
+    dryRun: boolean
+  ) => {
+    if (kind === "skill") {
+      return {
+        code: 1,
+        lines: [messages().opencode.cli.nativeSkill(name)],
+      };
+    }
+    const paths = makePaths(dir);
+    return await capture(
+      (io) =>
+        createOpenCodeShare(paths, {
+          ...io,
+          now,
+          isTTY: fixOptions.isTTY,
+          confirm: fixOptions.confirm,
+          runCommand: fixOptions.runCommand,
+        }),
+      (engine) =>
+        engine[action]({ kind, name, dryRun, yes: !dryRun, path: dir })
+    );
+  };
+  const previewOpenCode = async (call: OpenCodeCall): Promise<Preview> => {
+    const { code, lines } = await opencodeRun(call, true);
+    return {
+      // The fix engine prints each planned change as `[opencode-share] <description>` (RULE in opencode-share.ts).
+      appliable:
+        code === 0 &&
+        lines.some((line) => line.startsWith(`[${OPENCODE_RULE}]`)),
+      text: lines
+        .join("\n")
+        .replace(/\n?Dry run: nothing written\./, "")
+        .trim(),
+    };
+  };
+  const applyOpenCode = async (call: OpenCodeCall): Promise<Outcome> => {
+    const { code, lines } = await opencodeRun(call, false);
     return { ok: code === 0, text: lines.join("\n").trim() };
   };
 
@@ -960,5 +1012,7 @@ export const createData = ({
     previewCopilot,
     applyCopilot,
     opencodeState,
+    previewOpenCode,
+    applyOpenCode,
   };
 };
