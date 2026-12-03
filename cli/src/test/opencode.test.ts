@@ -25,7 +25,16 @@ beforeEach(() => {
     join(fx.configDir, "skills", "demo", "SKILL.md"),
     "---\nname: demo\n---\n"
   );
-  put(join(fx.configDir, "agents", "helper.md"), "---\nname: helper\n---\n");
+  put(
+    join(fx.configDir, "agents", "helper.md"),
+    "---\nname: helper\ndescription: Helps out\n---\nDo the thing.\n"
+  );
+  put(
+    join(fx.configDir, "agents", "aliased.md"),
+    "---\nname: aliased\ndescription: Uses an alias\nmodel: sonnet\n---\nBody.\n"
+  );
+  put(join(fx.configDir, "skills", "dup", "SKILL.md"), "---\nname: dup\n---\n");
+  put(join(fx.configDir, "rules", "dup.md"), "---\npaths: src/**\n---\n");
   put(join(fx.configDir, "rules", "demo-rule.md"), "---\npaths: src/**\n---\n");
   put(
     join(fx.configDir, ".claude.json"),
@@ -233,14 +242,13 @@ describe("agentry opencode share", () => {
     assert.ok(body.output.some((line: string) => line.includes("Shared")));
   });
 
-  test("rejects --kind other than mcp and --yes with --dry-run", () => {
+  test("rejects an unknown --kind and --yes with --dry-run", () => {
     const xdg = shareConfig();
-    assert.equal(
-      opencode(["share", "missing", "--kind", "skill", "--yes"], {
-        XDG_CONFIG_HOME: xdg,
-      }).status,
-      2
-    );
+    const bad = opencode(["share", "missing", "--kind", "plugin", "--yes"], {
+      XDG_CONFIG_HOME: xdg,
+    });
+    assert.equal(bad.status, 2);
+    assert.match(bad.stderr, /--kind takes skill, agent, rule or mcp/);
     assert.equal(
       opencode(["share", "missing", "--yes", "--dry-run"], {
         XDG_CONFIG_HOME: xdg,
@@ -249,12 +257,102 @@ describe("agentry opencode share", () => {
     );
   });
 
-  test("refuses a server that is not in Claude's user servers", () => {
+  test("refuses a name that matches no Claude user item", () => {
     const result = opencode(["share", "absent", "--yes"], {
       XDG_CONFIG_HOME: shareConfig(),
     });
     assert.equal(result.status, 1);
+    assert.match(
+      result.stderr,
+      /No skill, agent, rule or MCP server named absent/
+    );
+  });
+
+  test("refuses a server that is not in Claude's user servers with --kind mcp", () => {
+    const result = opencode(["share", "absent", "--kind", "mcp", "--yes"], {
+      XDG_CONFIG_HOME: shareConfig(),
+    });
+    assert.equal(result.status, 1);
     assert.match(result.stderr, /No MCP server absent/);
+  });
+
+  test("a name in two kinds exits 2 and lists them", () => {
+    const result = opencode(["share", "dup", "--yes"], {
+      XDG_CONFIG_HOME: shareConfig(),
+    });
+    assert.equal(result.status, 2);
+    assert.match(
+      result.stderr,
+      /dup is more than one kind of item \(skill, rule\)/
+    );
+    assert.match(result.stderr, /--kind/);
+  });
+
+  test("a skill is native: reported, nothing written, exit 0", () => {
+    const xdg = shareConfig();
+    const file = join(xdg, "opencode", "opencode.jsonc");
+    const before = readFileSync(file, "utf8");
+    for (const action of ["share", "unshare"]) {
+      const result = opencode([action, "demo", "--yes"], {
+        XDG_CONFIG_HOME: xdg,
+      });
+      assert.equal(result.status, 0, result.stderr);
+      assert.match(result.stdout, /skill demo is loaded by OpenCode already/);
+    }
+    // --kind skill picks the skill out of an ambiguous name; --json reports the real kind
+    const json = opencode(
+      ["share", "dup", "--kind", "skill", "--yes", "--json"],
+      {
+        XDG_CONFIG_HOME: xdg,
+      }
+    );
+    assert.equal(json.status, 0, json.stderr);
+    assert.equal(JSON.parse(json.stdout).kind, "skill");
+    assert.equal(readFileSync(file, "utf8"), before);
+    assert.equal(existsSync(join(xdg, "opencode", "agents")), false);
+  });
+
+  test("shares a rule without --kind, reports its kind, and unshare restores the bytes", () => {
+    const xdg = shareConfig();
+    const env = { XDG_CONFIG_HOME: xdg };
+    const file = join(xdg, "opencode", "opencode.jsonc");
+    const before = readFileSync(file, "utf8");
+    const shared = opencode(["share", "demo-rule", "--yes", "--json"], env);
+    assert.equal(shared.status, 0, shared.stderr);
+    const body = JSON.parse(shared.stdout);
+    assert.equal(body.kind, "rule");
+    assert.equal(body.ok, true);
+    const text = readFileSync(file, "utf8");
+    assert.match(text, /demo-rule\.md/);
+    assert.match(text, /\/\/ a comment agentry keeps/);
+    const un = opencode(["unshare", "demo-rule", "--yes"], env);
+    assert.equal(un.status, 0, un.stderr);
+    assert.equal(readFileSync(file, "utf8"), before);
+  });
+
+  test("shares an agent as a generated file and unshare removes it", () => {
+    const xdg = shareConfig();
+    const env = { XDG_CONFIG_HOME: xdg };
+    const file = join(xdg, "opencode", "agents", "helper.md");
+    const shared = opencode(["share", "helper", "--yes"], env);
+    assert.equal(shared.status, 0, shared.stderr);
+    assert.match(readFileSync(file, "utf8"), /Helps out/);
+    const un = opencode(["unshare", "helper", "--kind", "agent", "--yes"], env);
+    assert.equal(un.status, 0, un.stderr);
+    assert.equal(existsSync(file), false);
+  });
+
+  test("refuses an agent whose model is an alias and writes nothing", () => {
+    const xdg = shareConfig();
+    const result = opencode(["share", "aliased", "--yes"], {
+      XDG_CONFIG_HOME: xdg,
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /alias/);
+    assert.equal(
+      existsSync(join(xdg, "opencode", "agents", "aliased.md")),
+      false
+    );
   });
 
   test("unshare of an unshared server is a no-op", () => {

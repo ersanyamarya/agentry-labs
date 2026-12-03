@@ -159,16 +159,20 @@ The terminal UI and the web UI show the Copilot column and the trust switch only
 
 ### agentry opencode
 
-OpenCode reads its own folder, `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). It already loads `~/.claude/skills` and `.claude/skills`, and falls back to `CLAUDE.md` when a folder has no `AGENTS.md`, so those need no share. Status is read-only; MCP servers can be shared and unshared:
+OpenCode reads its own folder, `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). It already loads `~/.claude/skills` and `.claude/skills`, and falls back to `CLAUDE.md` when a folder has no `AGENTS.md`, so those need no share. Status is read-only. MCP servers, rules and agents can be shared and unshared; a skill reports `native` and is never copied. Give `--kind skill|rule|agent|mcp` when a name is more than one kind:
 
 ```bash
 agentry opencode status          # what OpenCode loads here, and what each Claude user item gets
 agentry opencode status --json   # the same as JSON
 agentry opencode share <server> --kind mcp [--dry-run] [--yes]   # copy a Claude user MCP server into OpenCode, as {env:VAR} references
+agentry opencode share <rule> --kind rule [--dry-run] [--yes]    # add the rule file as one literal `instructions` entry
+agentry opencode share <agent> --kind agent [--dry-run] [--yes]  # write <oc>/agents/<agent>.md, frontmatter translated; a warning per dropped field
 agentry opencode unshare <server> [--dry-run] [--yes]            # remove only what agentry added; fix --undo also restores
 ```
 
-Exit codes: `0` read, `1` OpenCode not found, `2` usage. The JSON holds the config file and MCP shape (`v1` or `v2`), instruction entries, MCP servers, agents, skills, and one state per Claude user item (`native`, `shared`, `notShared` or `other`). Only `share` and `unshare` write (to `opencode.json(c)` and `agentry/opencode-shares.json`, with a preview, backup and `--yes`); they keep comments, the V1 or V2 shape, and never write a secret. Set the named variables in OpenCode's environment. The design and phases are in `docs/opencode-support.md`.
+An agent whose Claude file names a model alias (`sonnet`, `opus`, `haiku`, `fable`) is refused: set a full model ID or `inherit` in the Claude file, then share again. Tools that have no OpenCode equivalent are left out with a warning.
+
+Exit codes: `0` read, done, previewed or already so; `1` OpenCode not found, or refused or failed; `2` usage, including a name that is more than one kind without `--kind`. The JSON holds the config file and MCP shape (`v1` or `v2`), instruction entries, MCP servers, agents, skills, and one state per Claude user item (`native`, `shared`, `notShared` or `other`). Only `share` and `unshare` write (to `opencode.json(c)`, the generated `<oc>/agents/<name>.md` files and `agentry/opencode-shares.json`, with a preview, backup and `--yes`); they keep comments, the V1 or V2 shape, and never write a secret. Set the named variables in OpenCode's environment. The design and phases are in `docs/opencode-support.md`.
 
 ### agentry ui
 

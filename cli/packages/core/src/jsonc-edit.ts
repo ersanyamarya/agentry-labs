@@ -359,7 +359,7 @@ export function addToArray(
         }
         edits.push({
           at: lineStart(text, root.end - 1),
-          ins: `${unit}${property(unit)}${eol}`,
+          ins: `${unit}${property(unit)}${root.trailingComma ? "," : ""}${eol}`,
         });
       } else if (last) {
         edits.push({

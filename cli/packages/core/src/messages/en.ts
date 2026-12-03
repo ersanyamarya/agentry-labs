@@ -1703,6 +1703,48 @@ export const en = {
     whyNot: {
       other: "Something is already there; agentry will not touch it.",
       unreadable: "The OpenCode config could not be read; not touching it.",
+      loaded:
+        "An instructions entry you wrote already loads this rule; agentry will not add a duplicate.",
+      repoAgent:
+        "A repo agent of the same name wins in this folder; agentry will not shadow it.",
+    },
+    // Translating a Claude agent file into an OpenCode one (opencode-agents.ts): why-nots refuse the share, warnings
+    // say what the OpenCode file does not carry.
+    agents: {
+      badName: (name: string) =>
+        `The agent name "${name}" is not usable: it must not be empty or contain / or \\.`,
+      noDescription:
+        "The agent has no description in its frontmatter; Claude skips such a file and so does agentry.",
+      blockDescription:
+        "The description is a multi-line YAML block; write it on one line, then share again.",
+      modelAlias: (model: string) =>
+        `The model "${model}" is an alias with no safe OpenCode ID. Set a full model ID or inherit in the Claude file, then share again.`,
+      modelUnknown: (model: string) =>
+        `The model "${model}" cannot be mapped to an OpenCode model; agentry will not guess a provider. Set a full Claude model ID or inherit, then share again.`,
+      modelProvider: (id: string) =>
+        `The model is written as ${id}, which assumes the anthropic provider in OpenCode.`,
+      badMaxTurns: (value: string) =>
+        `maxTurns "${value}" is not a positive integer.`,
+      toolSpecifier: (entry: string) =>
+        `The tool "${entry}" has a specifier; Claude removes the whole tool, which an OpenCode rule cannot match. Use the plain tool name.`,
+      disallowedUnmapped: (entry: string) =>
+        `disallowedTools lists "${entry}", which has no OpenCode action; dropping it would grant access.`,
+      toolUnmapped: (entry: string) =>
+        `The tool "${entry}" has no OpenCode equivalent and is left out.`,
+      toolQuestion:
+        "AskUserQuestion is never given to a Claude subagent; it is ignored.",
+      toolEdit:
+        "OpenCode has one edit action for edit, write and patch, so listing only some of them still allows all of them.",
+      toolMcp: (entry: string) =>
+        `The MCP tool "${entry}" works only when the server is in OpenCode under the same name.`,
+      toolSubagentList: (entry: string) =>
+        `"${entry}": Claude ignores the agent list in a subagent; the whole subagent action is used.`,
+      toolsAllowlist:
+        "OpenCode has no allowlist: tools not listed are denied, but MCP tools, question, generate_image and execute stay available.",
+      droppedField: (key: string) =>
+        `The field ${key} has no OpenCode equivalent and is left out.`,
+      droppedColor:
+        "The field color is left out: Claude uses names, OpenCode wants a hex value.",
     },
     badName: (name: string) => `"${name}" is not a valid name.`,
     // The terminal UI: preview titles, the done lines, and the note that the service caches its config.
@@ -1778,11 +1820,39 @@ export const en = {
       whatArg: (index: number, masked: string) =>
         `argument ${index}: ${masked}`,
     },
+    // Rules (opencode-share.ts): one literal entry in the instructions of the OpenCode config.
+    rule: {
+      noUserRule: (name: string, dir: string) => `No rule ${name} in ${dir}.`,
+      badInstructions: (file: string) =>
+        `The instructions in ${file} are not a list; not touching it.`,
+      taken: (name: string, file: string) =>
+        `The instructions in ${file} already list the rule ${name} and agentry did not add it; not touching it.`,
+      loaded: (name: string, pattern: string, file: string) =>
+        `The instructions in ${file} already load the rule ${name} through "${pattern}"; sharing it would load it twice.`,
+    },
+    // Agents (opencode-share.ts): a generated file <oc>/agents/<name>.md that agentry owns by its sha256.
+    agent: {
+      noUserAgent: (name: string, dir: string) => `No agent ${name} in ${dir}.`,
+      repoAgent: (name: string) =>
+        `This repo's .opencode/agents already has an agent ${name}; it would hide the user agent here.`,
+      taken: (file: string) =>
+        `${file} already exists and agentry did not write it; not touching it.`,
+      changed: (name: string, file: string) =>
+        `The agent ${name} in ${file} changed since agentry shared it; not touching it.`,
+      setupOwned: (name: string) =>
+        `The agent ${name} was added by setup; remove it with setup.sh uninstall --only opencode.`,
+    },
     cli: {
       noOpenCode: (dir: string) =>
         `OpenCode not found (${dir} does not exist); nothing read or written.`,
       badKind: (kind: string) =>
-        `--kind takes mcp, not ${kind}. Only MCP servers can be shared so far.`,
+        `--kind takes skill, agent, rule or mcp, not ${kind}.`,
+      noItem: (name: string) =>
+        `No skill, agent, rule or MCP server named ${name} among your Claude user items.`,
+      ambiguous: (name: string, kinds: string) =>
+        `${name} is more than one kind of item (${kinds}); add --kind <kind>.`,
+      nativeSkill: (name: string) =>
+        `The skill ${name} is loaded by OpenCode already (it reads ~/.claude/skills); nothing to share or unshare.`,
       jsonNeedsYes: "--json needs --yes or --dry-run with this subcommand.",
       yesAndDryRun: "--yes and --dry-run cannot be used together",
       home: (dir: string, config: string, shape: string) =>

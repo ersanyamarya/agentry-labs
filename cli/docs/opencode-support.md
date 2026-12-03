@@ -17,6 +17,10 @@ wins.
 | **[docs: config]** | The Config page (locations, precedence, variables). |
 | **[docs: agents]** | The Agents page. |
 | **[docs: mcp]** | The MCP servers page. |
+| **[docs: permissions]** | The Permissions page (`opencode.ai/docs/permissions`). |
+| **[docs: migrate-v1]** | The Migrate from V1 page (`opencode.ai/docs/migrate-v1`), section "Agent files" and "Permissions and tools". |
+| **[docs: claude-subagents]** | Claude Code's subagent page (`code.claude.com/docs/en/sub-agents`), "Frontmatter reference". |
+| **[context7]** | Context7 `/anomalyco/opencode` (the OpenCode site sources); used to cross-check a docs page. |
 | **[probe]** | A run on this machine with the real CLI (`opencode mcp list`, a temp config, `HOME` redirected). |
 | **[file]** | Seen in the real files on this machine (shape only, no values). |
 | **unconfirmed** | None of the above settles it. A safe default is given. |
@@ -103,18 +107,123 @@ globs, `~/` paths, and HTTP(S) URLs. Entries from every config document are comb
 OpenCode reads only `<oc>/agents/*.md` and `.opencode/agents/*.md`. [docs: agents] A share is a link (preferred) or a
 generated file under `<oc>/agents/`.
 
-Frontmatter mapping:
+#### OpenCode's agent file format (verified 2026-12-03)
 
-| Claude | OpenCode | Rule |
+Verified against the docs pages and Context7 only; no `opencode` binary was on `PATH` in this check, so nothing here is
+**[probe]**.
+
+- An agent file is Markdown with YAML frontmatter. The frontmatter takes the same fields as an `agents.<id>` config
+  entry, plus an optional string `name`. The body becomes the agent's `system` prompt; do not write a `system` key in a
+  Markdown agent. [docs: agents] [context7]
+- The agent ID is the path under `agents/` without `.md` (`agents/team/reviewer.md` → `team/reviewer`). A string
+  `name` overrides it. [docs: agents]
+- V2 keys: `description`, `mode`, `model`, `permissions`, `steps`, `hidden`, `color`, `disabled`, `request`, `name`.
+  [docs: agents]
+- `mode` is `primary`, `subagent` or `all`; a new custom agent without `mode` is `primary`. [docs: agents] [context7]
+- `model` is a string `provider/model`, with an optional `#variant` (`anthropic/claude-sonnet-5-5#high`). A subagent
+  without `model` inherits the parent session's model. [docs: agents] [context7]
+- `steps` is a positive integer, the maximum model steps. [docs: agents]
+- `color` is a six-digit hex string (`"#ff6b6b"`). [docs: agents]
+- **Tools are allowed or denied with `permissions`, not `tools` and not `permission`.** `permissions` is an ordered list
+  of `{action, resource, effect}`; `effect` is `allow`, `ask` or `deny`; `*` and `?` are whole-value wildcards in both
+  `action` and `resource`; the last matching rule wins; agent rules are appended after global ones. In frontmatter it is
+  a YAML list of maps (`- action: edit` / `resource: "*"` / `effect: deny`). [docs: agents] [docs: permissions]
+  [context7]
+- `tools`, `permission`, `temperature`, `top_p`, `prompt`, `disable` and `maxSteps` are V1 agent fields, deprecated.
+  A file that has any of `permissions`, `request`, `system` or `disabled` is read as V2, and V1 fields in it are ignored
+  with only a log warning. **Never write a V1 field.** [docs: agents] [docs: migrate-v1] [context7]
+- Every agent starts with the base policy `* allow`, then `read *.env` and `read *.env.*` ask, `read *.env.example`
+  allow. `external_directory` is allowed by default and is checked before `read`/`edit` on a path outside the
+  project. [docs: permissions]
+- Built-in actions: `read`, `edit` (covers edit, write and patch), `glob`, `grep`, `shell`, `subagent`, `skill`,
+  `question`, `webfetch`, `websearch`, `generate_image`, `external_directory`, `execute` (Code Mode), and
+  `<server>_<tool>` for an MCP tool (server and tool keep letters, digits, `_` and `-`; any other character becomes
+  `_`). There is no `list` action and no todo action in this table. [docs: permissions]
+
+#### Instructions `~/` entries
+
+An `instructions` entry starting with `~/` is resolved from the home directory. A relative entry is searched from the
+workspace up to the project root, an absolute one is used as written (its file name may be a glob), and missing files
+are skipped. [docs: instructions] So a rule share writes `~/.claude/rules/<name>.md` as is.
+
+#### Frontmatter mapping
+
+Claude keys from [docs: claude-subagents]; OpenCode keys from the facts above. "Warn" means the field is dropped and
+the preview says so (one warning per field). "Why-not" means the share is refused and nothing is written.
+
+| Claude key | OpenCode | Rule |
 |---|---|---|
-| `name` | path-derived ID, or `name` | Keep the file name stable; use `name` only if it differs. |
-| `description` | `description` | Copy as is. |
-| `model: sonnet\|opus\|haiku\|inherit` | `provider/model` | Needs a mapping table; omit to inherit when unknown. |
-| `tools: Read, Grep, ...` | `permissions[]` | Translate allow/deny; unknown tools warn, never guess. |
-| (body) | `system` (body) | Copy as is. |
-| `mode` (none) | `mode: subagent` | Claude agents launched by Task are subagents. |
+| `name` | file name `<oc>/agents/<name>.md`, no `name` key | Claude identity is `name`, not the file name. Write the file under the Claude `name` so the path-derived ID matches. Why-not if `name` is missing, or contains `/` or `\` (would nest the ID). |
+| `description` | `description` | Copy as is. Why-not if missing (Claude skips such a file too). |
+| (none) | `mode: subagent` | Always written. Without it the agent would be `primary`. |
+| `model` | `model: provider/model` or omitted | See the model table. |
+| `tools` | `permissions` (deny list) | See "Tools to permissions". |
+| `disallowedTools` | `permissions` (deny rules) | See "Tools to permissions". |
+| `maxTurns` | `steps` | Copy the positive integer. Why-not if not a positive integer. Close, not identical: on its last step OpenCode removes tools and asks for a summary. |
+| `color` | none | Warn. Claude uses names (`red`, ...), OpenCode wants hex; no agreed mapping. |
+| `permissionMode` | none | Warn. OpenCode has no per-agent permission mode. |
+| `background` | none | No warning: OpenCode subagents always run in the background. |
+| `mcpServers`, `hooks`, `skills`, `memory`, `effort`, `isolation`, `omitClaudeMd`, `initialPrompt`, `autoCompactWindow`, `experimental` | none | Warn, one per field. (`effort` could become a `#variant`, but variants are per provider and model.) |
+| any other key | none | Warn. |
+| (body) | (body) | Copied byte for byte; it becomes `system`. |
 
-Do not silently drop an unsupported field: put the why-not in the preview, as `copilot-share.ts` does today.
+#### Model table
+
+OpenCode model IDs are **provider-dependent**: `anthropic/claude-sonnet-5-5` names a model only when the user has the
+`anthropic` provider; the same model is another ID through Bedrock, Vertex, OpenRouter or the `opencode` provider.
+OpenCode has no `sonnet`/`opus`/`haiku` aliases, and a Claude alias resolves to a version that changes between Claude
+Code releases and providers. [docs: agents] [docs: claude-subagents]
+
+| Claude `model` | OpenCode | Kind |
+|---|---|---|
+| absent | omit `model` | Fine, no warning: both inherit the parent's model. |
+| `inherit` | omit `model` | Fine, no warning: same meaning. [docs: agents] |
+| `sonnet`, `opus`, `haiku`, `fable` | none | **Why-not**: an alias has no safe OpenCode ID. The message says: set a full model ID or `inherit` in the Claude file, then share again. |
+| full Claude ID (`claude-opus-5-5`) | `anthropic/claude-opus-5-5` | **Warn**: assumes the `anthropic` provider; the preview names the written ID. |
+| anything else (contains `/`, `#`, an ARN, unknown) | none | **Why-not**: never guess a provider. |
+
+#### Tools to permissions
+
+Claude `tools` is an allowlist (absent = every tool); `disallowedTools` removes tools. [docs: claude-subagents]
+OpenCode has no allowlist field, so translate to **deny rules only**:
+
+- `tools` present: for each action in the "managed set" `read`, `edit`, `glob`, `grep`, `shell`, `webfetch`,
+  `websearch`, `subagent`, `skill` that no listed tool maps to, write `{action, resource: "*", effect: deny}`.
+- `disallowedTools`: for each entry, write `{action, resource: "*", effect: deny}`.
+- Never write `{action: "*", effect: deny}` followed by allows: a later `read * allow` would override the base
+  `read *.env ask` rule, and `* deny` would also deny `external_directory`, so reads outside the project would fail.
+  [docs: permissions]
+- An action that maps from a tool in both `tools` and `disallowedTools` is denied (Claude: a tool listed in both is
+  removed). [docs: claude-subagents]
+- Neither key present: write no `permissions` key.
+
+| Claude tool | OpenCode action | Note |
+|---|---|---|
+| `Read` | `read` | |
+| `Write`, `Edit`, `MultiEdit`, `NotebookEdit` | `edit` | One action covers edit, write and patch, so `tools: Read, Write` without `Edit` still allows edits: warn. |
+| `Bash`, `PowerShell` | `shell` | |
+| `Grep` | `grep` | |
+| `Glob` | `glob` | |
+| `WebFetch` | `webfetch` | |
+| `WebSearch` | `websearch` | |
+| `Agent`, `Task` (old name) | `subagent` | `Agent(a, b)`: Claude ignores the list in a subagent; map to `subagent` and warn. |
+| `Skill` | `skill` | |
+| `mcp__<server>__<tool>`, `mcp__<server>__*` | `<server>_<tool>`, `<server>_*` | Warn: works only when the server is in OpenCode under the same name. |
+| `LS` | none | **unconfirmed**: no `list` action in V2; warn. |
+| `TodoWrite`, `LSP`, `Monitor`, `ToolSearch`, `NotebookRead`, other Claude-only tools | none | Warn in `tools` (no equivalent to grant). |
+| `AskUserQuestion` | (`question`) | Claude never gives it to a subagent; warn and ignore. |
+
+Why-not versus warning for tools:
+
+- **Why-not** when an entry in `disallowedTools` cannot be mapped (dropping a deny would grant access), or when any
+  `tools`/`disallowedTools` entry has a specifier other than `Agent(...)`, such as `Bash(git *)` (Claude removes the
+  whole tool; a partial OpenCode rule would not match it).
+- **Warn** when a `tools` entry cannot be mapped (dropping it from an allowlist grants nothing).
+- **Warn** whenever `tools` is present: OpenCode still gives the agent MCP tools, `question`, `generate_image` and
+  `execute`, which Claude's allowlist would have withheld unless listed. Denying them needs per-server rules
+  (`<server>_*`) agentry cannot keep current.
+
+Do not silently drop an unsupported field: put the why-not or warning in the preview, as `copilot-share.ts` does today.
 
 ### MCP: the real translation
 
@@ -276,6 +385,8 @@ Acceptance:
 
 ### Phase 3, rules and agents
 
+**Status:** implemented (`opencode-agents.ts`, `opencode-share.ts`, `opencode-command.ts`, `agentry opencode share|unshare --kind rule|agent`).
+
 Deliverables:
 
 - Rules: add/remove `~/.claude/rules/<name>.md` in `instructions`.
@@ -343,8 +454,8 @@ why-not, and `S`/`C` applies to the focused target.
 | SSE remote servers | Marked unconfirmed; refuse or warn until probed. |
 | Windows global dir (`%APPDATA%` vs `~/.config`) | Out of scope until probed; document the gap rather than guessing. |
 | Service caches config | Status says "restart the OpenCode service to apply"; doctor checks it. |
-| Agent model IDs differ (`sonnet` vs `anthropic/...`) | Omit `model` (inherit) when unmapped, and say so in the preview. |
-| Tool names differ (`Read`/`Bash` vs permissions) | Translate the known set; warn on the rest; never silently drop. |
+| Agent model IDs differ (`sonnet` vs `anthropic/...`) | See "Model table": `inherit`/absent omit `model`, a full ID gets `anthropic/` with a warning, an alias is a why-not. |
+| Tool names differ (`Read`/`Bash` vs `permissions` actions) | See "Tools to permissions": deny rules only; why-not or warn per entry, never silently drop. |
 | A user's `AGENTS.md` shadows `CLAUDE.md` | Prefer `instructions`; never write `AGENTS.md` for a rule share. |
 | MDM/system config overrides user config | Report it in `status`; do not fight it. |
 

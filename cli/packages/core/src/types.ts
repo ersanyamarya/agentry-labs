@@ -486,7 +486,7 @@ export interface OpenCodeInventory {
   skills: OpenCodeSkill[];
 }
 
-/** One Claude user item and what OpenCode gets (the facade's `opencodeState`; Phase 1 is read-only, so `shared` is unused). */
+/** One Claude user item and what OpenCode gets (the facade's `opencodeState`). */
 export interface OpenCodeShareItem {
   kind: "skill" | "agent" | "rule" | "mcp";
   name: string;

@@ -22,7 +22,11 @@ import type { AddArgs, SetArgs } from "./mcp-edit.js";
 import { createMcpEdit } from "./mcp-edit.js";
 import { createMcpToggle } from "./mcp-toggle.js";
 import { messages } from "./messages.js";
-import { opencodeMcpStates } from "./opencode-share.js";
+import {
+  opencodeAgentStates,
+  opencodeMcpStates,
+  opencodeRuleStates,
+} from "./opencode-share.js";
 import type { Paths } from "./paths.js";
 import type { PluginInstallArgs } from "./plugin-install.js";
 import { createPluginInstall } from "./plugin-install.js";
@@ -149,27 +153,35 @@ export const createData = ({
     };
   };
   // What OpenCode loads, and what each Claude user item gets: skills are native, MCP servers are shared, notShared or
-  // other (see opencode-share.ts). Agents and rules become shareable in the next phase.
+  // other (see opencode-share.ts); so are agents and rules. Order: skills, agents, rules, MCP servers.
   const opencodeState = (dir: string): OpenCodeState | undefined => {
     const paths = makePaths(dir);
     const inventory = createOpenCodeReader(paths).read({ cwd: dir });
     if (!inventory.present) {
       return;
     }
-    const items: OpenCodeShareItem[] = claudeShareItems(paths).map(
-      ({ kind, name }) =>
-        kind === "skill"
-          ? { kind, name, state: "native" }
-          : { kind, name, state: "notShared" }
-    );
-    for (const server of opencodeMcpStates(paths)) {
-      items.push({
-        kind: "mcp",
-        name: server.name,
-        state: server.state,
-        ...(server.why ? { why: server.why } : {}),
-      });
-    }
+    const withWhy = (
+      kind: OpenCodeShareItem["kind"],
+      {
+        name,
+        state,
+        why,
+      }: { name: string; state: OpenCodeShareItem["state"]; why?: string }
+    ): OpenCodeShareItem => ({ kind, name, state, ...(why ? { why } : {}) });
+    const items: OpenCodeShareItem[] = [
+      ...claudeShareItems(paths)
+        .filter(({ kind }) => kind === "skill")
+        .map(
+          ({ name }): OpenCodeShareItem => ({
+            kind: "skill",
+            name,
+            state: "native",
+          })
+        ),
+      ...opencodeAgentStates(paths, dir).map((s) => withWhy("agent", s)),
+      ...opencodeRuleStates(paths).map((s) => withWhy("rule", s)),
+      ...opencodeMcpStates(paths).map((s) => withWhy("mcp", s)),
+    ];
     return { home: paths.opencodeDir, ...inventory, items };
   };
   const copilotRun = async (
