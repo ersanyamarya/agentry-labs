@@ -401,7 +401,7 @@ Acceptance:
 
 ### Phase 4, setup, doctor and sync
 
-**Status:** setup implemented (`scripts/setup.sh` `opencode` part, `scripts/lib/opencode-global.mjs`, `apply-global.mjs --opencode` and `--remove --part opencode`; no `global/opencode/` folder shipped). Sync and doctor are not done yet.
+**Status:** setup implemented (`scripts/setup.sh` `opencode` part, `scripts/lib/opencode-global.mjs`, `apply-global.mjs --opencode` and `--remove --part opencode`; no `global/opencode/` folder shipped). Sync implemented (`share-drift.ts`, `sync-command.ts`, `agentry sync [--to copilot,opencode] [--dry-run] [--yes] [--json]`: it refreshes or removes existing shares and never shares new items). The `Target` seam above was not built: sync is two branches over the existing engines (`createCopilotShare`, `createOpenCodeShare`). Doctor is not done yet.
 
 Deliverables:
 

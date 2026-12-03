@@ -1,0 +1,166 @@
+import assert from "node:assert/strict";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { dirname, join } from "node:path";
+import { afterEach, beforeEach, describe, test } from "vitest";
+import { createFixture, type Fixture } from "./helpers/fixture.js";
+
+const SECRET = "sk-supersecretvalue1234567890";
+
+let fx: Fixture;
+let env: NodeJS.ProcessEnv;
+
+const put = (file: string, content: string) => {
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content);
+};
+const oc = () => join(fx.root, "xdg", "opencode");
+const agentFile = () => join(oc(), "agents", "helper.md");
+const configFile = () => join(oc(), "opencode.jsonc");
+const claudeAgent = (body: string) =>
+  put(
+    join(fx.configDir, "agents", "helper.md"),
+    `---\nname: helper\ndescription: Helps out\n---\n${body}\n`
+  );
+const sync = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
+  fx.run(["sync", ...args], { env: { ...env, ...extra } });
+const run = (args: string[]) => fx.run(args, { env });
+
+// Every file under a folder, as path -> bytes, to compare before and after.
+const snapshot = (dir: string): Record<string, string> => {
+  const found: Record<string, string> = {};
+  const walk = (current: string) => {
+    for (const entry of readdirSync(current, { withFileTypes: true })) {
+      const path = join(current, entry.name);
+      if (entry.isDirectory()) {
+        walk(path);
+      } else {
+        found[path] = readFileSync(path, "utf8");
+      }
+    }
+  };
+  if (existsSync(dir)) {
+    walk(dir);
+  }
+  return found;
+};
+
+beforeEach(() => {
+  fx = createFixture();
+  // A fake pgrep so a Copilot running on the host never interferes.
+  const bin = join(fx.root, "fakebin");
+  put(join(bin, "pgrep"), "#!/bin/sh\nexit 1\n");
+  chmodSync(join(bin, "pgrep"), 0o755);
+  env = {
+    XDG_CONFIG_HOME: join(fx.root, "xdg"),
+    PATH: `${bin}:${process.env.PATH}`,
+  };
+  put(configFile(), `{\n  "mcp": { "servers": {} }\n}\n`);
+  claudeAgent("Do the thing.");
+  put(join(fx.configDir, "rules", "demo-rule.md"), "---\npaths: src/**\n---\n");
+  put(
+    join(fx.configDir, ".claude.json"),
+    JSON.stringify({
+      mcpServers: {
+        secretive: {
+          type: "stdio",
+          command: "x",
+          env: { API_KEY: SECRET },
+        },
+      },
+    })
+  );
+});
+afterEach(() => fx.cleanup());
+
+const shareBoth = () => {
+  for (const name of ["helper", "demo-rule"]) {
+    const result = run(["opencode", "share", name, "--yes"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+  }
+};
+
+describe("agentry sync", () => {
+  test("a dry run lists an outdated agent and writes nothing", () => {
+    shareBoth();
+    claudeAgent("Do the thing differently.");
+    const before = snapshot(fx.root);
+    const result = sync(["--dry-run"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /helper/);
+    assert.deepEqual(snapshot(fx.root), before);
+  });
+
+  test("--yes rewrites an outdated agent and fix --undo restores the previous file", () => {
+    shareBoth();
+    const old = readFileSync(agentFile(), "utf8");
+    claudeAgent("Do the thing differently.");
+    const result = sync(["--yes", "--to", "opencode"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const fresh = readFileSync(agentFile(), "utf8");
+    assert.match(fresh, /differently/);
+    assert.notEqual(fresh, old);
+    // The refresh is two backup sets (unshare, then share): undo both.
+    const sets = readdirSync(join(fx.configDir, "backups/agentry")).sort();
+    for (const set of [sets.at(-1), sets.at(-2)]) {
+      const undo = run(["fix", "--undo", set as string, "--yes"]);
+      assert.equal(undo.status, 0, undo.stdout + undo.stderr);
+    }
+    assert.equal(readFileSync(agentFile(), "utf8"), old);
+  });
+
+  test("a deleted Claude rule has its instructions entry removed", () => {
+    shareBoth();
+    assert.match(readFileSync(configFile(), "utf8"), /demo-rule\.md/);
+    rmSync(join(fx.configDir, "rules", "demo-rule.md"));
+    const result = sync(["--yes", "--to", "opencode"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.doesNotMatch(readFileSync(configFile(), "utf8"), /demo-rule\.md/);
+  });
+
+  test("nothing to sync exits 0", () => {
+    shareBoth();
+    const result = sync(["--yes"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /Nothing to sync/);
+  });
+
+  test("an unknown or empty --to exits 2 with the usage", () => {
+    for (const to of ["bogus", "opencode,bogus", ""]) {
+      const result = sync(["--to", to]);
+      assert.equal(result.status, 2, `--to ${to}`);
+      assert.match(result.stderr, /Usage: agentry sync/);
+    }
+    assert.equal(sync(["extra"]).status, 2);
+  });
+
+  test("--to copilot without ~/.copilot exits 1", () => {
+    const result = sync(["--to", "copilot", "--dry-run"]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Copilot not found/);
+  });
+
+  test("--json without --yes or --dry-run exits 2", () => {
+    const result = sync(["--json"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--json needs --yes or --dry-run/);
+  });
+
+  test("--json --dry-run parses and carries no secret", () => {
+    shareBoth();
+    claudeAgent("Do the thing differently.");
+    const result = sync(["--json", "--dry-run"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    const body = JSON.parse(result.stdout);
+    assert.equal(body.dryRun, true);
+    assert.ok(Array.isArray(body.targets));
+    assert.doesNotMatch(result.stdout + result.stderr, new RegExp(SECRET));
+  });
+});

@@ -21,6 +21,7 @@ import { createRules } from "@agentry/core/rules";
 import { createScan } from "@agentry/core/scan";
 import { createShelf } from "@agentry/core/shelf";
 import { createStatus } from "@agentry/core/status";
+import { createSyncCommand } from "@agentry/core/sync-command";
 import { packageVersion } from "@agentry/core/version";
 
 const USAGE = `Usage: agentry <command> [options]
@@ -98,6 +99,10 @@ Commands:
                                       unshare takes it back. A name found in two kinds needs --kind. Sharing a skill is
                                       unnecessary: OpenCode reads ~/.claude/skills already (nothing is written).
                                       OpenCode not found: exit 1
+  sync [--to copilot,opencode] [--dry-run] [--yes] [--json]
+                                      Refresh or remove the Copilot and OpenCode shares agentry made when the Claude
+                                      original changed or is gone. Shares nothing new; an item edited outside agentry is
+                                      left alone. Previewed, backed up, undo with fix --undo. --json needs --yes or --dry-run
   tui                                 Open the terminal UI (needs a terminal); a bare agentry in a terminal opens it too
   ui [--port <n>] [--no-open]         Serve the web UI on 127.0.0.1 behind a one-time token and open it in the browser
   shelf list                          List the library's bundles, their token cost and whether each is on
@@ -205,6 +210,8 @@ Examples:
   agentry copilot share my-skill --dry-run
   agentry copilot unshare my-skill --kind skill --yes
   agentry copilot trust --dry-run
+  agentry sync --dry-run
+  agentry sync --to opencode --yes
   agentry hook list
   agentry hook disable 1a2b3c4d --dry-run
   agentry hook enable 1a2b3c4d --yes
@@ -227,6 +234,11 @@ const COPILOT_USAGE =
 
 const OPENCODE_USAGE =
   "Usage: agentry opencode status [--json] | share|unshare <name> [--kind skill|agent|rule|mcp] [--dry-run] [--yes] [--json]";
+
+const SYNC_USAGE =
+  "Usage: agentry sync [--to copilot,opencode] [--dry-run] [--yes] [--json]";
+
+const SYNC_TARGETS = ["copilot", "opencode"] as const;
 
 const OPENCODE_ACTIONS = ["status", "share", "unshare"] as const;
 
@@ -264,6 +276,7 @@ const parseCli = (argv: string[]) =>
       "no-backup": { type: "boolean" },
       "older-than": { type: "string" },
       kind: { type: "string" },
+      to: { type: "string" },
       "find-skill": { type: "string" },
       "remove-skill": { type: "string" },
       group: { type: "string" },
@@ -332,7 +345,9 @@ const helpFor = (command?: string): string =>
     ? COPILOT_USAGE
     : command === "opencode"
       ? OPENCODE_USAGE
-      : USAGE;
+      : command === "sync"
+        ? SYNC_USAGE
+        : USAGE;
 
 const runCopilot = (
   args: string[],
@@ -382,6 +397,26 @@ const runOpenCode = (
     action: known,
     name,
     kind,
+    json,
+    yes,
+    dryRun,
+  });
+};
+
+const runSync = (
+  args: string[],
+  { json, to, yes, "dry-run": dryRun }: Values
+): number | Promise<number> => {
+  const named = to === undefined ? undefined : to.split(",");
+  const targets = named?.flatMap((item) =>
+    SYNC_TARGETS.filter((target) => target === item)
+  );
+  if (args.length > 0 || (named && targets?.length !== named.length)) {
+    console.error(SYNC_USAGE);
+    return 2;
+  }
+  return createSyncCommand(createPaths()).run({
+    to: targets,
     json,
     yes,
     dryRun,
@@ -838,6 +873,7 @@ const main = (argv: string[]): number | Promise<number> => {
     agents: runAgents,
     copilot: runCopilot,
     opencode: runOpenCode,
+    sync: runSync,
   }[command];
   if (listing) {
     return listing(rest, values);

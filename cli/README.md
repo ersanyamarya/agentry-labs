@@ -129,6 +129,7 @@ agentry plugin disable demo    # also: enable; --scope user|project|local, --dry
 agentry doctor                  # findings with file, line and fix; duplicates (dup-hook-scope: a project hook a user hook also runs), retired trail MCP permissions (stale-mcp-permission), trail-hooks-missing (advice only); Copilot (when `~/.copilot` exists): copilot-broken-skill-link, copilot-coauthor, copilot-context7-local and copilot-dup-hook (a `.github/hooks` copy) are fixed by `agentry fix`; copilot-mcp-secret, copilot-untrusted-hooks, copilot-cannot-see and trail-old-index are advice only
 agentry status                  # what loads in this folder, now including a Copilot block (skills, instructions, hooks, MCP, agents, trusted folder, includeCoAuthoredBy; secrets masked); `copilot` is null when `~/.copilot` is missing
 agentry fix --dry-run           # preview the automatic fixes as diffs; --yes applies them with a backup, agentry fix --undo restores; agentry scan ~/ws --fix does it across repos
+agentry sync --dry-run          # refresh or remove the Copilot and OpenCode shares when the Claude original changed or is gone (--to copilot,opencode, --yes, --json); shares nothing new
 agentry tui                    # terminal UI (Ink); a bare `agentry` in a terminal opens it too
 agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 ```
@@ -173,6 +174,34 @@ agentry opencode unshare <server> [--dry-run] [--yes]            # remove only w
 An agent whose Claude file names a model alias (`sonnet`, `opus`, `haiku`, `fable`) is refused: set a full model ID or `inherit` in the Claude file, then share again. Tools that have no OpenCode equivalent are left out with a warning.
 
 Exit codes: `0` read, done, previewed or already so; `1` OpenCode not found, or refused or failed; `2` usage, including a name that is more than one kind without `--kind`. The JSON holds the config file and MCP shape (`v1` or `v2`), instruction entries, MCP servers, agents, skills, and one state per Claude user item (`native`, `shared`, `notShared` or `other`). Only `share` and `unshare` write (to `opencode.json(c)`, the generated `<oc>/agents/<name>.md` files and `agentry/opencode-shares.json`, with a preview, backup and `--yes`); they keep comments, the V1 or V2 shape, and never write a secret. Set the named variables in OpenCode's environment. The design and phases are in `docs/opencode-support.md`.
+
+### agentry sync
+
+`agentry sync` refreshes or removes the Copilot and OpenCode shares agentry already made, when the Claude original
+changed or was deleted. It never shares anything new: a Claude item that agentry did not share stays unshared.
+
+```bash
+agentry sync --dry-run                 # preview every step for both targets; writes nothing
+agentry sync --yes                     # apply them
+agentry sync --to opencode --yes      # one target (--to copilot, or --to copilot,opencode)
+agentry sync --dry-run --json          # the same plan as JSON (--json needs --yes or --dry-run)
+```
+
+What happens to each share:
+
+- `gone`: the Claude original was deleted, so agentry unshares the copy.
+- `outdated`: the Claude original changed, so agentry unshares the copy and shares it again.
+- `changed`: the copy was edited outside agentry. Sync leaves it alone and prints why; this is not a failure.
+- `ok`: nothing.
+
+A step that an engine refuses (for example a translation that no longer works) is printed with its reason and counts
+as a failure. Every step is previewed first. Without `--yes`, sync asks once in a terminal; with no terminal it prints
+`Re-run with --yes to apply.` and exits 0. Each write is its own backup set, so `agentry fix --undo` reverts one step.
+An outdated item has two steps (its unshare, then its share), so undo it twice.
+
+Exit codes: `0` done, previewed, declined or nothing to do; `1` a refusal, a failure, or a named target that is not
+present (`Copilot not found` or `OpenCode not found`; the other target still runs); `2` usage, including `--yes` with
+`--dry-run`, `--json` without `--yes` or `--dry-run`, and an unknown `--to` target.
 
 ### agentry ui
 

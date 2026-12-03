@@ -1877,4 +1877,43 @@ export const en = {
       noItems: "No Claude user skills, agents, rules or MCP servers found.",
     },
   },
+  // agentry sync: refresh or remove the shares agentry made for Copilot and OpenCode (share-drift.ts).
+  sync: {
+    // The command line (sync-command.ts).
+    cli: {
+      jsonNeedsYes: "--json needs --yes or --dry-run with this command.",
+      yesAndDryRun: "--yes and --dry-run cannot be used together",
+      nothing: "Nothing to sync.",
+      header: (target: string) => `${target}:`,
+      removeStep: (kind: string, name: string) =>
+        `  ${kind} ${name}: the Claude original is gone; unshare the copy`,
+      refreshStep: (kind: string, name: string) =>
+        `  ${kind} ${name}: the Claude original changed; unshare now, then share it again`,
+      leftAlone: (kind: string, name: string, why: string) =>
+        `  ${kind} ${name}: left alone (${why})`,
+      cannotAct: (kind: string, name: string, why: string) =>
+        `  ${kind} ${name}: cannot sync (${why})`,
+      failedStep: (kind: string, name: string) => `  ${kind} ${name}: failed`,
+      rerun: "Re-run with --yes to apply.",
+      confirm: (count: number) =>
+        `\nApply ${count} sync step${count === 1 ? "" : "s"}? [y/N] `,
+      declined: "Nothing written.",
+      done: (count: number) => `Synced ${count} item${count === 1 ? "" : "s"}.`,
+    },
+    // Why a share is left alone (changed) or why sync cannot act on it (gone, outdated).
+    drift: {
+      missing:
+        "agentry's copy is no longer there; nothing to refresh. Share it again to bring it back.",
+      changed:
+        "Changed outside agentry since it was shared; agentry leaves it alone.",
+      unreadable: (file: string) =>
+        `${file} could not be read safely; agentry leaves this share alone.`,
+      claudeUnreadable: (file: string) =>
+        `${file} could not be read, so agentry cannot tell whether this share is current; nothing changed.`,
+      goneChanged:
+        "The Claude original is gone, but the copy was changed outside agentry; agentry will not remove it. Remove it by hand if you want it gone.",
+      entryMoved: (old: string, entry: string, file: string, name: string) =>
+        `The instructions entry ${old} is not the rule's path ${entry} any more, and agentry opencode unshare cannot remove it. Remove ${old} from instructions in ${file} by hand, then run agentry opencode share ${name} --kind rule.`,
+    },
+  },
 };
