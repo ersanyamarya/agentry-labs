@@ -12,6 +12,7 @@ import { ActionButton } from "./action-button.js";
 import { useCopilot } from "./copilot.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
+import { useOpenCode } from "./opencode.js";
 import { Pill, stateTone } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
 import { Button } from "./ui/button.js";
@@ -31,6 +32,7 @@ import { Textarea } from "./ui/textarea.js";
 const m = messages();
 const t = m.web.mcp;
 const CP = m.copilot;
+const OCU = m.opencode.ui;
 
 interface McpRow {
   detail: string;
@@ -164,6 +166,18 @@ export const McpScreen = () => {
                 : undefined
         );
 
+  const opencode = useOpenCode();
+  const openCodeFor = (item: McpRow) =>
+    item.rawScope === "user"
+      ? opencode.shareOf("mcp", item.name)
+      : opencode.shareOf(
+          "mcp",
+          undefined,
+          item.rawScope === "project" || item.rawScope === "local"
+            ? OCU.whyNot.projectOnly
+            : undefined
+        );
+
   const list = useListState(rows, {
     id: (item) => item.id,
     text: (item) => `${item.name} ${item.detail}`,
@@ -178,6 +192,7 @@ export const McpScreen = () => {
       a: () => setForm("add"),
       s: (item) => edit(item),
       ...copilot.keys(shareFor),
+      ...opencode.keys(openCodeFor),
     },
   });
   const row = list.selected;
@@ -310,6 +325,7 @@ export const McpScreen = () => {
             ),
           },
           ...copilot.column(shareFor),
+          ...opencode.column(openCodeFor),
         ]}
         details={
           row ? (
@@ -391,7 +407,7 @@ export const McpScreen = () => {
             },
           ],
         }}
-        hint={copilot.hint(t.hint)}
+        hint={opencode.hint(copilot.hint(t.hint))}
         onSelect={list.setSelectedId}
         rowId={(item) => item.id}
         rows={list.shown}
@@ -445,6 +461,7 @@ export const McpScreen = () => {
       </Dialog>
       {flow.dialog}
       {copilot.dialog}
+      {opencode.dialog}
     </>
   );
 };

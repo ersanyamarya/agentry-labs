@@ -16,14 +16,21 @@ const { help: t, sidebar } = m.web;
 // The four screens that list Claude user items Copilot can get.
 const COPILOT_SCREENS = new Set(["skills", "mcp", "agents", "rules"]);
 
+// The three screens that list Claude user items agentry can share with OpenCode (skills are native there).
+const OPENCODE_SCREENS = new Set(["mcp", "agents", "rules"]);
+
 // The keys for one screen (its own, then the ones every screen shares); `screen` is the route name ("skills", "doctor").
 // `copilot` adds the share and repo keys on the four screens that have them.
 export const keysFor = (
   screen: string | undefined,
-  copilot = false
+  copilot = false,
+  opencode = false
 ): [string, string][] => [
   ...(screen ? (t.screens[screen] ?? []) : []),
   ...(copilot && screen && COPILOT_SCREENS.has(screen) ? m.copilot.help : []),
+  ...(opencode && screen && OPENCODE_SCREENS.has(screen)
+    ? m.opencode.ui.help
+    : []),
   ...t.shared,
 ];
 
@@ -32,11 +39,13 @@ export const HelpDialog = ({
   onOpenChange,
   screen,
   copilot = false,
+  opencode = false,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   screen?: string;
   copilot?: boolean;
+  opencode?: boolean;
 }) => (
   <Dialog onOpenChange={onOpenChange} open={open}>
     <DialogContent>
@@ -50,7 +59,7 @@ export const HelpDialog = ({
         </DialogDescription>
       </DialogHeader>
       <dl className="grid grid-cols-[5rem_1fr] items-center gap-x-4 gap-y-3 text-sm">
-        {keysFor(screen, copilot).map(([key, what]) => (
+        {keysFor(screen, copilot, opencode).map(([key, what]) => (
           <div className="contents" key={`${key}-${what}`}>
             <dt>
               <Kbd>{key}</Kbd>

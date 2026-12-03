@@ -12,12 +12,14 @@ import { ActionButton } from "./action-button.js";
 import { useCopilot } from "./copilot.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
+import { useOpenCode } from "./opencode.js";
 import { Pill } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
 
 const m = messages();
 const t = m.web.rules;
 const CP = m.copilot;
+const OCU = m.opencode.ui;
 
 type RuleRow = LoadData["rules"]["items"][number];
 
@@ -65,6 +67,15 @@ export const RulesScreen = () => {
         )
       : copilot.shareOf("rule", undefined, CP.whyNot.projectOnly);
 
+  const opencode = useOpenCode();
+  const openCodeFor = (row: RuleRow) =>
+    row.scope === "user"
+      ? opencode.shareOf(
+          "rule",
+          row.kind === "rule" ? userName(row.id, "rules/") : undefined
+        )
+      : opencode.shareOf("rule", undefined, OCU.whyNot.projectOnly);
+
   const list = useListState(rows, {
     id: (item) => item.id,
     text: (item) => `${item.label} ${item.title}`,
@@ -73,6 +84,7 @@ export const RulesScreen = () => {
       x: (item) => remove(item),
       X: deleteRule,
       ...copilot.keys(shareFor),
+      ...opencode.keys(openCodeFor),
     },
   });
   const current = list.selected;
@@ -124,6 +136,7 @@ export const RulesScreen = () => {
             ),
           },
           ...copilot.column(shareFor),
+          ...opencode.column(openCodeFor),
         ]}
         details={
           current ? (
@@ -193,7 +206,7 @@ export const RulesScreen = () => {
             },
           ],
         }}
-        hint={copilot.hint(t.hint)}
+        hint={opencode.hint(copilot.hint(t.hint))}
         onSelect={list.setSelectedId}
         rowId={(item) => item.id}
         rows={list.shown}
@@ -211,6 +224,7 @@ export const RulesScreen = () => {
       />
       {flow.dialog}
       {copilot.dialog}
+      {opencode.dialog}
     </>
   );
 };

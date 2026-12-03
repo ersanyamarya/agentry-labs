@@ -417,7 +417,7 @@ without a literal secret; uninstall removes only what the manifest recorded.
 
 ### Phase 5, TUI and web
 
-**Status:** terminal UI implemented (`packages/tui/src/opencode-flow.tsx`, `opencodeOf` and `opencodeKeys` in `rows.ts`; `O` on Skills, MCP, Agents and Rules shares or unshares through a preview and `y`, shown only when the OpenCode folder exists; a skill row only shows a notice). The web UI is not done yet (Phase 5b).
+**Status:** implemented. Terminal UI (`packages/tui/src/opencode-flow.tsx`, `opencodeOf` and `opencodeKeys` in `rows.ts`; `O` on MCP, Agents and Rules shares or unshares through a preview and `y`; Skills shows a notice only). Web UI (`packages/web/src/contract/opencode.ts`, `components/opencode.tsx` with `useOpenCode()`, `lib/opencode.ts`; an OpenCode column after Copilot on MCP, Agents and Rules, `O` for the same, a native details line on Skills). Both show nothing without the OpenCode folder.
 
 Deliverables:
 

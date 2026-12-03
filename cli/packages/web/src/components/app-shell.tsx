@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useShortcuts } from "../hooks/use-shortcuts.js";
 import { useAppData } from "../lib/app-data.js";
 import { copilotOf } from "../lib/copilot.js";
+import { opencodeOf } from "../lib/opencode.js";
 import { ScopeProvider } from "../lib/scope.js";
 import { AppSidebar } from "./app-sidebar.js";
 import { HelpDialog } from "./help-dialog.js";
@@ -36,6 +37,7 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
           copilot={copilotOf(data) !== undefined}
           onOpenChange={setHelp}
           open={help}
+          opencode={opencodeOf(data) !== undefined}
           screen={screen}
         />
         <Toaster />

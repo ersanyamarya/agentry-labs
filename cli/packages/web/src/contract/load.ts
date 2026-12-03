@@ -7,6 +7,7 @@
 
 import { z } from "zod";
 import { copilotStateSchema } from "./copilot.js";
+import { opencodeStateSchema } from "./opencode.js";
 import { base, dirInput } from "./shared.js";
 
 const loadError = z.string().optional();
@@ -264,6 +265,8 @@ export const loadSchema = z.object({
   dir: z.string(),
   // Sharing with Copilot; only present when Copilot's folder exists (the screens also need signedIn before they show it).
   copilot: copilotStateSchema.optional(),
+  // Sharing with OpenCode; only present when OpenCode's config folder exists. Share items only, never its MCP inventory.
+  opencode: opencodeStateSchema.optional(),
   // The folders screens name in their text (where backups go, the shelf); core's path helpers stay on the server.
   paths: z.object({
     home: z.string(),

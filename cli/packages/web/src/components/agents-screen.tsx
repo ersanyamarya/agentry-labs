@@ -10,11 +10,13 @@ import { userName } from "../lib/copilot.js";
 import { useCopilot } from "./copilot.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
+import { useOpenCode } from "./opencode.js";
 import { Pill } from "./pill.js";
 
 const m = messages();
 const t = m.web.agents;
 const CP = m.copilot;
+const OCU = m.opencode.ui;
 
 type AgentRow = LoadData["agents"]["items"][number];
 
@@ -33,11 +35,17 @@ export const AgentsScreen = () => {
       ? copilot.shareOf("agent", userName(row.id, ""))
       : copilot.shareOf("agent", undefined, CP.whyNot.projectOnly);
 
+  const opencode = useOpenCode();
+  const openCodeFor = (row: AgentRow) =>
+    row.scope === "user"
+      ? opencode.shareOf("agent", userName(row.id, ""))
+      : opencode.shareOf("agent", undefined, OCU.whyNot.projectOnly);
+
   const list = useListState(rows, {
     id: (item) => item.id,
     text: (item) => `${item.name} ${item.description} ${item.model ?? ""}`,
     filters: FILTERS,
-    keys: copilot.keys(shareFor),
+    keys: { ...copilot.keys(shareFor), ...opencode.keys(openCodeFor) },
   });
   const current = list.selected;
 
@@ -88,6 +96,7 @@ export const AgentsScreen = () => {
             ),
           },
           ...copilot.column(shareFor),
+          ...opencode.column(openCodeFor),
         ]}
         details={
           current ? (
@@ -153,7 +162,7 @@ export const AgentsScreen = () => {
             },
           ],
         }}
-        hint={copilot.hint(t.hint)}
+        hint={opencode.hint(copilot.hint(t.hint))}
         onSelect={list.setSelectedId}
         rowId={(item) => item.id}
         rows={list.shown}
@@ -170,6 +179,7 @@ export const AgentsScreen = () => {
         title={t.title}
       />
       {copilot.dialog}
+      {opencode.dialog}
     </>
   );
 };

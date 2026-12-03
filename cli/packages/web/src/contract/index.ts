@@ -11,6 +11,7 @@ import { hooksContract } from "./hooks.js";
 import { info } from "./info.js";
 import { load } from "./load.js";
 import { mcpContract } from "./mcp.js";
+import { opencodeContract } from "./opencode.js";
 import { pluginsContract } from "./plugins.js";
 import { rulesContract } from "./rules.js";
 import { skillsContract } from "./skills.js";
@@ -27,6 +28,7 @@ export const contract = {
   doctor: doctorContract,
   backups: backupsContract,
   copilot: copilotContract,
+  opencode: opencodeContract,
 };
 
 export type Contract = typeof contract;

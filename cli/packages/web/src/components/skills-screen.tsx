@@ -23,6 +23,7 @@ import {
 } from "../lib/skill-rows.js";
 import { SHARE_KEY, TRUST_KEY, useCopilot } from "./copilot.js";
 import { ListScreen } from "./list-screen.js";
+import { useOpenCode } from "./opencode.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -280,6 +281,8 @@ export const SkillsScreen = () => {
             undefined,
             row.kind === "plugin" ? CP.whyNot.plugin : CP.whyNot.projectOnly
           );
+  // OpenCode reads ~/.claude/skills itself: a user skill gets a details line, never a column or a key.
+  const opencode = useOpenCode();
   const busy = shelving || removing || moving;
   useShortcuts(
     {
@@ -375,6 +378,13 @@ export const SkillsScreen = () => {
           </Button>
         ) : null}
       </div>
+      {opencode.state &&
+      (selected.kind === "global" ||
+        (selected.kind === "shelf" && selected.global)) ? (
+        <p className="text-muted-foreground text-xs leading-relaxed">
+          {m.opencode.ui.detail(m.opencode.ui.detailNative)}
+        </p>
+      ) : null}
       <p className="text-muted-foreground text-xs leading-relaxed">
         {t.note(data?.paths.configDir, data?.paths.backupsDir)}
       </p>

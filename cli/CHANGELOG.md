@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0
+
+- OpenCode sharing: `agentry opencode status` reads what OpenCode loads (`--json` too) and what each Claude user item gets there. `share` and `unshare` copy a Claude user MCP server (as `{env:VAR}` references, never a literal secret), a rule (one `instructions` entry) or an agent (frontmatter translated, a warning per dropped field; a model alias is refused) into OpenCode. A skill is `native`, because OpenCode already reads `~/.claude/skills`, and is never copied. Every write shows a preview first, keeps a backup and needs `--yes` or `--dry-run`; `agentry fix --undo` reverts it. Exit codes: 0 done, previewed or already so; 1 refused or failed; 2 usage.
+- Setup: the `opencode` part (also in `--all`) adds context7 and the rules to OpenCode's config, and `uninstall` removes only what it recorded.
+- Sync: `agentry sync [--to copilot,opencode] [--dry-run] [--yes] [--json]` refreshes or removes the Copilot and OpenCode shares agentry made when the Claude original changed or is gone. It never shares a new item.
+- Doctor: seven OpenCode rules, silent without the OpenCode folder and advice only (`agentry fix` does not change them): `opencode-config-invalid`, `opencode-mcp-invalid`, `opencode-missing-instruction`, `opencode-unset-env` (it checks the shell and, on macOS, `launchctl`, not the OpenCode service environment), `opencode-mcp-secret` and `opencode-agent-invalid` are warnings; `opencode-stale-share` is info.
+- Terminal UI and web UI: when the OpenCode folder exists, an OpenCode column on MCP, Agents and Rules shares or unshares a row for all projects, and `O` does the same. Skills shows a notice that the skill is native to OpenCode and writes nothing. Without the folder, nothing shows.
+- No breaking change. The new commands and JSON (`opencode status --json`, `sync --json`) are additive; existing commands, flags and fields are unchanged.
+
 ## 0.7.1
 
 - Web UI: the "All projects / This project" switch shows only on Skills, the one screen it changes. The Hooks scope column says "All projects" and "This project" like the other screens. MCP and other list tables stay inside their box, so Scope, State and Copilot are no longer hidden. A row Copilot cannot share names its state ("By setup", "Repo wins") instead of "-".

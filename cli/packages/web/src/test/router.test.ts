@@ -404,6 +404,122 @@ describe("input the browser must not control", () => {
   });
 });
 
+// Sharing with OpenCode over the router, on a throwaway <home>/.config/opencode (never the real one).
+describe("opencode", () => {
+  const ocHome = () => join(fx.home, ".config", "opencode");
+  const ocConfig = () => join(ocHome(), "opencode.json");
+  const setup = (existing: object = {}) => {
+    mkdirSync(ocHome(), { recursive: true });
+    writeFileSync(ocConfig(), JSON.stringify(existing));
+  };
+  const claudeMcp = () =>
+    writeFileSync(
+      join(fx.configDir, ".claude.json"),
+      JSON.stringify({
+        mcpServers: {
+          demo: {
+            type: "http",
+            url: "https://example.com/mcp",
+            headers: { Authorization: "Bearer ${DEMO_TOKEN}" },
+          },
+        },
+      })
+    );
+  const demoCall = () =>
+    ({
+      dir: fx.repo,
+      action: "share",
+      kind: "mcp",
+      name: "demo",
+    }) as const;
+
+  test("without the OpenCode folder the state is null and load has no opencode field", async () => {
+    expect(await client.opencode.opencodeState({ dir: fx.repo })).toBeNull();
+    expect("opencode" in (await client.load({ dir: fx.repo }))).toBe(false);
+  });
+
+  test("load carries only the share items, never the OpenCode MCP inventory", async () => {
+    const marker = "OCHEADERMARKER98765";
+    setup({
+      mcp: {
+        ocserver: {
+          type: "remote",
+          url: "https://oc.example.com/mcp",
+          headers: { "X-Marker-Header": marker },
+        },
+      },
+    });
+    claudeMcp();
+    const loaded = await client.load({ dir: fx.repo });
+    expect(Object.keys(loaded.opencode ?? {}).sort()).toEqual([
+      "home",
+      "items",
+      "present",
+    ]);
+    expect(loaded.opencode?.present).toBe(true);
+    expect(
+      loaded.opencode?.items.find((item) => item.name === "demo")?.state
+    ).toBe("notShared");
+    const state = await client.opencode.opencodeState({ dir: fx.repo });
+    expect(state).toEqual(loaded.opencode);
+    for (const text of [
+      JSON.stringify(loaded.opencode),
+      JSON.stringify(state),
+    ]) {
+      expect(text).not.toContain(marker);
+      expect(text).not.toContain("ocserver");
+      expect(text).not.toContain("X-Marker-Header");
+      expect(text).not.toContain("oc.example.com");
+    }
+  });
+
+  test("a preview writes nothing, apply writes the entry", async () => {
+    setup();
+    claudeMcp();
+    const before = snapshot();
+    const demo = demoCall();
+    const preview = await client.opencode.previewOpenCode(demo);
+    expect(preview.appliable).toBe(true);
+    expect(snapshot()).toEqual(before);
+
+    expect((await client.opencode.applyOpenCode(demo)).ok).toBe(true);
+    expect(readFileSync(ocConfig(), "utf8")).toContain("{env:DEMO_TOKEN}");
+    const after = await client.opencode.opencodeState({ dir: fx.repo });
+    expect(after?.items.find((item) => item.name === "demo")?.state).toBe(
+      "shared"
+    );
+  });
+
+  test.each([
+    ["no kind", { action: "share", name: "x" }],
+    ["no name", { action: "share", kind: "mcp" }],
+    [
+      "a name that climbs out of a folder",
+      { action: "share", kind: "mcp", name: ".." },
+    ],
+    ["a name with a slash", { action: "share", kind: "mcp", name: "a/b" }],
+    ["an unknown kind", { action: "share", kind: "hook", name: "x" }],
+    ["trust, which OpenCode has no such action", { action: "trust" }],
+  ])("refuses %s", async (_what, extra) => {
+    setup();
+    claudeMcp();
+    const before = snapshot();
+    await expect(
+      client.opencode.previewOpenCode({ dir: fx.repo, ...extra } as never)
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    await expect(
+      client.opencode.applyOpenCode({ dir: fx.repo, ...extra } as never)
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+    expect(snapshot()).toEqual(before);
+  });
+
+  test("a dir that is not a folder is refused", async () => {
+    await expect(
+      client.opencode.opencodeState({ dir: "/no/such/agentry/folder" })
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+});
+
 // Sharing with Copilot over the router, on a throwaway <home>/.copilot (never the real one).
 describe("copilot", () => {
   const copilotHome = () => join(fx.home, ".copilot");
