@@ -156,7 +156,6 @@ Every write goes through the fix path: a preview first, a backup, then a check. 
 
 `agentry status --json` adds `copilot.signedIn` (true when Copilot has a logged-in user) and `copilot.shared` (the names agentry shared, per kind).
 
-The terminal UI and the web UI show the Copilot column and the trust switch only when Copilot is signed in (see the keys below).
 
 ### agentry opencode
 
@@ -264,21 +263,19 @@ Per tab (the footer shows the keys that apply to the selected row):
 
 | Tab | Keys |
 |---|---|
-| Skills | `space` load or unload here · `g` load or unload for all projects · `m` move (all projects, this project only, or the Library) · `x` remove (copy kept) · `X` delete (no copy) · `enter` expand a bundle, show details · `C` share with Copilot or unshare (Copilot signed in) · `O` notice only: native to OpenCode (OpenCode folder present) · `T` Copilot in this repo on or off |
-| MCP | `a` add a server (all projects or this project) · `space` turn off (saved) or add back · `s` edit env and args of a server for all projects · `x` remove (undo: `agentry fix --undo`) · `C` share with Copilot or unshare · `O` share with OpenCode or unshare · `T` Copilot in this repo on or off |
+| Skills | `space` load or unload here · `g` load or unload for all projects · `m` move (all projects, this project only, or the Library) · `x` remove (copy kept) · `X` delete (no copy) · `enter` expand a bundle, show details |
+| MCP | `a` add a server (all projects or this project) · `space` turn off (saved) or add back · `s` edit env and args of a server for all projects · `x` remove (undo: `agentry fix --undo`) |
 | Hooks | `space` turn off (saved) or on again · `x` remove (undo: `agentry fix --undo`) |
 | Plugins | `a` install · `space` on or off (new sessions) · `x` uninstall |
-| Rules | `e` open · `x` remove the file (copy kept) · `X` delete (no copy) · `C` share with Copilot or unshare · `O` share with OpenCode or unshare · `T` Copilot in this repo on or off |
-| Agents | `e` open the file (read only) · `C` share with Copilot or unshare · `O` share with OpenCode or unshare · `T` Copilot in this repo on or off |
+| Rules | `e` open · `x` remove the file (copy kept) · `X` delete (no copy) |
+| Agents | `e` open the file (read only) |
 | Catalog | `f` fetch the catalog · `a` add (agents and MCP servers ask all projects or this project) · `u` update an outdated item · `x` remove an added item (copy kept) · `X` delete (no copy) |
 | Doctor | `enter` preview a fix · `u` undo the last fix set |
 | Backups | `u` restore a removed skill or updated copy · `X` delete a backup (no copy kept) · `d` delete backups 30+ days old |
 
 Retired keys (`s`, `a`, `o`, `u` on Skills; `i`, `o` on Catalog; `x` on Backups) show a one-line notice that names the new key.
 
-`C` and `T` appear only when Copilot is signed in. The footer lists `C` only on a row agentry can share or unshare; on any other row `C` says why in the status line and writes nothing. `T` is always listed on those four tabs and in the sidebar.
-
-`O` shares or unshares the selected row with OpenCode for all projects: a preview first, then `y` applies (`agentry fix --undo` reverts). It appears only when the OpenCode folder exists, and the footer lists it only on a row it can share or unshare. MCP, Agents and Rules rows get an 11-wide OpenCode column after the Copilot one; Skills has no column. A skill row only shows a notice ("OpenCode: native, it reads ~/.claude/skills") and writes nothing, because OpenCode already loads it. A row that cannot be shared shows its why-not text and writes nothing.
+There are no Copilot or OpenCode keys or columns. Every change a key makes (load or unload a skill, add or remove an MCP server, agent or rule) also updates Copilot and OpenCode when their folders exist; the preview lists those lines ("Copilot: link skill x"). The sidebar has one line per present agent: "Copilot: in sync", or "OpenCode: 2 differ" when `agentry sync` has work to do.
 
 Press `?` to see the current tab's keys, then the shared keys. The web UI uses the same letters on Skills (`space`, `g`, `m`, `*`, `esc`, `x`, `X`) and `u` on Doctor. Layout: from 110 columns of list (132 with the sidebar) the details sit in a box beside the list; below that they go under the list so the list keeps the whole width and its Project/Global badges are never cut (a long name is shortened with `…` in the middle instead). The path in the sidebar is cut in the middle to fit, a list taller than its box ends in `↓ N more`, and the footer is one line that drops `tab sidebar`, then trailing row keys, before it drops `? help`. `/` filters the rows of any tab; `*` marks rows (counted under the list) so one key (`space`, `g`, `x`, `X` or `u`) previews and applies to all of them at once. The last Skills row, Token total, breaks the description tokens down into all projects, this project and plugins. Sketch below shows the Skills section at about 122 columns, hand-updated to the current labels (not a capture), with two bundles marked (colours are lost in text; not an image), with the home folder shown as `~`:
 

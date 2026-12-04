@@ -10,7 +10,7 @@ import { compactTokens, middle, pad } from "../layout.js";
 import { ROLE, ThemeContext, useStyle } from "../theme.js";
 import { Text } from "./text.js";
 
-const { sidebar: T, copilot: CP } = messages();
+const { sidebar: T } = messages();
 
 export const SIDEBAR_GROUPS = [
   {
@@ -65,10 +65,10 @@ export const Sidebar = ({
   summary,
   width = WIDE_RAIL,
   focused = false,
-  copilot,
+  agents = [],
 }: {
-  // "Copilot in this repo", shown only when Copilot is (see copilotOf in rows.ts).
-  copilot?: { trusted: boolean };
+  // The other agents that are present, with how many Claude user items each differs on (load().otherAgents).
+  agents?: { name: "copilot" | "opencode"; differ: number }[];
   tab: number;
   project: string;
   counts?: Record<string, number>;
@@ -108,16 +108,13 @@ export const Sidebar = ({
           {T.tokens(compactTokens(summary.tokens))}
         </Text>
       ) : null}
-      {copilot ? (
-        <Box flexDirection="column">
-          <Text dimColor wrap="truncate-end">
-            {inner >= CP.repoLabel.length ? CP.repoLabel : CP.repoLabelShort}
-          </Text>
-          <Text wrap="truncate-end">
-            {`  ${copilot.trusted ? CP.repoState.on : CP.repoState.off}`}
-          </Text>
-        </Box>
-      ) : null}
+      {agents.map((agent) => (
+        <Text dimColor key={agent.name} wrap="truncate-end">
+          {agent.differ === 0
+            ? T.agentInSync(T.agentNames[agent.name])
+            : T.agentDiffer(T.agentNames[agent.name], agent.differ)}
+        </Text>
+      ))}
       {SIDEBAR_GROUPS.map((group) => (
         <Box flexDirection="column" key={group.label} marginTop={1}>
           <Text {...style(ROLE.sidebar)} wrap="truncate-end">

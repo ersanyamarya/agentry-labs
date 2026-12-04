@@ -970,6 +970,10 @@ export const en = {
     helpWide: "? help  tab focus",
     helpNarrow: "? help",
     err: " err",
+    // One line per present agent: "Copilot: in sync", "OpenCode: 2 differ".
+    agentNames: { copilot: "Copilot", opencode: "OpenCode" },
+    agentInSync: (agent: string) => `${agent}: in sync`,
+    agentDiffer: (agent: string, count: number) => `${agent}: ${count} differ`,
   },
   flows: {
     previewNote: "Preview only; nothing is written until you press y.",

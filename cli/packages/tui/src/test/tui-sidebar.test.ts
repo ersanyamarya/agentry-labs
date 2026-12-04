@@ -1,5 +1,7 @@
 // The left rail: groups and counts in design order, Doctor's error count, `tab` focus, and the keys that switch sections.
 import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
 import React from "react";
 import { afterEach, describe, test } from "vitest";
 
@@ -164,5 +166,38 @@ describe("keys", () => {
     await ui.press(KEYS.tab);
     assert.match(ui.rail(), /› Skills/);
     assert.ok(!ui.rail().includes("\u001B[7m"), "the rail is not focused");
+  });
+});
+
+describe("other agents", () => {
+  const withCopilot = (fx: { home: string }) =>
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+
+  test("the rail has one line per present agent, and none without agent folders", async () => {
+    assert.doesNotMatch(
+      drawn(false, { tab: 0, project: "/work/app" }),
+      /Copilot|OpenCode/
+    );
+    const frame = drawn(false, {
+      tab: 0,
+      project: "/work/app",
+      agents: [
+        { name: "copilot", differ: 0 },
+        { name: "opencode", differ: 2 },
+      ],
+    });
+    assert.match(frame, /Copilot: in sync/);
+    assert.match(frame, /OpenCode: 2 differ/);
+  });
+
+  test("a global shelf toggle shows the agent lines from the facade", async () => {
+    ui = createUi({ setup: withCopilot });
+    await ui.ready();
+    await ui.untilRail(/Copilot: in sync/);
+    await ui.press(KEYS.down, KEYS.enter);
+    await ui.until(/trim/);
+    await ui.press(KEYS.down, KEYS.down, "g");
+    await ui.until(/video\/trim on in/);
+    await ui.until(/Copilot: link skill trim/);
   });
 });
