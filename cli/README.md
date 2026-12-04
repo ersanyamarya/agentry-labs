@@ -39,7 +39,6 @@ Without linking, `npm install -g /path/to/agentry-labs/cli` also works.
 ## Layout
 
 - `src/bin/agentry.ts`: the command router
-- `src/bin/agentry.ts`: the command router
 - `packages/core/`: the command modules (shelf, catalog, scan, fix and undo, doctor, status, MCP, hook and plugin toggles, rules, backups, tokens, paths), `data.ts` (the facade both UIs call) and `inventory/` (readers for skills, MCP servers, hooks and plugins)
 - `packages/tui/`: the Ink terminal UI (TSX) behind `agentry tui`
 - `packages/web/`: the web UI behind `agentry ui` (TanStack Start, Tailwind, shadcn components) and its local server; `src/contract/` is the typed rpc between them, `src/server/router.ts` implements it over core
@@ -126,81 +125,57 @@ agentry mcp set files --env FILES_TOKEN=new   # change env/args of a user server
 agentry hook list              # every hook with an 8-hex id; then: hook disable|enable|remove <id> [--scope S] [--dry-run] [--yes]
 agentry plugin install demo@market --scope project   # claude plugin install through the preview/backup path; also: uninstall demo
 agentry plugin disable demo    # also: enable; --scope user|project|local, --dry-run, --yes; backed up, undo with agentry fix --undo; refuses a plugin set by macOS MDM (names the source)
-agentry doctor                  # findings with file, line and fix; duplicates (dup-hook-scope: a project hook a user hook also runs), retired trail MCP permissions (stale-mcp-permission), trail-hooks-missing (advice only); Copilot (when `~/.copilot` exists): copilot-broken-skill-link, copilot-coauthor, copilot-context7-local and copilot-dup-hook (a `.github/hooks` copy) are fixed by `agentry fix`; copilot-mcp-secret, copilot-untrusted-hooks, copilot-cannot-see and trail-old-index are advice only; OpenCode (when the OpenCode config directory exists; advice only, `agentry fix` does not touch them): opencode-config-invalid (warning: the user config is a link or not JSON with an object at the top), opencode-mcp-invalid (warning: an MCP entry without a command or url, or with an unknown type), opencode-missing-instruction (warning: an `instructions` path that does not exist), opencode-unset-env (warning: an `{env:VAR}` that is not set in the shell or, on macOS, in launchctl; the desktop service's environment is not read), opencode-mcp-secret (warning: a literal secret in an MCP entry, shown masked), opencode-agent-invalid (warning: a user agent file whose frontmatter does not parse, has no description, or uses V1-only fields), opencode-stale-share (info: a recorded share that is gone, outdated or changed outside agentry; `agentry sync --to opencode` refreshes gone and outdated ones, changed ones are left for you)
-agentry status                  # what loads in this folder, now including a Copilot block (skills, instructions, hooks, MCP, agents, trusted folder, includeCoAuthoredBy; secrets masked); `copilot` is null when `~/.copilot` is missing
+agentry doctor                  # findings with file, line and fix; duplicates (dup-hook-scope: a project hook a user hook also runs), retired trail MCP permissions (stale-mcp-permission), trail-hooks-missing (advice only); Copilot (when `~/.copilot` exists): copilot-broken-skill-link, copilot-coauthor, copilot-context7-local and copilot-dup-hook (a `.github/hooks` copy) are fixed by `agentry fix`; copilot-mcp-secret, copilot-untrusted-hooks, copilot-cannot-see and trail-old-index are advice only; OpenCode (when the OpenCode config directory exists; advice only, `agentry fix` does not touch them): opencode-config-invalid (warning: the user config is a link or not JSON with an object at the top), opencode-mcp-invalid (warning: an MCP entry without a command or url, or with an unknown type), opencode-missing-instruction (warning: an `instructions` path that does not exist), opencode-unset-env (warning: an `{env:VAR}` that is not set in the shell or, on macOS, in launchctl; the desktop service's environment is not read), opencode-mcp-secret (warning: a literal secret in an MCP entry, shown masked), opencode-agent-invalid (warning: a user agent file whose frontmatter does not parse, has no description, or uses V1-only fields), opencode-stale-share (info: a recorded share that is gone, outdated or changed outside agentry; `agentry sync` refreshes gone and outdated ones, changed ones are left for you)
+agentry status                  # what loads in this folder, now including a Copilot block (skills, instructions, hooks, MCP, agents, trusted folder, includeCoAuthoredBy; secrets masked); `copilot` is null when `~/.copilot` is missing; one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ (agentry sync)")
 agentry fix --dry-run           # preview the automatic fixes as diffs; --yes applies them with a backup, agentry fix --undo restores; agentry scan ~/ws --fix does it across repos
-agentry sync --dry-run          # refresh or remove the Copilot and OpenCode shares when the Claude original changed or is gone (--to copilot,opencode, --yes, --json); shares nothing new
+agentry sync --dry-run          # make Copilot and OpenCode match Claude: share new user items, refresh changed ones, remove gone ones (--yes, --json); writes nothing with --dry-run
 agentry tui                    # terminal UI (Ink); a bare `agentry` in a terminal opens it too
 agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 ```
 
 `agentry --help` loads no UI code, so it works even before `npm install`. Run tests with `npm test`.
 
-### agentry copilot
+### Every agent: one action, all agents
 
-GitHub Copilot CLI loads its own folder, `~/.copilot` (or `$COPILOT_HOME`), and does not read `~/.claude`. `agentry copilot` shares Claude user items with it, by choice: a skill, agent, rule or MCP server you pick is written into `~/.copilot`, and Copilot then loads it for all projects. Nothing is shared or trusted automatically. Setup, `status` and `doctor` only report.
+Claude's user-level config stays the source of truth. Copilot and OpenCode are derived from it: every enable and disable made through agentry applies to each agent that is present on the machine.
 
-```bash
-agentry copilot status                                   # signed in, this folder trusted, what is shared (--json)
-agentry copilot share <name> [--kind skill|agent|rule|mcp]    # share with Copilot, for all projects
-agentry copilot unshare <name> [--kind skill|agent|rule|mcp]  # stop sharing
-agentry copilot trust [path]                             # trust a repo (default: its root) so Copilot runs its hooks and MCP servers
-agentry copilot untrust [path]                           # take that trust back
-```
+- **Present:** Copilot when `$COPILOT_HOME` or `~/.copilot` exists (no sign-in needed); OpenCode when its config folder exists (`$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`). An absent agent is skipped without a message.
+- **What changes:** a user skill is linked into Copilot's `skills`; a user agent is linked (Copilot) or written with its frontmatter translated (OpenCode, a warning per dropped field, a model alias refused); a user rule is written as an instructions entry; a user MCP server is written as a translated entry (a secret in env, headers or args becomes a `${...}` or `{env:...}` reference, a secret in `command` or `url` is refused). OpenCode reads `~/.claude/skills` itself, so a skill is never copied there.
+- **Which commands:** `shelf on|off|shelve|unshelve|promote|demote|remove` (with `--global` for the user-level skill links), `mcp add|set|remove|enable|disable` (user scope), `catalog add|update|remove`, `rules remove` (a user rule), `backups restore`, `scan --remove-skill --global`, `fix`, `scan --fix` and `fix --undo`. Project items and plugin or hook commands do not reach the agents.
+- **Preview and confirm:** the mutation's own preview comes first, then the agent lines, such as "Copilot: link skill x" or "OpenCode: add MCP server y". `--yes`, `--dry-run` and the confirm question cover both. A dry run prints the agent lines from the planned change; a real run plans from disk after the Claude change.
+- **Refusals are notes:** a step an agent refuses is printed as "Copilot: skipped mcp/foo: <why>" and the Claude change still exits `0`. Exit `1` means a write failed.
+- **Ownership:** agentry only changes or removes copies it recorded in `copilot-shares.json` or `opencode-shares.json` that still match. Items written by hand (state `other`), items setup manages, and copies edited outside agentry (drift `changed`) are never touched; `agentry sync` lists them.
+- **Undo:** each agent write keeps its own backup set, marked `origin: "reconcile"`. A bare `agentry fix --undo` skips those sets, undoes the newest other set and then syncs the agents, so they stay derived from Claude. `agentry fix --undo --list` marks them "agents"; pass a timestamp to undo one of them directly.
+- **Status and UIs:** `agentry status` and the terminal and web UI sidebars show one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ"). `agentry status --json` adds `agents` (`name` and `differ` per present agent, `[]` without any) and `copilot.signedIn` and `copilot.shared` as before.
 
-Flags: `--dry-run` prints the preview and writes nothing; `--yes` applies without asking; `--json` prints the result as JSON (a write needs `--yes` or `--dry-run`); `--kind` picks the kind when a name is in more than one. `share` and `unshare` without `--kind` pick the one kind the action can change; if the name is still ambiguous they list the kinds and stop.
-
-Exit codes: `0` done, previewed, declined or already so; `1` refused or failed (also "Copilot not found"); `2` usage (an ambiguous name, or a JSON write without `--yes` or `--dry-run`).
-
-Every write goes through the fix path: a preview first, a backup, then a check. `agentry fix --undo` reverts the newest set. It targets the newest set even when that one is already undone, so to reach an older change pass its timestamp (`agentry fix --undo --list` shows them). Sharing applies to all projects. Trust is per repo and lets Copilot run that repo's hooks and MCP servers. A secret in an MCP server's env, headers or args is written as a `${...}` reference, never as a literal, so the variable must be set in Copilot's own environment. A server whose command or url holds a secret is refused.
-
-`agentry status --json` adds `copilot.signedIn` (true when Copilot has a logged-in user) and `copilot.shared` (the names agentry shared, per kind).
-
-
-### agentry opencode
-
-OpenCode reads its own folder, `~/.config/opencode` (or `$XDG_CONFIG_HOME/opencode`). It already loads `~/.claude/skills` and `.claude/skills`, and falls back to `CLAUDE.md` when a folder has no `AGENTS.md`, so those need no share. Status is read-only. MCP servers, rules and agents can be shared and unshared; a skill reports `native` and is never copied. Give `--kind skill|rule|agent|mcp` when a name is more than one kind:
-
-```bash
-agentry opencode status          # what OpenCode loads here, and what each Claude user item gets
-agentry opencode status --json   # the same as JSON
-agentry opencode share <server> --kind mcp [--dry-run] [--yes]   # copy a Claude user MCP server into OpenCode, as {env:VAR} references
-agentry opencode share <rule> --kind rule [--dry-run] [--yes]    # add the rule file as one literal `instructions` entry
-agentry opencode share <agent> --kind agent [--dry-run] [--yes]  # write <oc>/agents/<agent>.md, frontmatter translated; a warning per dropped field
-agentry opencode unshare <server> [--dry-run] [--yes]            # remove only what agentry added; fix --undo also restores
-```
-
-An agent whose Claude file names a model alias (`sonnet`, `opus`, `haiku`, `fable`) is refused: set a full model ID or `inherit` in the Claude file, then share again. Tools that have no OpenCode equivalent are left out with a warning.
-
-Exit codes: `0` read, done, previewed or already so; `1` OpenCode not found, or refused or failed; `2` usage, including a name that is more than one kind without `--kind`. The JSON holds the config file and MCP shape (`v1` or `v2`), instruction entries, MCP servers, agents, skills, and one state per Claude user item (`native`, `shared`, `notShared` or `other`). Only `share` and `unshare` write (to `opencode.json(c)`, the generated `<oc>/agents/<name>.md` files and `agentry/opencode-shares.json`, with a preview, backup and `--yes`); they keep comments, the V1 or V2 shape, and never write a secret. Set the named variables in OpenCode's environment. The design and phases are in `docs/opencode-support.md`.
+To check what an agent holds, read its status line or run `agentry sync --dry-run`. The OpenCode design and the decision log are in `docs/opencode-support.md` and `docs/decisions.md` (the "one action, every agent" section).
 
 ### agentry sync
 
-`agentry sync` refreshes or removes the Copilot and OpenCode shares agentry already made, when the Claude original
-changed or was deleted. It never shares anything new: a Claude item that agentry did not share stays unshared.
+`agentry sync` makes every present agent (Copilot, OpenCode) match Claude's user skills, agents, rules and MCP servers. It is the same reconcile that every enable and disable runs, for all items at once. It refreshes or removes what agentry shared when the Claude original changed or was deleted, and it also shares a Claude user item that no agent has yet. Items agentry did not write, and copies edited outside agentry, are left alone.
 
 ```bash
-agentry sync --dry-run                 # preview every step for both targets; writes nothing
+agentry sync --dry-run                 # preview every step for every present agent; writes nothing
 agentry sync --yes                     # apply them
-agentry sync --to opencode --yes      # one target (--to copilot, or --to copilot,opencode)
 agentry sync --dry-run --json          # the same plan as JSON (--json needs --yes or --dry-run)
 ```
 
-What happens to each share:
+Each step is one of:
 
-- `gone`: the Claude original was deleted, so agentry unshares the copy.
-- `outdated`: the Claude original changed, so agentry unshares the copy and shares it again.
-- `changed`: the copy was edited outside agentry. Sync leaves it alone and prints why; this is not a failure.
-- `ok`: nothing.
+- `share`: a Claude user item no agent has yet, so agentry shares it.
+- `refresh`: the Claude original changed, so agentry unshares the copy and shares it again.
+- `unshare`: the Claude original was deleted, so agentry unshares the copy.
+- `leave`: the copy was edited outside agentry (drift `changed`) or an agent wrote it by hand (`other` or `setup`). Sync leaves it alone and prints why; this is not a failure.
+- `skipped`: an agent refused the step, with the reason (a secret in a command or URL, a model alias, a name clash). Printed as a note.
+- `failed`: a write failed. This is the only case that exits `1`.
 
-A step that an engine refuses (for example a translation that no longer works) is printed with its reason and counts
-as a failure. Every step is previewed first. Without `--yes`, sync asks once in a terminal; with no terminal it prints
-`Re-run with --yes to apply.` and exits 0. Each write is its own backup set, so `agentry fix --undo` reverts one step.
+Every step is previewed first. Without `--yes`, sync asks once in a terminal; with no terminal it prints
+`Re-run with --yes to apply.` and exits 0. Each write is its own backup set, so `agentry fix --undo` reverts one step;
+those sets are marked "agents", so a bare undo skips them. `--json` prints `{ version: 1, dryRun, ok, exitCode, targets }`.
 An outdated item has two steps (its unshare, then its share), so undo it twice.
 
-Exit codes: `0` done, previewed, declined or nothing to do; `1` a refusal, a failure, or a named target that is not
-present (`Copilot not found` or `OpenCode not found`; the other target still runs); `2` usage, including `--yes` with
-`--dry-run`, `--json` without `--yes` or `--dry-run`, and an unknown `--to` target.
+Exit codes: `0` done, previewed, declined, nothing to do, or refusals only; `1` a failed write; `2` usage, including `--yes`
+with `--dry-run`, `--json` without `--yes` or `--dry-run`, and `--to`, which no longer exists.
 
 ### agentry ui
 

@@ -33,11 +33,11 @@ Remember, before writing any code:
 ├── claude-md-files/     # Reusable Claude Code project guidance
 │   └── BASIC_CLAUDE.md
 ├── rules/               # context7, trail (setup installs each as a user-level rule, and mirrors it to ~/.copilot/instructions)
-├── global/              # settings.fragment.json (env, hooks, status line, attribution), mcp.json and helpers/, applied by the `config` part of setup.sh through scripts/apply-global.mjs (trail and context-mode wire themselves); global/copilot/ holds the Copilot settings fragment, MCP entry and trail hook for the `copilot` part; the `opencode` part uses global/mcp.json and rules/, with no global/opencode/ folder
+├── global/              # settings.fragment.json (env, hooks, status line, attribution), mcp.json and helpers/, applied by the `config` part of setup.sh through scripts/apply-global.mjs (trail and context-mode wire themselves); global/copilot/ holds the Copilot settings fragment, MCP entry and trail hook; OpenCode uses global/mcp.json and rules/, with no global/opencode/ folder
 ├── docs/decisions.md    # One decision log kept from implemented plans (the plans themselves are deleted; see git history)
 ├── bundles.tsv          # tags each component with one of five topic bundles: general, web, flutter, flutter-assets, mongodb
-├── scripts/             # setup.sh (context-mode needs Node 24.15+; the copilot part also wires context-mode for copilot-cli), setup-manifest.mjs, check-bundles.mjs, utils.sh, apply-global.mjs, lib/opencode-global.mjs (the opencode part, behind apply-global.mjs --opencode), skill-drift.mjs, test/, image-gen-tools/ (README cover generator)
-├── cli/                 # agentry CLI and Ink terminal UI, in TypeScript (src/bin; npm workspaces packages/core, packages/tui and packages/web; design docs in cli/docs; `agentry copilot` shares Claude user items with Copilot, by choice). See cli/README.md and cli/CLAUDE.md
+├── scripts/             # setup.sh (parts: agentry, trail, context-mode, config; config wires Claude plus each detected agent, Copilot and OpenCode, and context-mode for copilot-cli when both CLIs exist; context-mode needs Node 24.15+), setup-manifest.mjs, check-bundles.mjs, utils.sh, apply-global.mjs, lib/opencode-global.mjs (the OpenCode step, behind apply-global.mjs --opencode), skill-drift.mjs, test/, image-gen-tools/ (README cover generator)
+├── cli/                 # agentry CLI and Ink terminal UI, in TypeScript (src/bin; npm workspaces packages/core, packages/tui and packages/web; design docs in cli/docs; every enable and disable also updates Copilot and OpenCode). See cli/README.md and cli/CLAUDE.md
 └── .github/             # CI (validates every skill) and assets/cover.jpg
 ```
 
@@ -52,11 +52,10 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- status
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- uninstall --all --yes
 
-# Wire GitHub Copilot (~/.copilot) too (also context-mode for copilot-cli when both CLIs exist), optionally trusting a repo folder so its hooks run
-curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only copilot --trust "$HOME/ws/my-repo"
+# Wire Claude plus every detected agent in one config part: GitHub Copilot (~/.copilot, also context-mode for copilot-cli when both CLIs exist) and OpenCode (~/.config/opencode, or $XDG_CONFIG_HOME/opencode). --trust <dir> (repeatable) trusts a repo folder in Copilot so its hooks run
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only config --trust "$HOME/ws/my-repo"
 
-# Wire OpenCode (~/.config/opencode, or $XDG_CONFIG_HOME/opencode) too: context7 entry with {env:...} references and the rules as instructions
-curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only opencode
+# The old copilot and opencode parts still work as aliases for config (setup prints a notice)
 
 # Script tests (run the bash test under /bin/bash too: macOS has bash 3.2)
 node scripts/check-bundles.mjs && node --test scripts/test/*.mjs
@@ -145,7 +144,7 @@ The `bun run cover` log prints the counts it used; check they match the change, 
 ### MCP Configuration
 This repo has no project MCP servers (`.mcp.json` stays gitignored for local experiments). It relies on the global ones:
 - **context7**: library documentation lookup (`CONTEXT7_API_KEY` exported from your shell profile, since GUI-launched Claude does not read shell rc files)
-- **trail**: code graph (its SessionStart autobuild hook also runs in Copilot, installed to `~/.copilot/hooks` by the `copilot` part); `trail init` writes its own hooks and skill into ~/.claude, and agents call the `trail` CLI (`ask`, `grep`, `skeleton`, `callers`, `map`). The fragment only sets `TRAIL_INVOKED_AS=trail`
+- **trail**: code graph (its SessionStart autobuild hook also runs in Copilot, installed to `~/.copilot/hooks` by the `config` part); `trail init` writes its own hooks and skill into ~/.claude, and agents call the `trail` CLI (`ask`, `grep`, `skeleton`, `callers`, `map`). The fragment only sets `TRAIL_INVOKED_AS=trail`
 - **context-mode**: installed from npm (`context-mode setup`), which registers it as a Claude Code plugin; sandboxed execution and indexing of large outputs
 
 `global/mcp.json` holds only these always-useful servers. Repo-specific ones (fallow, shadcn, chrome-devtools) go in that
@@ -158,7 +157,7 @@ repo's tracked `.mcp.json`, started with `npx -y <pkg>@latest` so they work with
 | --- | --- |
 | `CLAUDE.md` (this file) | A layer, convention or the skill list changes |
 | `README.md` | The installer, bundles or the component list changes; the one-liner and examples change with the commands or parts of `scripts/setup.sh` |
-| `global/` | The settings fragment or helpers change what the `config`, `copilot` or `opencode` part installs (update the README and this file) |
+| `global/` | The settings fragment or helpers change what the `config` part installs (update the README and this file) |
 | `cli/README.md`, `cli/CLAUDE.md` | The `agentry` commands, flags, env vars, layout, build or test steps change |
 | `bundles.tsv` | A skill, rule or agent is added, removed or moved to another bundle |
 

@@ -1,6 +1,6 @@
 // Make every present agent (GitHub Copilot, OpenCode) match Claude's user items for a scope. Claude stays the source of
 // truth; the two share engines (createCopilotShare, createOpenCodeShare) do every write, unchanged, through their own
-// fix-engine runs (backup set, verify, `agentry fix --undo`). Design: cli/docs/all-agents-plan.md ("Design").
+// fix-engine runs (backup set, verify, `agentry fix --undo`). Design: docs/decisions.md ("agentry: one action, every agent").
 //
 // Per Claude user item, for each present agent (its folder exists; Copilot need not be signed in):
 //   recorded in the agent's share store (copilot-shares.json, opencode-shares.json), from share-drift.ts:

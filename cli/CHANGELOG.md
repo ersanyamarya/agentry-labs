@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.9.0
+
+- One action, every agent: every enable and disable through agentry (a skill, agent or rule loaded or unloaded, an MCP server added, set, enabled, disabled or removed, a catalog add, update or remove, a backup restore, a fix or an undo) also applies to every agent present on the machine: Copilot when `~/.copilot` (or `$COPILOT_HOME`) exists, OpenCode when its config folder exists. Claude stays the source of truth. Each preview lists the agent steps ("Copilot: link skill x", "OpenCode: add MCP server y"), and `--yes`, `--dry-run` and the confirm question cover them too. A step an agent refuses (a secret in a command or URL, a model alias, a name clash) is printed as a note and the change still exits 0. Project scope and plugins or hooks do not reach the agents.
+- `agentry sync` makes every present agent match Claude: it refreshes or removes what agentry shared and now also shares Claude user items that no agent has yet. `--json` keeps `version: 1` and `targets`.
+- `agentry status` prints one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ (agentry sync)"). `status --json` adds an `agents` array; the `copilot` block is unchanged.
+- A bare `agentry fix --undo` skips the backup sets that agent sync made and undoes the newest other set, then syncs the agents again. `fix --undo --list` and `backups list` mark those sets as "agents"; a timestamp still selects one.
+- Setup: one `config` part wires Claude and every detected agent (Copilot, and OpenCode). The old `copilot` and `opencode` parts still work as aliases for `config` and print a one-line notice. `--trust <dir>` goes with `config`. Existing installs uninstall as before.
+- Breaking: `agentry copilot` (`status`, `share`, `unshare`, `trust`, `untrust`) and `agentry opencode` (`status`, `share`, `unshare`) are removed. Use `agentry sync`, or the enable and disable commands, which now update the agents too. Trust is set only by `setup.sh install --trust <dir>`.
+- Breaking: `agentry sync --to` is removed; sync always covers every present agent. `--to` exits 2.
+- Breaking: the terminal UI's `C`, `T` and `O` keys, its Copilot and OpenCode cells and flows, and the web UI's share checkboxes, Copilot and OpenCode columns, Copilot switch and `copilot` and `opencode` contract groups are removed. The sidebar shows one line per present agent.
+- Doctor: the Copilot untrusted-hooks hint names `setup.sh install --trust <project root>`, and the Copilot and OpenCode hints name `agentry sync`. Finding messages are unchanged.
+
 ## 0.8.0
 
 - OpenCode sharing: `agentry opencode status` reads what OpenCode loads (`--json` too) and what each Claude user item gets there. `share` and `unshare` copy a Claude user MCP server (as `{env:VAR}` references, never a literal secret), a rule (one `instructions` entry) or an agent (frontmatter translated, a warning per dropped field; a model alias is refused) into OpenCode. A skill is `native`, because OpenCode already reads `~/.claude/skills`, and is never copied. Every write shows a preview first, keeps a backup and needs `--yes` or `--dry-run`; `agentry fix --undo` reverts it. Exit codes: 0 done, previewed or already so; 1 refused or failed; 2 usage.

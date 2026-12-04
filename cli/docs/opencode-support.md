@@ -268,6 +268,8 @@ agents, and only if users ask.
 
 ## Current agentry shape and the seam
 
+> **Replaced in 0.9.0.** The `copilot-command.ts`, `agentry copilot` and facade `copilotState` items below are gone, and the `Target` seam was not built. Every enable and disable now reconciles each present agent through `agents-reconcile.ts`. See [docs/decisions.md](../../docs/decisions.md#agentry-one-action-every-agent).
+
 `agentry` is Claude-first. Copilot support is a parallel share path:
 
 - `packages/core/src/copilot-share.ts`: the engine, the `ShareChange` model, the ownership store
@@ -345,6 +347,8 @@ not a CLI feature.
 
 ### Phase 1, read-only inventory and status
 
+> **Replaced in 0.9.0.** `agentry opencode status` and `opencode-command.ts` were removed. The reader (`inventory/opencode.ts`) stays. See [docs/decisions.md](../../docs/decisions.md#agentry-one-action-every-agent).
+
 **Status:** implemented (`inventory/opencode.ts`, `opencode-command.ts`, `agentry opencode status [--json]`).
 
 Deliverables:
@@ -366,6 +370,8 @@ read.
 
 ### Phase 2, MCP share and unshare
 
+> **Replaced in 0.9.0.** `agentry opencode share|unshare` is gone. The MCP engine (`opencode-share.ts`, `opencode-mcp.ts`) is now called by `mcp add|set|remove|enable|disable` and by sync. See [docs/decisions.md](../../docs/decisions.md#agentry-one-action-every-agent).
+
 Deliverables:
 
 - The MCP half of `targets/opencode.ts` (or `opencode-mcp.ts` if the seam is deferred).
@@ -385,6 +391,8 @@ Acceptance:
 
 ### Phase 3, rules and agents
 
+> **Replaced in 0.9.0.** `agentry opencode share|unshare --kind rule|agent` is gone. Rules and agents are reconciled for every enable and disable and by `agentry sync`; the translation (`opencode-agents.ts`) is unchanged. See [docs/decisions.md](../../docs/decisions.md#agentry-one-action-every-agent).
+
 **Status:** implemented (`opencode-agents.ts`, `opencode-share.ts`, `opencode-command.ts`, `agentry opencode share|unshare --kind rule|agent`).
 
 Deliverables:
@@ -400,6 +408,8 @@ Acceptance:
 - No skill is copied.
 
 ### Phase 4, setup, doctor and sync
+
+> **Partly replaced in 0.9.0.** The `--only opencode` part is now the `config` part (the old name is an alias), and `agentry sync --to` is removed: sync covers every present agent and also shares new items. Doctor's OpenCode rules are unchanged. See [docs/decisions.md](../../docs/decisions.md#agentry-one-action-every-agent).
 
 **Status:** setup implemented (`scripts/setup.sh` `opencode` part, `scripts/lib/opencode-global.mjs`, `apply-global.mjs --opencode` and `--remove --part opencode`; no `global/opencode/` folder shipped). Sync implemented (`share-drift.ts`, `sync-command.ts`, `agentry sync [--to copilot,opencode] [--dry-run] [--yes] [--json]`: it refreshes or removes existing shares and never shares new items). The `Target` seam above was not built: sync is two branches over the existing engines (`createCopilotShare`, `createOpenCodeShare`). Doctor implemented (`doctor-rules.ts`: `opencode-config-invalid`, `opencode-mcp-invalid`, `opencode-missing-instruction`, `opencode-unset-env`, `opencode-mcp-secret`, `opencode-agent-invalid` (warnings) and `opencode-stale-share` (info); all advice only, none is in `fix-rules.ts`). The service environment is not read: agentry never spawns `opencode`, so `opencode-unset-env` checks the shell environment and, on macOS, `launchctl getenv`, not `opencode service set env`.
 
@@ -417,6 +427,8 @@ without a literal secret; uninstall removes only what the manifest recorded.
 
 ### Phase 5, TUI and web
 
+> **Replaced in 0.9.0.** The `O` key, the OpenCode cells and columns, `opencode-flow.tsx`, the web `opencode` contract group and its share checkboxes are gone. The sidebar and every preview show one line per present agent instead. See [docs/decisions.md](../../docs/decisions.md#agentry-one-action-every-agent).
+
 **Status:** implemented. Terminal UI (`packages/tui/src/opencode-flow.tsx`, `opencodeOf` and `opencodeKeys` in `rows.ts`; `O` on MCP, Agents and Rules shares or unshares through a preview and `y`; Skills shows a notice only). Web UI (`packages/web/src/contract/opencode.ts`, `components/opencode.tsx` with `useOpenCode()`, `lib/opencode.ts`; an OpenCode column after Copilot on MCP, Agents and Rules, `O` for the same, a native details line on Skills). Both show nothing without the OpenCode folder.
 
 Deliverables:
@@ -429,6 +441,8 @@ Acceptance: with only Claude, the UI is unchanged; with OpenCode present, each r
 why-not, and `S`/`C` applies to the focused target.
 
 ## Test plan
+
+> **Partly replaced in 0.9.0.** The spawn-test bullet (`agentry opencode status|share|unshare`) no longer applies: those commands were removed. The other bullets still apply to the engines. See [docs/decisions.md](../../docs/decisions.md#agentry-one-action-every-agent).
 
 - Fixtures under `src/test/helpers/` set `AGENTRY_HOME`, `CLAUDE_CONFIG_DIR` and `XDG_CONFIG_HOME` to temp dirs. Never
   read the real `~/.claude`, `~/.config/opencode` or `~/.copilot`.

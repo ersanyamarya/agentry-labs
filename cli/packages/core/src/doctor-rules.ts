@@ -1606,7 +1606,7 @@ const STALE_SHARE_MESSAGE = {
   changed: "it was edited or removed outside agentry",
 } as const;
 
-// Advice only: `agentry sync --to opencode` refreshes or removes the share, and the drift module says when it cannot.
+// Advice only: `agentry sync` refreshes or removes the share, and the drift module says when it cannot.
 const opencodeStaleShare: Rule = {
   id: "opencode-stale-share",
   run: ({ opencode, paths }) => {
@@ -1625,7 +1625,7 @@ const opencodeStaleShare: Rule = {
           item.drift === "changed"
             ? "Edited outside agentry; agentry sync refuses it, remove it by hand if you want it gone"
             : item.why === undefined
-              ? "agentry sync --to opencode"
+              ? "agentry sync"
               : `${item.why} agentry sync will not act on it`;
         return finding(
           "opencode-stale-share",

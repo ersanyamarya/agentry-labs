@@ -1277,7 +1277,7 @@ describe("opencode rules", () => {
       assert.equal(found?.severity, "info");
       assert.equal(found?.file, config());
       assert.match(found?.message ?? "", /rule share "a" is gone/);
-      assert.equal(found?.fix, "agentry sync --to opencode");
+      assert.equal(found?.fix, "agentry sync");
     });
 
     test("changed explains that unshare refuses it", () => {
