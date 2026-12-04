@@ -162,16 +162,24 @@ describe("agentry sync", () => {
     expect(readFileSync(agentFile(), "utf8")).toContain("Reviews everything");
   });
 
-  test("a named target that is missing exits 1 while the other still runs", async () => {
-    await shareAgent();
-    put(join(claude, "agents", "rev.md"), AGENT("Reviews everything"));
-    rmSync(ch, { recursive: true, force: true });
-    expect(await sync({ yes: true, to: ["copilot", "opencode"] })).toBe(1);
-    expect(errors.join("\n")).toContain("Copilot not found");
-    expect(readFileSync(agentFile(), "utf8")).toContain("Reviews everything");
+  test("shares unshared items with every present agent", async () => {
+    put(join(claude, "agents", "rev.md"), AGENT("Reviews code"));
+    put(join(claude, "rules", "style.md"), "# Style\n\nShort sentences.\n");
+    expect(await sync({ dryRun: true })).toBe(0);
+    expect(lines).toContain("Copilot: write rule style");
+    expect(lines).toContain("OpenCode: write agent rev");
+    expect(existsSync(copilotRuleFile())).toBe(false);
+    lines.length = 0;
+    expect(await sync({ yes: true })).toBe(0);
+    expect(existsSync(copilotRuleFile())).toBe(true);
+    expect(existsSync(agentFile())).toBe(true);
+    expect(lines).toContain("Synced 4 items.");
+    lines.length = 0;
+    expect(await sync({ yes: true })).toBe(0);
+    expect(lines.join("\n")).toContain("Nothing to sync.");
   });
 
-  test("a target that is missing and not named is skipped quietly", async () => {
+  test("a target that is missing is skipped quietly", async () => {
     rmSync(ch, { recursive: true, force: true });
     expect(await sync({ yes: true })).toBe(0);
     expect(errors).toEqual([]);
@@ -183,15 +191,15 @@ describe("agentry sync", () => {
     put(join(claude, "agents", "rev.md"), AGENT("Reviews everything"));
     expect(await sync({ yes: true })).toBe(0);
     expect(readFileSync(agentFile(), "utf8")).toBe("edited by hand\n");
-    expect(lines.join("\n")).toContain("left alone");
+    expect(lines.join("\n")).toContain("left agent/rev alone");
   });
 
-  test("a gone item whose copy changed cannot be synced: failure, nothing written", async () => {
+  test("a gone item whose copy changed is a note, not a failure; nothing is written", async () => {
     await shareAgent();
     put(agentFile(), "edited by hand\n");
     rmSync(join(claude, "agents", "rev.md"));
-    expect(await sync({ yes: true })).toBe(1);
-    expect(errors.join("\n")).toContain("cannot sync");
+    expect(await sync({ yes: true })).toBe(0);
+    expect(lines.join("\n")).toContain("OpenCode: skipped agent/rev");
     expect(readFileSync(agentFile(), "utf8")).toBe("edited by hand\n");
   });
 
@@ -224,6 +232,10 @@ describe("agentry sync", () => {
     );
     expect(target.items).toEqual([
       { kind: "agent", name: "rev", drift: "outdated", action: "refresh" },
+    ]);
+    expect(report.targets.map((t: { target: string }) => t.target)).toEqual([
+      "copilot",
+      "opencode",
     ]);
     expect(lines).toEqual([]);
   });

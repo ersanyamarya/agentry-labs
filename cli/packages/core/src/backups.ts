@@ -59,6 +59,7 @@ interface BackupMeta extends BackupNote {
 interface FixManifest {
   createdAt?: string;
   files?: unknown;
+  origin?: string;
   status?: string;
   undoneAt?: string;
 }
@@ -269,7 +270,8 @@ export const createBackups = (
         detail: manifest
           ? words.fixSet(
               files,
-              manifest.undoneAt ? "undone" : String(manifest.status)
+              manifest.undoneAt ? "undone" : String(manifest.status),
+              manifest.origin === "reconcile"
             )
           : words.fixSetUnreadable,
       });

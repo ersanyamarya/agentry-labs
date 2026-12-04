@@ -22,7 +22,7 @@
 // Backups: one set per applied run in `<paths.backupsDir>/<timestamp>/` (~/.claude/backups/agentry, honours
 // CLAUDE_CONFIG_DIR / AGENTRY_HOME). `manifest.json` is written before the first change and again at the end:
 // {
-//   version: 1, tool: "agentry <version>", createdAt: ISO time, cwd,
+//   version: 1, tool: "agentry <version>", createdAt: ISO time, cwd, origin (only "reconcile": FixOptions.origin),
 //   status: "writing" | "done" | "partial",      // "writing" left behind means the run stopped half way
 //   files: [{
 //     path,          // absolute path as the fix named it
@@ -150,6 +150,8 @@ export interface Manifest {
   createdAt: string;
   cwd: string;
   files: ManifestFile[];
+  /** Who made the set: "reconcile" for agent copies (agents-reconcile.ts); absent for a user's own fix. */
+  origin?: string;
   status: "writing" | "done" | "partial";
   tool: string;
   version: 1;
@@ -591,7 +593,12 @@ const gitTracked = (file: string): boolean => {
 
 const createBackupSet = (
   paths: Paths,
-  { now, cwd, version }: { now: () => Date; cwd: string; version: string }
+  {
+    now,
+    cwd,
+    version,
+    origin,
+  }: { now: () => Date; cwd: string; version: string; origin?: string }
 ) => {
   mkdirSync(paths.backupsDir, { recursive: true, mode: 0o700 });
   const createdAt = now().toISOString();
@@ -614,6 +621,7 @@ const createBackupSet = (
     tool: `agentry ${version}`,
     createdAt,
     cwd,
+    ...(origin !== undefined && { origin }),
     status: "writing",
     files: [],
     commands: [],
@@ -705,6 +713,7 @@ export const createFix = (
     confirm = defaultConfirm,
     runCommand = defaultRunCommand,
     now = () => new Date(),
+    origin,
   }: FixOptions = {}
 ) => {
   const tilde = (text: unknown): string =>
@@ -895,7 +904,12 @@ export const createFix = (
   };
 
   const apply = (planned: Planned, cwd: string): boolean => {
-    const set = createBackupSet(paths, { now, cwd, version: packageVersion() });
+    const set = createBackupSet(paths, {
+      now,
+      cwd,
+      version: packageVersion(),
+      ...(origin !== undefined && { origin }),
+    });
     let ok = true;
     for (const edit of planned.edits) {
       edit.entry = set.add(

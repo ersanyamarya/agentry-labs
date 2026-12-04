@@ -59,6 +59,21 @@ beforeEach(() => {
 afterEach(() => fx.cleanup());
 
 describe("list", () => {
+  test("marks a reconcile set as agents", () => {
+    fixSet("mine", 2);
+    fixSet("theirs", 1, { origin: "reconcile" });
+    lines = [];
+    assert.equal(backups().list(), 0);
+    assert.match(
+      lines.find((row) => row.includes("fix/theirs")) ?? "",
+      /agents/
+    );
+    assert.doesNotMatch(
+      lines.find((row) => row.includes("fix/mine")) ?? "",
+      /agents/
+    );
+  });
+
   test("shows fix sets and removed copies with size and age, newest first", () => {
     fixSet("2026-10-01T00-00-00-000Z", 34);
     fixSet("2026-11-03T00-00-00-000Z", 1.5, {

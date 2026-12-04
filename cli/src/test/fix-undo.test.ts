@@ -86,9 +86,13 @@ const replaceFix = (finding: Finding) => ({
 const applyFix = async ({
   fixes = { "fake-bad": replaceFix },
   runCommand,
+  origin,
+  at = now,
 }: {
   fixes?: FixRegistry;
   runCommand?: RunCommand;
+  origin?: string;
+  at?: () => Date;
 } = {}) => {
   const lines: string[] = [];
   const fix = createFix(paths, {
@@ -106,7 +110,8 @@ const applyFix = async ({
       }),
     isTTY: () => false,
     runCommand: runCommand ?? (() => ({ status: 0, stdout: "", stderr: "" })),
-    now,
+    now: at,
+    ...(origin !== undefined && { origin }),
   });
   return fix.run({ path: repo, yes: true });
 };
@@ -176,6 +181,56 @@ describe("round trip", () => {
     assert.equal(await undo.run({ yes: true }), 0);
     assert.match(output(), /Git tracks 1 restored file/);
     assert.match(output(), /target\.json/);
+  });
+});
+
+describe("reconcile sets", () => {
+  const later = () => new Date("2026-11-03T10:20:31.456Z");
+  const LATER = "2026-11-03T10-20-31-456Z";
+  // A user's fix, then an agent-only set made after it (target put back so the fix has something to do).
+  const twoSets = async () => {
+    assert.equal(await applyFix(), 0);
+    writeFileSync(target, original());
+    assert.equal(await applyFix({ origin: "reconcile", at: later }), 0);
+  };
+
+  test("the manifest records origin only when given", async () => {
+    await twoSets();
+    assert.equal(manifest().origin, undefined);
+    assert.equal(manifest(LATER).origin, "reconcile");
+  });
+
+  test("a bare undo skips a reconcile set and undoes the newest other one", async () => {
+    await twoSets();
+    const { undo, output } = undoFixture();
+    assert.equal(await undo.run({ yes: true }), 0);
+    assert.match(output(), new RegExp(`Undo ${SET} `));
+    assert.equal(manifest().undoneAt, "2026-11-03T10:20:30.456Z");
+    assert.equal(manifest(LATER).undoneAt, undefined);
+  });
+
+  test("an explicit timestamp still selects a reconcile set", async () => {
+    await twoSets();
+    const { undo, output } = undoFixture();
+    assert.equal(await undo.run({ timestamp: LATER, yes: true }), 0);
+    assert.match(output(), new RegExp(`Undo ${LATER} `));
+    assert.equal(readFileSync(target, "utf8"), original());
+  });
+
+  test("a bare undo with only reconcile sets has nothing to undo", async () => {
+    assert.equal(await applyFix({ origin: "reconcile" }), 0);
+    const { undo, output } = undoFixture();
+    assert.equal(await undo.run({ yes: true }), 2);
+    assert.match(output(), /nothing to undo/);
+  });
+
+  test("--list marks reconcile sets as agents", async () => {
+    await twoSets();
+    const { undo, output } = undoFixture();
+    assert.equal(await undo.run({ list: true }), 0);
+    const rows = output().split("\n");
+    assert.match(rows.find((row) => row.includes(LATER)) ?? "", /agents/);
+    assert.doesNotMatch(rows.find((row) => row.includes(SET)) ?? "", /agents/);
   });
 });
 

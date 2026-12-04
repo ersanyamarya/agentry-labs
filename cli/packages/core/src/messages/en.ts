@@ -1452,8 +1452,8 @@ export const en = {
         `${id} is ${install ? "installed" : "uninstalled"} at ${scope} scope. ${note}`,
     },
     backups: {
-      fixSet: (files: number, state: string) =>
-        `fix set, ${files} file${files === 1 ? "" : "s"}, ${state}`,
+      fixSet: (files: number, state: string, agents = false) =>
+        `fix set, ${files} file${files === 1 ? "" : "s"}, ${state}${agents ? ", agents" : ""}`,
       fixSetUnreadable: "fix set (manifest unreadable)",
       itemDetail: (kind: string, what: string, from: string | undefined) =>
         `${kind} ${what}${from ? `, from ${from}` : ", original folder unknown (copy it back by hand)"}`,
@@ -1910,27 +1910,37 @@ export const en = {
       noItems: "No Claude user skills, agents, rules or MCP servers found.",
     },
   },
-  // agentry sync: refresh or remove the shares agentry made for Copilot and OpenCode (share-drift.ts).
+  // Making Copilot and OpenCode match Claude's user items (agents-reconcile.ts): one line per step or note.
+  reconcile: {
+    agents: { copilot: "Copilot", opencode: "OpenCode" },
+    verbs: {
+      link: "link",
+      unlink: "unlink",
+      write: "write",
+      add: "add",
+      remove: "remove",
+      refresh: "refresh",
+    },
+    step: (agent: string, verb: string, kind: string, name: string) =>
+      `${agent}: ${verb} ${kind} ${name}`,
+    left: (agent: string, item: string, why: string) =>
+      `${agent}: left ${item} alone: ${why}`,
+    skipped: (agent: string, item: string, why: string) =>
+      `${agent}: skipped ${item}: ${why}`,
+    failed: (agent: string, item: string) => `${agent}: ${item} failed`,
+    refusedUnknown: "the share engine would not do it.",
+    rerun: "Re-run with --yes to apply.",
+    confirm: (count: number) =>
+      `\nApply ${count} agent step${count === 1 ? "" : "s"}? [y/N] `,
+    declined: "Nothing written.",
+  },
+  // agentry sync: make Copilot and OpenCode match Claude's user items (agents-reconcile.ts; drift texts: share-drift.ts).
   sync: {
-    // The command line (sync-command.ts).
+    // The command line (sync-command.ts); the step, note and confirm lines are `reconcile`.
     cli: {
       jsonNeedsYes: "--json needs --yes or --dry-run with this command.",
       yesAndDryRun: "--yes and --dry-run cannot be used together",
       nothing: "Nothing to sync.",
-      header: (target: string) => `${target}:`,
-      removeStep: (kind: string, name: string) =>
-        `  ${kind} ${name}: the Claude original is gone; unshare the copy`,
-      refreshStep: (kind: string, name: string) =>
-        `  ${kind} ${name}: the Claude original changed; unshare now, then share it again`,
-      leftAlone: (kind: string, name: string, why: string) =>
-        `  ${kind} ${name}: left alone (${why})`,
-      cannotAct: (kind: string, name: string, why: string) =>
-        `  ${kind} ${name}: cannot sync (${why})`,
-      failedStep: (kind: string, name: string) => `  ${kind} ${name}: failed`,
-      rerun: "Re-run with --yes to apply.",
-      confirm: (count: number) =>
-        `\nApply ${count} sync step${count === 1 ? "" : "s"}? [y/N] `,
-      declined: "Nothing written.",
       done: (count: number) => `Synced ${count} item${count === 1 ? "" : "s"}.`,
     },
     // Why a share is left alone (changed) or why sync cannot act on it (gone, outdated).

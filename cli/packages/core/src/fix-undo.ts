@@ -1,5 +1,5 @@
 // `agentry fix --undo [timestamp]` and `--list`: put back what a backup set (src/lib/fix.ts header) recorded.
-// The set is the newest one unless a timestamp (its folder name, or the createdAt ISO time) is given.
+// The set is the newest one (not an "agents" set from reconcile) unless a timestamp (its folder name, or the createdAt ISO time) is given.
 // Per manifest file, by `result` and `kind`:
 //   written   file: original bytes back, original mode kept. missing: realPath deleted.
 //   failed    file: back to the original bytes (the atomic write never replaced it). Nothing else.
@@ -294,7 +294,10 @@ export const createFixUndo = (
       }
       const count = `${manifest.files.length} file${manifest.files.length === 1 ? "" : "s"}`;
       const undone = manifest.undoneAt ? `  undone ${manifest.undoneAt}` : "";
-      out(`  ${name}  ${manifest.status.padEnd(8)}  ${count}${undone}`);
+      const agents = manifest.origin === "reconcile" ? "  agents" : "";
+      out(
+        `  ${name}  ${manifest.status.padEnd(8)}  ${count}${agents}${undone}`
+      );
     }
     return 0;
   };
@@ -313,7 +316,8 @@ export const createFixUndo = (
     }
     let chosen: BackupSet | undefined;
     if (timestamp === undefined) {
-      chosen = sets.at(-1);
+      // A bare undo skips sets agents-reconcile.ts made: agent copies are derived from Claude's files.
+      chosen = sets.findLast((set) => set.manifest?.origin !== "reconcile");
       if (!chosen) {
         err(`No backup sets in ${tilde(paths.backupsDir)}; nothing to undo.`);
         return 2;

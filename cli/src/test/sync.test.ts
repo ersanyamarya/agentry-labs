@@ -80,11 +80,10 @@ beforeEach(() => {
 });
 afterEach(() => fx.cleanup());
 
+// Everything Claude has, shared with OpenCode (the only agent present in this fixture).
 const shareBoth = () => {
-  for (const name of ["helper", "demo-rule"]) {
-    const result = run(["opencode", "share", name, "--yes"]);
-    assert.equal(result.status, 0, result.stdout + result.stderr);
-  }
+  const result = run(["sync", "--yes"]);
+  assert.equal(result.status, 0, result.stdout + result.stderr);
 };
 
 describe("agentry sync", () => {
@@ -102,7 +101,7 @@ describe("agentry sync", () => {
     shareBoth();
     const old = readFileSync(agentFile(), "utf8");
     claudeAgent("Do the thing differently.");
-    const result = sync(["--yes", "--to", "opencode"]);
+    const result = sync(["--yes"]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     const fresh = readFileSync(agentFile(), "utf8");
     assert.match(fresh, /differently/);
@@ -120,7 +119,7 @@ describe("agentry sync", () => {
     shareBoth();
     assert.match(readFileSync(configFile(), "utf8"), /demo-rule\.md/);
     rmSync(join(fx.configDir, "rules", "demo-rule.md"));
-    const result = sync(["--yes", "--to", "opencode"]);
+    const result = sync(["--yes"]);
     assert.equal(result.status, 0, result.stdout + result.stderr);
     assert.doesNotMatch(readFileSync(configFile(), "utf8"), /demo-rule\.md/);
   });
@@ -132,19 +131,22 @@ describe("agentry sync", () => {
     assert.match(result.stdout, /Nothing to sync/);
   });
 
-  test("an unknown or empty --to exits 2 with the usage", () => {
-    for (const to of ["bogus", "opencode,bogus", ""]) {
-      const result = sync(["--to", to]);
-      assert.equal(result.status, 2, `--to ${to}`);
-      assert.match(result.stderr, /Usage: agentry sync/);
-    }
+  test("--to is an unknown option and exits 2; so is a stray argument", () => {
+    const result = sync(["--to", "opencode"]);
+    assert.equal(result.status, 2);
+    assert.match(result.stderr, /--to/);
     assert.equal(sync(["extra"]).status, 2);
   });
 
-  test("--to copilot without ~/.copilot exits 1", () => {
-    const result = sync(["--to", "copilot", "--dry-run"]);
-    assert.equal(result.status, 1);
-    assert.match(result.stderr, /Copilot not found/);
+  test("shares unshared items, and a second run has nothing to do", () => {
+    const result = sync(["--yes"]);
+    assert.equal(result.status, 0, result.stdout + result.stderr);
+    assert.match(result.stdout, /OpenCode: write agent helper/);
+    assert.match(readFileSync(agentFile(), "utf8"), /Do the thing/);
+    assert.match(readFileSync(configFile(), "utf8"), /demo-rule\.md/);
+    const again = sync(["--yes"]);
+    assert.equal(again.status, 0, again.stdout + again.stderr);
+    assert.match(again.stdout, /Nothing to sync/);
   });
 
   test("--json without --yes or --dry-run exits 2", () => {

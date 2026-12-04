@@ -316,6 +316,8 @@ export interface FixOptions {
   fixes?: FixRegistry;
   isTTY?: () => boolean;
   now?: () => Date;
+  /** Who made the backup set, written into its manifest (agents-reconcile.ts passes "reconcile"). */
+  origin?: string;
   out?: (text: string) => void;
   runCommand?: RunCommand;
 }
