@@ -12,7 +12,6 @@ import {
 } from "@agentry/core/agents-reconcile";
 import { createBackups } from "@agentry/core/backups";
 import { createCatalog } from "@agentry/core/catalog";
-import { createCopilotCommand } from "@agentry/core/copilot-command";
 import { createDoctor } from "@agentry/core/doctor";
 import { createFix } from "@agentry/core/fix";
 import { createFixUndo } from "@agentry/core/fix-undo";
@@ -20,7 +19,6 @@ import type { HookAction } from "@agentry/core/hook-toggle";
 import { createHookToggle } from "@agentry/core/hook-toggle";
 import { createMcpEdit } from "@agentry/core/mcp-edit";
 import { createMcpToggle } from "@agentry/core/mcp-toggle";
-import { createOpenCodeCommand } from "@agentry/core/opencode-command";
 import { createPaths } from "@agentry/core/paths";
 import { createPluginInstall } from "@agentry/core/plugin-install";
 import { createPluginToggle } from "@agentry/core/plugin-toggle";
@@ -90,22 +88,6 @@ Commands:
                                       Turn a settings hook off (parked in <config>/agentry/parked-hooks.json, 0600) and
                                       back on, or delete it. Previewed as a diff, backed up, undoable with fix --undo.
                                       Plugin hooks are refused: they belong to the plugin
-  copilot status [--json]             Show whether GitHub Copilot is set up and signed in, whether this repo is trusted, and
-                                      which Claude user skills, agents, rules and MCP servers it gets (Copilot not found: exit 1)
-  copilot share|unshare <name> [--kind skill|agent|rule|mcp] [--dry-run] [--yes] [--json]
-                                      Give Copilot a Claude user skill, agent, rule or MCP server (or take it back). Sharing
-                                      applies to all projects, not just this one. MCP secrets become \${VAR} placeholders.
-                                      Previewed, backed up, undo with fix --undo. A name found in two kinds needs --kind
-  copilot trust|untrust [path] [--dry-run] [--yes] [--json]
-                                      Turn "Copilot in this repo" on or off (trustedFolders in Copilot's config.json), so
-                                      Copilot runs the repo's hooks and MCP servers. --json needs --yes or --dry-run
-  opencode status [--json]            Show what OpenCode loads for this folder (instructions, MCP servers, agents and
-                                      skills) and which Claude user items it reads natively or shares.
-  opencode share|unshare <name> [--kind skill|agent|rule|mcp] [--dry-run] [--yes] [--json]
-                                      Share a Claude user agent, rule or MCP server with OpenCode for all projects;
-                                      unshare takes it back. A name found in two kinds needs --kind. Sharing a skill is
-                                      unnecessary: OpenCode reads ~/.claude/skills already (nothing is written).
-                                      OpenCode not found: exit 1
   sync [--dry-run] [--yes] [--json]
                                       Make Copilot and OpenCode match Claude's user skills, agents, rules and MCP servers:
                                       share new ones, refresh changed ones, remove gone ones. An item agentry did not
@@ -214,10 +196,6 @@ Examples:
   agentry mcp add files --command npx --arg=-y --arg @scope/files-server --env FILES_TOKEN=abc --dry-run
   agentry mcp add docs --url https://example.com/mcp --header "Authorization: Bearer abc" --scope project --yes
   agentry mcp set files --env FILES_TOKEN=new --dry-run
-  agentry copilot status
-  agentry copilot share my-skill --dry-run
-  agentry copilot unshare my-skill --kind skill --yes
-  agentry copilot trust --dry-run
   agentry sync --dry-run
   agentry sync --yes
   agentry hook list
@@ -237,23 +215,7 @@ Examples:
 const SHELF_USAGE =
   "Usage: agentry shelf list | status [--json] | on <target>... [--global] [--dry-run] | off <target>... [--global] [--dry-run] | off --all [--global] [--dry-run] | shelve <skill> <group> [--dry-run] | unshelve <skill> [--dry-run] | promote <skill> [--dry-run] | demote <skill> [--dry-run] | remove <skill> [--project] [--no-backup] [--dry-run]";
 
-const COPILOT_USAGE =
-  "Usage: agentry copilot status [--json] | share <name> [--kind skill|agent|rule|mcp] [--dry-run] [--yes] [--json] | unshare <name> [--kind ...] [--dry-run] [--yes] [--json] | trust [path] [--dry-run] [--yes] [--json] | untrust [path] [--dry-run] [--yes] [--json]\nSharing applies to all projects; trust is for one repo. Nothing is written without a preview and a confirmation (or --yes).";
-
-const OPENCODE_USAGE =
-  "Usage: agentry opencode status [--json] | share|unshare <name> [--kind skill|agent|rule|mcp] [--dry-run] [--yes] [--json]";
-
 const SYNC_USAGE = "Usage: agentry sync [--dry-run] [--yes] [--json]";
-
-const OPENCODE_ACTIONS = ["status", "share", "unshare"] as const;
-
-const COPILOT_ACTIONS = [
-  "status",
-  "share",
-  "unshare",
-  "trust",
-  "untrust",
-] as const;
 
 const parseCli = (argv: string[]) =>
   parseArgs({
@@ -400,67 +362,7 @@ const runShelf = async (
 };
 
 const helpFor = (command?: string): string =>
-  command === "copilot"
-    ? COPILOT_USAGE
-    : command === "opencode"
-      ? OPENCODE_USAGE
-      : command === "sync"
-        ? SYNC_USAGE
-        : USAGE;
-
-const runCopilot = (
-  args: string[],
-  { json, kind, yes, "dry-run": dryRun }: Values
-): number | Promise<number> => {
-  const [action, name, ...extra] = args;
-  const known = COPILOT_ACTIONS.find((item) => item === action);
-  const needsName = known === "share" || known === "unshare";
-  if (
-    !known ||
-    extra.length > 0 ||
-    (known === "status" && name !== undefined) ||
-    (needsName && !name) ||
-    (kind !== undefined && !needsName)
-  ) {
-    console.error(COPILOT_USAGE);
-    return 2;
-  }
-  return createCopilotCommand(createPaths()).run({
-    action: known,
-    name,
-    kind,
-    json,
-    yes,
-    dryRun,
-  });
-};
-
-const runOpenCode = (
-  args: string[],
-  { json, kind, yes, "dry-run": dryRun }: Values
-): number | Promise<number> => {
-  const [action, name, ...extra] = args;
-  const known = OPENCODE_ACTIONS.find((item) => item === action);
-  const needsName = known === "share" || known === "unshare";
-  if (
-    !known ||
-    extra.length > 0 ||
-    (known === "status" && name !== undefined) ||
-    (needsName && !name) ||
-    (kind !== undefined && !needsName)
-  ) {
-    console.error(OPENCODE_USAGE);
-    return 2;
-  }
-  return createOpenCodeCommand(createPaths()).run({
-    action: known,
-    name,
-    kind,
-    json,
-    yes,
-    dryRun,
-  });
-};
+  command === "sync" ? SYNC_USAGE : USAGE;
 
 const runSync = (
   args: string[],
@@ -1004,8 +906,6 @@ const main = (argv: string[]): number | Promise<number> => {
   const listing = {
     rules: runRules,
     agents: runAgents,
-    copilot: runCopilot,
-    opencode: runOpenCode,
     sync: runSync,
   }[command];
   if (listing) {

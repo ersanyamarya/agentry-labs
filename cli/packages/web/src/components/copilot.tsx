@@ -1,5 +1,5 @@
-// Sharing Claude user items with Copilot, and "Copilot in this repo" (docs/decisions.md). One hook per screen:
-// the Copilot column (a checkbox per row), the C and T keys, and the preview dialog both open. Nothing shows unless Copilot's
+// Sharing Claude user items with Copilot (docs/decisions.md). One hook per screen:
+// the Copilot column (a checkbox per row), the C key, and the preview dialog both open. Nothing shows unless Copilot's
 // folder exists and it is signed in. Sharing applies to all projects, and the preview says so; `agentry fix --undo` reverts.
 
 import { messages } from "@agentry/core/messages";
@@ -21,7 +21,6 @@ const t = m.web.copilot;
 
 // The keys, named as in useShortcuts (an arrow under a capital key reads to the linter as a component).
 export const SHARE_KEY = "C";
-export const TRUST_KEY = "T";
 
 export const useCopilot = () => {
   const { data, dir } = useAppData();
@@ -44,21 +43,6 @@ export const useCopilot = () => {
       title: CP.preview[action](CP.kinds[kind], name),
       preview: () => client.copilot.previewCopilot(input),
       apply: () => client.copilot.applyCopilot(input),
-    });
-  };
-
-  // "Copilot in this repo": the repo root joins or leaves Copilot's trusted folders.
-  const trust = () => {
-    if (!state) {
-      return;
-    }
-    const action = state.trusted ? "untrust" : "trust";
-    const input = { dir, action } as const;
-    flow.start({
-      title: CP.preview[action],
-      preview: () => client.copilot.previewCopilot(input),
-      apply: () => client.copilot.applyCopilot(input),
-      note: state.trusted ? undefined : CP.trust.explain,
     });
   };
 
@@ -118,7 +102,7 @@ export const useCopilot = () => {
     dialog: flow.dialog,
     // The key hint line of a screen, with the Copilot keys added while Copilot is shown.
     hint: (base: string) => (state ? `${base} · ${t.hint}` : base),
-    // C on the selected row and T for the repo switch, in the shape useListState's `keys` take.
+    // C on the selected row, in the shape useListState's `keys` take.
     keys: <T,>(
       forRow: (row: T) => Share | undefined
     ): Record<string, (row: T | undefined) => void> =>
@@ -129,7 +113,6 @@ export const useCopilot = () => {
                 share(forRow(row));
               }
             },
-            [TRUST_KEY]: trust,
           }
         : {},
     share,
@@ -137,6 +120,5 @@ export const useCopilot = () => {
     shareOf: (kind: CopilotKind, name?: string, fallback?: string) =>
       shareOf(state, kind, name, fallback),
     state,
-    trust,
   };
 };

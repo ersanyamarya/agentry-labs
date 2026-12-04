@@ -5,7 +5,6 @@ import {
   lstatSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -21,7 +20,6 @@ let home: string;
 let claude: string;
 let ch: string;
 let repo: string;
-let running: boolean;
 
 beforeEach(() => {
   root = realpathSync(mkdtempSync(join(tmpdir(), "agentry-data-copilot-")));
@@ -36,7 +34,6 @@ beforeEach(() => {
   mkdirSync(repo, { recursive: true });
   mkdirSync(claude, { recursive: true });
   execFileSync("git", ["init", "-q"], { cwd: repo });
-  running = false;
 });
 afterEach(() => rmSync(root, { recursive: true, force: true }));
 
@@ -62,7 +59,6 @@ const data = () =>
         },
         cwd: dir,
       }),
-    isCopilotRunning: () => running,
   });
 const isLink = (path: string) => {
   try {
@@ -140,25 +136,6 @@ describe("data copilot facade", () => {
     const undo = await data().applyCopilot({ ...call, action: "unshare" });
     assert.equal(undo.ok, true, undo.text);
     assert.ok(!existsSync(join(ch, "skills", "demo")));
-  });
-
-  test("trust and untrust this repo, and refuse while Copilot runs", async () => {
-    config('{ "trustedFolders": ["/elsewhere"] }\n');
-    const trust = { dir: repo, action: "trust" as const };
-    const preview = await data().previewCopilot(trust);
-    assert.equal(preview.appliable, true);
-    assert.ok(!readFileSync(join(ch, "config.json"), "utf8").includes(repo));
-    running = true;
-    const refused = await data().applyCopilot(trust);
-    assert.equal(refused.ok, false);
-    assert.match(refused.text, /running/);
-    running = false;
-    const done = await data().applyCopilot(trust);
-    assert.equal(done.ok, true, done.text);
-    assert.equal(data().copilotState(repo)?.trusted, true);
-    const undone = await data().applyCopilot({ ...trust, action: "untrust" });
-    assert.equal(undone.ok, true, undone.text);
-    assert.equal(data().copilotState(repo)?.trusted, false);
   });
 
   test("an unknown name is refused and nothing is written", async () => {

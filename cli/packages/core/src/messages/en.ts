@@ -1520,10 +1520,6 @@ export const en = {
       shareShort: "share",
       unshare: "stop sharing",
       unshareShort: "unshare",
-      trustOn: "turn Copilot on here",
-      trustOnShort: "use Copilot",
-      trustOff: "turn Copilot off here",
-      trustOffShort: "stop Copilot",
     },
     help: [
       ["C", `share or stop sharing with Copilot, for ${allProjects}`],
@@ -1546,8 +1542,6 @@ export const en = {
         `Share the ${kind} ${name} with Copilot for ${allProjects}`,
       unshare: (kind: string, name: string) =>
         `Stop sharing the ${kind} ${name} with Copilot`,
-      trust: "Trust this folder in Copilot",
-      untrust: "Stop trusting this folder in Copilot",
     },
     forAllProjects: `${capital(shared)} with Copilot for ${allProjects}`,
     describeShare: (kind: string, name: string, path: string) =>
@@ -1650,7 +1644,7 @@ export const en = {
       whatArg: (index: number, masked: string) =>
         `argument ${index}: ${masked}`,
     },
-    // `agentry copilot ...` and the Copilot lines of `agentry status`.
+    // The Copilot lines of `agentry status`.
     cli: {
       noItem: (name: string) =>
         `No skill, agent, rule or MCP server named ${name} among your Claude user items.`,
@@ -1671,32 +1665,6 @@ export const en = {
       }) =>
         `Shared with Copilot: ${counts.skills} skill${counts.skills === 1 ? "" : "s"}, ${counts.agents} agent${counts.agents === 1 ? "" : "s"}, ${counts.rules} rule${counts.rules === 1 ? "" : "s"}, ${counts.mcp} MCP server${counts.mcp === 1 ? "" : "s"}`,
       noItems: "No Claude user skills, agents, rules or MCP servers found.",
-    },
-    trust: {
-      explain: "Lets Copilot run this repo's hooks and MCP servers.",
-      title: "Trust this folder",
-      untrustTitle: "Stop trusting this folder",
-      describe: (dir: string, file: string) =>
-        `trust the folder ${dir} in ${file}`,
-      describeUntrust: (dir: string, file: string) =>
-        `stop trusting the folder ${dir} in ${file}`,
-      done: (dir: string) =>
-        `Copilot now trusts ${dir}. Undo with agentry fix --undo.`,
-      undone: (dir: string) =>
-        `Copilot no longer trusts ${dir}. Undo with agentry fix --undo.`,
-      already: (dir: string) => `Copilot already trusts ${dir}; nothing to do.`,
-      alreadyNot: (dir: string) =>
-        `${dir} is not in Copilot's trusted folders; nothing to do.`,
-      noConfig: (file: string) =>
-        `${file} does not exist; start Copilot once, then try again.`,
-      running:
-        "Copilot is running; quit it first so it does not overwrite the change.",
-      parentTrusted: (dir: string, parent: string) =>
-        `${dir} stays trusted: its parent ${parent} is trusted too.`,
-      parentAlready: (dir: string, parent: string) =>
-        `${parent} already trusts ${dir}; nothing to do.`,
-      unreadable: (file: string, why: string) =>
-        `${file} could not be edited safely (${why}); not touching it.`,
     },
   },
   // What OpenCode loads and what it gets from Claude (inventory/opencode.ts, opencode-mcp.ts, opencode-share.ts).
@@ -1911,6 +1879,12 @@ export const en = {
     },
   },
   // Making Copilot and OpenCode match Claude's user items (agents-reconcile.ts): one line per step or note.
+  // The per-agent lines of `agentry status`.
+  agentStatus: {
+    inSync: (agent: string) => `${agent}: in sync`,
+    differ: (agent: string, count: number) =>
+      `${agent}: ${count} item${count === 1 ? "" : "s"} differ (agentry sync)`,
+  },
   reconcile: {
     agents: { copilot: "Copilot", opencode: "OpenCode" },
     verbs: {
@@ -1955,8 +1929,8 @@ export const en = {
         `${file} could not be read, so agentry cannot tell whether this share is current; nothing changed.`,
       goneChanged:
         "The Claude original is gone, but the copy was changed outside agentry; agentry will not remove it. Remove it by hand if you want it gone.",
-      entryMoved: (old: string, entry: string, file: string, name: string) =>
-        `The instructions entry ${old} is not the rule's path ${entry} any more, and agentry opencode unshare cannot remove it. Remove ${old} from instructions in ${file} by hand, then run agentry opencode share ${name} --kind rule.`,
+      entryMoved: (old: string, entry: string, file: string) =>
+        `The instructions entry ${old} is not the rule's path ${entry} any more, and agentry sync cannot remove it. Remove ${old} from instructions in ${file} by hand, then run agentry sync.`,
     },
   },
 };

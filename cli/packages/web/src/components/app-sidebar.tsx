@@ -32,7 +32,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "./ui/sidebar.js";
-import { Switch } from "./ui/switch.js";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group.js";
 
 const m = messages();
@@ -173,19 +172,6 @@ export const AppSidebar = ({
               : (data?.dir ?? "")}
           </span>
         </div>
-        {copilot.state ? (
-          <div
-            className="flex items-center gap-2 px-2"
-            title={m.copilot.trust.explain}
-          >
-            <span className="flex-1 text-sm">{m.copilot.repoLabel}</span>
-            <Switch
-              aria-label={m.copilot.repoLabel}
-              checked={copilot.state.trusted}
-              onCheckedChange={copilot.trust}
-            />
-          </div>
-        ) : null}
       </SidebarHeader>
       <SidebarContent className="px-1">
         {SIDEBAR_GROUPS.map((group) => (

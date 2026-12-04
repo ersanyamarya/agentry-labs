@@ -32,6 +32,23 @@ describe("router", () => {
     assert.match(stderr, /Unknown command: bogus\n\nUsage: agentry/);
   });
 
+  test("the removed per-agent commands are unknown commands and exit 2", () => {
+    for (const args of [
+      ["copilot", "status"],
+      ["opencode", "share", "x"],
+    ]) {
+      const { status, stderr } = fx.run(args);
+      assert.equal(status, 2, args.join(" "));
+      assert.match(stderr, new RegExp(`Unknown command: ${args[0]}\\n`));
+    }
+  });
+
+  test("the help lists no per-agent commands or --to", () => {
+    const { stdout } = fx.run(["--help"]);
+    assert.doesNotMatch(stdout, /^\s+(copilot|opencode) /m);
+    assert.doesNotMatch(stdout, /--to\b/);
+  });
+
   test("unknown option exits 2", () => {
     assert.equal(fx.run(["--bogus"]).status, 2);
   });

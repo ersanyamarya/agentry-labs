@@ -75,7 +75,6 @@ describe("messages", () => {
     ]);
     expect(copilot.preview.share("skill", "demo")).toContain(terms.allProjects);
     expect(copilot.preview.unshare("skill", "demo")).toContain("demo");
-    expect(copilot.trust.explain).toContain("hooks and MCP servers");
   });
   test("copilot: command words name the kinds, the flag and the counts", () => {
     const { cli } = messages().copilot;

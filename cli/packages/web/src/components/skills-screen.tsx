@@ -21,7 +21,7 @@ import {
   scopeLabel,
   skillRows,
 } from "../lib/skill-rows.js";
-import { SHARE_KEY, TRUST_KEY, useCopilot } from "./copilot.js";
+import { SHARE_KEY, useCopilot } from "./copilot.js";
 import { ListScreen } from "./list-screen.js";
 import { useOpenCode } from "./opencode.js";
 import {
@@ -317,7 +317,6 @@ export const SkillsScreen = () => {
       ...(copilot.state
         ? {
             [SHARE_KEY]: () => selected && copilot.share(shareFor(selected)),
-            [TRUST_KEY]: copilot.trust,
           }
         : {}),
     },

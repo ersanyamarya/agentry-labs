@@ -1053,7 +1053,7 @@ const copilotUntrustedHooks: Rule = {
         `Copilot skips ${hooks.length} hook${hooks.length === 1 ? "" : "s"} from this repo (${sources.join(", ")}) because ${project.root} is not in trustedFolders`,
         first.source,
         {
-          fix: "agentry copilot trust",
+          fix: `setup.sh install --trust ${project.root}`,
         }
       ),
     ];
@@ -1205,7 +1205,7 @@ const copilotCannotSee: Rule = {
           `Copilot cannot see ${rulesMissing.length} Claude user rule${rulesMissing.length === 1 ? "" : "s"}: ${names(rulesMissing)}`,
           join(ch, "instructions"),
           {
-            fix: "agentry copilot share <name> --kind rule (writes it as <name>.instructions.md for all projects)",
+            fix: "agentry sync (writes it as <name>.instructions.md for all projects)",
           }
         )
       );
@@ -1229,7 +1229,7 @@ const copilotCannotSee: Rule = {
           `Copilot cannot see ${skillsMissing.length} Claude user skill${skillsMissing.length === 1 ? "" : "s"}: ${names(skillsMissing)}`,
           join(ch, "skills"),
           {
-            fix: "Copilot ignores ~/.claude/skills; share the ones you want with agentry copilot share <name> (for all projects)",
+            fix: "Copilot ignores ~/.claude/skills; run agentry sync to share them (for all projects)",
           }
         )
       );
@@ -1623,7 +1623,7 @@ const opencodeStaleShare: Rule = {
             : opencodeConfigFile(paths);
         const fix =
           item.drift === "changed"
-            ? "Edited outside agentry; agentry opencode unshare refuses it, remove it by hand if you want it gone"
+            ? "Edited outside agentry; agentry sync refuses it, remove it by hand if you want it gone"
             : item.why === undefined
               ? "agentry sync --to opencode"
               : `${item.why} agentry sync will not act on it`;

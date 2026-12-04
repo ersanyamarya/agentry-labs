@@ -449,7 +449,7 @@ const opencodeRule = (
   // unshareRule looks for ruleEntry(paths, name), not record.target (see the top of this file).
   const moved =
     record.target !== undefined && record.target !== entry
-      ? words.entryMoved(record.target, entry, tilde(file), name)
+      ? words.entryMoved(record.target, entry, tilde(file))
       : undefined;
   return decide(
     { target: "opencode", kind: "rule", name },

@@ -614,7 +614,7 @@ describe("opencode rule", () => {
       kind,
       name: "style",
       drift: "outdated",
-      why: words.entryMoved(old, now, ocConfig(), "style"),
+      why: words.entryMoved(old, now, ocConfig()),
     });
     // This is why sync must not act: unshare looks for the new entry, says "not shared" and keeps the old one.
     await shared(opencodeUnshare(kind, "style", other));
@@ -626,7 +626,7 @@ describe("opencode rule", () => {
     rm(join(claude, "rules", "style.md"));
     expect(only(opencode(other))).toMatchObject({
       drift: "gone",
-      why: expect.stringContaining("agentry opencode unshare cannot remove it"),
+      why: expect.stringContaining("agentry sync cannot remove it"),
     });
   });
 });

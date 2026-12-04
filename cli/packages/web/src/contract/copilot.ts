@@ -1,6 +1,6 @@
-// Sharing Claude user items with Copilot, and trusting this repo in Copilot: core's copilotState and its previewCopilot /
-// applyCopilot pair (the names match createData, as every section does). A pair shares one input schema; apply has no
-// dryRun (core's apply always writes). `kind` and `name` pick the item for share and unshare; trust and untrust take none.
+// Sharing Claude user items with Copilot: core's copilotState and its previewCopilot / applyCopilot pair (the names match
+// createData, as every section does). A pair shares one input schema; apply has no dryRun (core's apply always writes).
+// `kind` and `name` pick the item for share and unshare.
 
 import { z } from "zod";
 import {
@@ -31,22 +31,17 @@ export const copilotStateSchema = z.object({
   loadError: z.string().optional(),
 });
 
-// share and unshare name an item (one path segment: a skill folder, an agent or rule file name, an MCP server); trust and
-// untrust name none, core takes the folder from dir.
+// share and unshare name an item (one path segment: a skill folder, an agent or rule file name, an MCP server).
 const copilotInput = z
   .object({
     dir: dirSchema,
-    action: z.enum(["share", "unshare", "trust", "untrust"]),
+    action: z.enum(["share", "unshare"]),
     kind: copilotKindSchema.optional(),
     name: nameSchema.optional(),
   })
-  .refine(
-    (input) =>
-      input.action === "trust" ||
-      input.action === "untrust" ||
-      (input.kind !== undefined && input.name !== undefined),
-    { message: "share and unshare need a kind and a name" }
-  );
+  .refine((input) => input.kind !== undefined && input.name !== undefined, {
+    message: "share and unshare need a kind and a name",
+  });
 
 export const copilotContract = {
   copilotState: base.input(dirInput).output(copilotStateSchema.nullable()),

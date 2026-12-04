@@ -59,26 +59,7 @@ export const startCopilotShare = async ({
   );
 };
 
-// T: the repo root joins or leaves Copilot's trusted folders.
-export const startCopilotTrust = async ({
-  api,
-  dir,
-  flow,
-  trusted,
-}: Ctx & { trusted: boolean }) => {
-  const action = trusted ? "untrust" : "trust";
-  flow.begin(
-    await confirmStep(
-      api,
-      { dir, action },
-      CP.preview[action],
-      trusted ? CP.trust.undone(dir) : CP.trust.done(dir),
-      trusted ? undefined : CP.trust.explain
-    )
-  );
-};
-
-// C and T on the Skills, MCP, Agents and Rules tabs. Returns true when the key was used; nothing happens (false) while
+// C on the Skills, MCP, Agents and Rules tabs. Returns true when the key was used; nothing happens (false) while
 // Copilot is not shown. A row that cannot be shared says why and writes nothing.
 export const copilotKey = (
   input: string,
@@ -92,12 +73,10 @@ export const copilotKey = (
   }: Ctx & { data: Data; notify: (message: string) => void; row?: Row }
 ): boolean => {
   const state = copilotOf(data);
-  if (!state || (input !== "C" && input !== "T")) {
+  if (!state || input !== "C") {
     return false;
   }
-  if (input === "T") {
-    startCopilotTrust({ api, dir, flow, trusted: state.trusted });
-  } else if (row?.copilotKind) {
+  if (row?.copilotKind) {
     startCopilotShare({ api, dir, flow, row });
   } else {
     notify(row?.copilotWhy ?? CP.cannot);

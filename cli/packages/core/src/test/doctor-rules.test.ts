@@ -714,7 +714,7 @@ describe("copilot rules", () => {
       assert.equal(rest.length, 0);
       assert.equal(found?.severity, "warning");
       assert.equal(found?.file, hookFile());
-      assert.equal(found?.fix, "agentry copilot trust");
+      assert.match(found?.fix ?? "", /^setup\.sh install --trust /);
       assert.ok(!JSON.stringify(found).includes("COPILOT_ALLOW_ALL"));
     });
 
@@ -815,9 +815,9 @@ describe("copilot rules", () => {
       assert.ok(found.every((item) => item.severity === "info"));
       const [rulesFinding] = found;
       assert.match(rulesFinding?.message ?? "", /2 Claude user rules: a, b$/);
-      assert.match(rulesFinding?.fix ?? "", /agentry copilot share <name>/);
+      assert.match(rulesFinding?.fix ?? "", /agentry sync/);
       assert.match(found[1]?.message ?? "", /1 Claude user skill: one$/);
-      assert.match(found[1]?.fix ?? "", /agentry copilot share <name>/);
+      assert.match(found[1]?.fix ?? "", /agentry sync/);
       assert.doesNotMatch(found[1]?.fix ?? "", /setup\.sh/);
       assert.match(found[2]?.message ?? "", /user CLAUDE\.md/);
     });
@@ -1288,7 +1288,7 @@ describe("opencode rules", () => {
       assert.match(found?.message ?? "", /rule share "a" is changed/);
       assert.equal(
         found?.fix,
-        "Edited outside agentry; agentry opencode unshare refuses it, remove it by hand if you want it gone"
+        "Edited outside agentry; agentry sync refuses it, remove it by hand if you want it gone"
       );
     });
 

@@ -375,7 +375,9 @@ describe("status", () => {
       "tokens",
       "errors",
       "copilot",
+      "agents",
     ]);
+    assert.deepEqual(data.agents, []);
     assert.equal(data.copilot, null);
     assert.deepEqual(Object.keys(data.project), [
       "cwd",
@@ -510,6 +512,29 @@ describe("status", () => {
     assert.match(text, /Not signed in to Copilot/);
     assert.match(text, /MCP servers: 1 \(remote\)/);
     assert.ok(!text.includes(secret));
+  });
+
+  test("status says per present agent whether it matches Claude, and --json lists them", () => {
+    mkdirSync(join(home, ".copilot"), { recursive: true });
+    const lines: string[] = [];
+    const status = createStatus(paths(), {
+      out: (line) => lines.push(line),
+      platform: "linux",
+    });
+    assert.equal(status.run({ path: repo }), 0);
+    assert.match(lines.join("\n"), /^Copilot: in sync$/m);
+    skill(join(home, ".claude", "skills"), "claude-only");
+    lines.length = 0;
+    assert.equal(status.run({ path: repo }), 0);
+    assert.match(
+      lines.join("\n"),
+      /^Copilot: 1 item differ \(agentry sync\)$/m
+    );
+    lines.length = 0;
+    assert.equal(status.run({ path: repo, json: true }), 0);
+    assert.deepEqual(JSON.parse(lines.join("\n")).agents, [
+      { name: "copilot", differ: 1 },
+    ]);
   });
 
   test("the CLI runs status on a fixture, changes nothing and accepts a path", () => {

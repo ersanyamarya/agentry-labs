@@ -153,23 +153,16 @@ const shareOf = (
     fields: { copilotWhy: why },
   };
 };
-// The footer keys for Copilot: C on a row agentry can share or unshare, T for the repo switch (works on any row).
+// The footer key for Copilot: C on a row agentry can share or unshare.
 export const copilotKeys = (
   row: Row | undefined,
   state: Pick<CopilotShareState, "trusted"> | undefined
 ): KeyHint[] =>
-  state
+  state && row?.copilotKind
     ? [
-        ...(row?.copilotKind
-          ? [
-              row.copilotShared
-                ? (["C", CP.keys.unshare, CP.keys.unshareShort] as KeyHint)
-                : (["C", CP.keys.share, CP.keys.shareShort] as KeyHint),
-            ]
-          : []),
-        state.trusted
-          ? (["T", CP.keys.trustOff, CP.keys.trustOffShort] as KeyHint)
-          : (["T", CP.keys.trustOn, CP.keys.trustOnShort] as KeyHint),
+        row.copilotShared
+          ? (["C", CP.keys.unshare, CP.keys.unshareShort] as KeyHint)
+          : (["C", CP.keys.share, CP.keys.shareShort] as KeyHint),
       ]
     : [];
 // A header cell for the Copilot column.

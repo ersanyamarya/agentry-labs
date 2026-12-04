@@ -4,6 +4,7 @@
 
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
+import { agentsStatus } from "./agents-reconcile.js";
 import { shareState } from "./copilot-share.js";
 import { uniqueErrors } from "./inventory/common.js";
 import { createCopilotReader } from "./inventory/copilot.js";
@@ -46,6 +47,8 @@ const loads = (skill: SkillItem): boolean => skill.state === "active";
 
 /** The `agentry status --json` document. */
 export interface StatusData {
+  /** The present agents (Copilot, OpenCode) and how many Claude user items each differs on; `agentry sync` fixes them. */
+  agents: { differ: number; name: "copilot" | "opencode" }[];
   /** What Copilot loads here; null when there is no Copilot home. */
   copilot: CopilotStatus | null;
   errors: ReadError[];
@@ -154,6 +157,7 @@ export const createStatus = (
             shared: sharedNames(start),
           }
         : null,
+      agents: agentsStatus(paths, start),
     };
   };
 
@@ -289,6 +293,14 @@ export const createStatus = (
       );
       out(
         `  Co-authored-by trailer: ${copilot.includeCoAuthoredBy ? "on" : "off"}`
+      );
+    }
+
+    const words = messages().agentStatus;
+    const label = messages().reconcile.agents;
+    for (const agent of data.agents) {
+      out(
+        `${data.copilot ? "" : "\n"}${agent.differ === 0 ? words.inSync(label[agent.name]) : words.differ(label[agent.name], agent.differ)}`
       );
     }
 

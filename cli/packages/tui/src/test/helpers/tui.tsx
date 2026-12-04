@@ -195,7 +195,6 @@ export const createUi = ({
       makePaths,
       doctorOptions,
       fixOptions: { fixes },
-      isCopilotRunning: () => false,
       ...(catalogRepo ? { catalogOptions: { repo: catalogRepo } } : {}),
     }),
     startDir: fx.repo,

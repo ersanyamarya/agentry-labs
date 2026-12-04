@@ -278,31 +278,6 @@ describe("Copilot shown", () => {
     await ui.until(/A project item/);
   });
 
-  test("T turns Copilot on in this repo with a preview, and off again", async () => {
-    await open();
-    await ui.until(/notes\s+Not shared/);
-    await ui.press("T");
-    await ui.until(/Trust this folder in Copilot \(preview\)/);
-    assert.match(
-      stripAnsi(ui.frame()!),
-      /run this repo's hooks and MCP servers/
-    );
-    await ui.press("y");
-    await ui.until(/Copilot now trusts/);
-    const trusted = () =>
-      JSON.parse(readFileSync(join(copilotHome(ui.fx), "config.json"), "utf8"))
-        .trustedFolders ?? [];
-    assert.deepEqual(trusted(), [ui.fx.repo]);
-    await ui.untilRail(/Copilot in this repo[\s│]+On/);
-    await ui.until(/T stop Copilot/);
-    await ui.press("T");
-    await ui.until(/Stop trusting this folder in Copilot \(preview\)/);
-    await ui.press("y");
-    await ui.until(/no longer trusts/);
-    assert.deepEqual(trusted(), []);
-    await ui.untilRail(/Copilot in this repo[\s│]+Off/);
-  });
-
   test("80 columns: every tab and its help fit, with the new column", async () => {
     await open(SIGNED_IN, 80);
     for (const [key, name] of TABS) {

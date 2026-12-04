@@ -302,52 +302,6 @@ describe("MCP, Agents and Rules", () => {
   });
 });
 
-describe("Copilot in this repo", () => {
-  test("the switch trusts after a preview and Apply", async () => {
-    serve({});
-    await mount("/agents");
-    const toggle = await screen.findByRole("switch", { name: CP.repoLabel });
-    expect(toggle.getAttribute("aria-checked")).toBe("false");
-    await userEvent.click(toggle);
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByText(CP.trust.explain)).toBeTruthy();
-    expect(mockClient.copilot.previewCopilot).toHaveBeenCalledWith({
-      dir,
-      action: "trust",
-    });
-    expect(mockClient.copilot.applyCopilot).not.toHaveBeenCalled();
-    await apply();
-    await waitFor(() =>
-      expect(mockClient.copilot.applyCopilot).toHaveBeenCalledWith({
-        dir,
-        action: "trust",
-      })
-    );
-  });
-
-  test("when trusted the switch is on and T previews untrusting, from any of the four screens", async () => {
-    serve({ trusted: true });
-    await mount("/rules");
-    const toggle = await screen.findByRole("switch", { name: CP.repoLabel });
-    expect(toggle.getAttribute("aria-checked")).toBe("true");
-    await screen.findByRole("columnheader", { name: CP.column });
-    await userEvent.keyboard("T");
-    await screen.findByRole("dialog");
-    expect(mockClient.copilot.previewCopilot).toHaveBeenCalledWith({
-      dir,
-      action: "untrust",
-    });
-  });
-
-  test("the switch shows on every screen, including ones without a column", async () => {
-    serve({});
-    await mount("/doctor");
-    expect(
-      await screen.findByRole("switch", { name: CP.repoLabel })
-    ).toBeTruthy();
-  });
-});
-
 describe("help dialog", () => {
   for (const path of ["/skills", "/mcp", "/agents", "/rules"]) {
     test(`${path}: ? lists C and T`, async () => {
@@ -365,7 +319,6 @@ describe("help dialog", () => {
   test("/doctor: ? has no Copilot keys", async () => {
     serve({});
     await mount("/doctor");
-    await screen.findByRole("switch", { name: CP.repoLabel });
     await userEvent.keyboard("?");
     const help = await screen.findByRole("dialog");
     expect(within(help).queryByText(CP.help[0][1])).toBeNull();

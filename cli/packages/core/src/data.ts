@@ -21,7 +21,6 @@ import {
   type ShareKind,
   shareState,
 } from "./copilot-share.js";
-import { createCopilotTrust, RULE as TRUST_RULE } from "./copilot-trust.js";
 import { createDoctor, type DoctorOptions } from "./doctor.js";
 import { createFix, findingKey } from "./fix.js";
 import { createFixUndo } from "./fix-undo.js";
@@ -83,7 +82,7 @@ interface HookCall {
   selector: string;
 }
 interface CopilotCall {
-  action: "share" | "unshare" | "trust" | "untrust";
+  action: "share" | "unshare";
   dir: string;
   kind?: ShareKind;
   name?: string;
@@ -118,8 +117,6 @@ export interface DataOptions {
   catalogOptions?: CatalogOptions;
   doctorOptions?: DoctorOptions;
   fixOptions?: FixOptions;
-  /** Whether a Copilot process is running (default: `pgrep -x copilot`); trusting waits for it to quit. */
-  isCopilotRunning?: () => boolean;
   makePaths: (dir: string) => Paths;
   now?: () => Date;
 }
@@ -129,7 +126,6 @@ export const createData = ({
   doctorOptions = {},
   fixOptions = {},
   catalogOptions = {},
-  isCopilotRunning,
   now = () => new Date(),
 }: DataOptions) => {
   const doctorFor = (paths: Paths) =>
@@ -168,7 +164,7 @@ export const createData = ({
     return withAgents(paths, scope, run, options);
   };
 
-  // Sharing Claude user items with Copilot, and trusting a folder in it (copilot-share.ts, copilot-trust.ts).
+  // Sharing Claude user items with Copilot (copilot-share.ts).
   const copilotWords = messages().copilot;
   const copilotState = (dir: string): CopilotShareState | undefined => {
     const paths = makePaths(dir);
@@ -239,32 +235,22 @@ export const createData = ({
           confirm: fixOptions.confirm,
           runCommand: fixOptions.runCommand,
         };
-        return action === "trust" || action === "untrust"
-          ? createCopilotTrust(paths, { ...options, isCopilotRunning })
-          : createCopilotShare(paths, options);
+        return createCopilotShare(paths, options);
       },
       (engine) => {
-        const args = { dryRun, yes: !dryRun, path: dir };
-        if ("trust" in engine) {
-          return engine[action === "trust" ? "trust" : "untrust"](dir, args);
-        }
         if (kind === undefined || name === undefined) {
           return 2;
         }
-        return engine[action as "share" | "unshare"]({ kind, name, ...args });
+        return engine[action]({ kind, name, dryRun, yes: !dryRun, path: dir });
       }
     );
     return { code, lines };
   };
   const previewCopilot = async (call: CopilotCall): Promise<Preview> => {
     const { code, lines } = await copilotRun(call, true);
-    const tag =
-      call.action === "trust" || call.action === "untrust"
-        ? TRUST_RULE
-        : SHARE_RULE;
     return {
       appliable:
-        code === 0 && lines.some((line) => line.startsWith(`[${tag}]`)),
+        code === 0 && lines.some((line) => line.startsWith(`[${SHARE_RULE}]`)),
       text: lines
         .join("\n")
         .replace(/\n?Dry run: nothing written\./, "")

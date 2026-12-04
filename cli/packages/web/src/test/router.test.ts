@@ -55,7 +55,6 @@ const dataFor = (fixture: Fixture): Api =>
       launchctlGetenv: () => "",
       renames: {},
     },
-    isCopilotRunning: () => false,
   });
 
 // User MCP servers, a hook and a parked server, each holding a secret in a different place.
@@ -499,7 +498,7 @@ describe("opencode", () => {
     ],
     ["a name with a slash", { action: "share", kind: "mcp", name: "a/b" }],
     ["an unknown kind", { action: "share", kind: "hook", name: "x" }],
-    ["trust, which OpenCode has no such action", { action: "trust" }],
+    ["trust, which is no longer an action", { action: "trust" }],
   ])("refuses %s", async (_what, extra) => {
     setup();
     claudeMcp();
@@ -576,24 +575,6 @@ describe("copilot", () => {
       after?.items.find((item) => item.kind === "skill" && item.name === "mine")
         ?.state
     ).toBe("shared");
-  });
-
-  test("trust and untrust edit only Copilot's config.json", async () => {
-    signIn();
-    const trust = { dir: fx.repo, action: "trust" } as const;
-    expect((await client.copilot.previewCopilot(trust)).appliable).toBe(true);
-    expect((await client.copilot.applyCopilot(trust)).ok).toBe(true);
-    expect(readFileSync(join(copilotHome(), "config.json"), "utf8")).toContain(
-      "trustedFolders"
-    );
-    expect((await client.copilot.copilotState({ dir: fx.repo }))?.trusted).toBe(
-      true
-    );
-    const untrust = { dir: fx.repo, action: "untrust" } as const;
-    expect((await client.copilot.applyCopilot(untrust)).ok).toBe(true);
-    expect((await client.copilot.copilotState({ dir: fx.repo }))?.trusted).toBe(
-      false
-    );
   });
 
   test("no secret reaches the browser or Copilot's mcp-config.json when an MCP server is shared", async () => {
