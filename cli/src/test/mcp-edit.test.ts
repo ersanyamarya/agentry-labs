@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, test } from "vitest";
 import { installFakeClaude } from "./helpers/fake-claude.js";
@@ -263,5 +263,54 @@ describe("agentry mcp set", () => {
       /project server/
     );
     assert.equal(mcp(["set", "demo"]).status, 2);
+  });
+});
+
+describe("mcp add and set with Copilot present", () => {
+  const copilotConfig = () => join(fx.home, ".copilot", "mcp-config.json");
+  const copilotNames = (): string[] =>
+    existsSync(copilotConfig())
+      ? Object.keys(
+          JSON.parse(readFileSync(copilotConfig(), "utf8")).mcpServers ?? {}
+        )
+      : [];
+  const agentEnv = { XDG_CONFIG_HOME: "" };
+  const run = (args: string[]) =>
+    fx.run(["mcp", ...args], { env: { ...extra, ...agentEnv } });
+  beforeEach(() => {
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+  });
+
+  test("add --dry-run shows the Copilot line, a real add shares the server", () => {
+    const dry = run(["add", "files", "--command", "npx", "--dry-run"]);
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Copilot: add MCP server files/);
+    assert.ok(!copilotNames().includes("files"));
+
+    const real = run(["add", "files", "--command", "npx", "--yes"]);
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(copilotNames().includes("files"));
+  });
+
+  test("a project-scope add reconciles nothing", () => {
+    const { status, stdout } = run([
+      "add",
+      "projsrv",
+      "--command",
+      "npx",
+      "--scope",
+      "project",
+      "--yes",
+    ]);
+    assert.equal(status, 0);
+    assert.doesNotMatch(stdout, /Copilot/);
+    assert.ok(!copilotNames().includes("projsrv"));
+  });
+
+  test("set refreshes the shared copy", () => {
+    run(["add", "files", "--command", "npx", "--yes"]);
+    const result = run(["set", "files", "--env", "A=b", "--yes"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, /Copilot: refresh MCP server files/);
   });
 });

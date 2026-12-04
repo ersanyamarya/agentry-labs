@@ -101,3 +101,44 @@ describe("agentry shelf demote", () => {
     assert.match(link.stderr, /is a link, not a global skill folder/);
   });
 });
+
+describe("promote and demote with Copilot present", () => {
+  const env = () => ({ XDG_CONFIG_HOME: join(fx.root, "xdg") });
+  const copilotSkill = () => join(fx.home, ".copilot", "skills", "mine");
+  beforeEach(() => {
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+  });
+
+  test("promote --dry-run lists the Copilot link, a real promote links it", () => {
+    make(projectSkill());
+    const dry = fx.run(["shelf", "promote", "mine", "--dry-run"], {
+      env: env(),
+    });
+    assert.equal(dry.status, 0);
+    assert.match(dry.stdout, /Copilot: link skill mine/);
+    assert.ok(!existsSync(copilotSkill()));
+
+    const real = fx.run(["shelf", "promote", "mine"], { env: env() });
+    assert.equal(real.status, 0);
+    assert.ok(existsSync(join(copilotSkill(), "SKILL.md")));
+  });
+
+  test("demote unlinks it again", () => {
+    make(projectSkill());
+    fx.run(["shelf", "promote", "mine"], { env: env() });
+    assert.ok(existsSync(copilotSkill()));
+    const result = fx.run(["shelf", "demote", "mine"], { env: env() });
+    assert.equal(result.status, 0);
+    assert.ok(existsSync(projectSkill()));
+    assert.ok(!existsSync(copilotSkill()));
+  });
+
+  test("shelve --project reconciles nothing", () => {
+    make(projectSkill());
+    const result = fx.run(["shelf", "shelve", "mine", "grp", "--project"], {
+      env: env(),
+    });
+    assert.equal(result.status, 0);
+    assert.doesNotMatch(result.stdout, /Copilot/);
+  });
+});

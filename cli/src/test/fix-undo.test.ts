@@ -461,3 +461,36 @@ describe("CLI", () => {
     }
   });
 });
+
+describe("undo by timestamp brings Copilot along", () => {
+  test("a fix set undone by name reconciles, and the reconcile sets are listed as agents", () => {
+    const fx = createFixture();
+    try {
+      const skill = join(fx.configDir, "skills", "ffmpeg-install");
+      mkdirSync(skill, { recursive: true });
+      writeFileSync(
+        join(skill, "SKILL.md"),
+        "---\nname: ffmpeg-install\n---\n"
+      );
+      mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+      const env = { XDG_CONFIG_HOME: "" };
+      const link = join(fx.home, ".copilot", "skills", "ffmpeg-install");
+      assert.equal(fx.run(["sync", "--yes"], { env }).status, 0);
+      assert.equal(fx.run(["fix", "--yes"], { env }).status, 0);
+      assert.ok(!existsSync(link));
+
+      const listed = fx.run(["fix", "--undo", "--list"], { env }).stdout;
+      assert.match(listed, / agents/);
+      const plain = listed
+        .split("\n")
+        .filter((line) => line.startsWith("  ") && !/ agents/.test(line))
+        .at(-1);
+      const [name] = String(plain).trim().split(/\s+/);
+      const undone = fx.run(["fix", "--undo", name, "--yes"], { env });
+      assert.equal(undone.status, 0, undone.stdout + undone.stderr);
+      assert.ok(existsSync(link));
+    } finally {
+      fx.cleanup();
+    }
+  });
+});

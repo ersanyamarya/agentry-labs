@@ -638,3 +638,62 @@ describe("copilot fixes through the CLI", () => {
     }
   });
 });
+
+describe("fix and undo bring Copilot along", () => {
+  // A global skill identical to a shelf copy: the shelf-duplicate fix removes the global one, undo puts it back.
+  const copilotSetup = () => {
+    const fx = createFixture();
+    const skill = join(fx.configDir, "skills", "ffmpeg-install");
+    mkdirSync(skill, { recursive: true });
+    writeFileSync(join(skill, "SKILL.md"), "---\nname: ffmpeg-install\n---\n");
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+    const env = { XDG_CONFIG_HOME: "" };
+    const link = join(fx.home, ".copilot", "skills", "ffmpeg-install");
+    return { fx, skill, env, link };
+  };
+
+  test("fix drops the Copilot link of the removed skill, a bare undo restores both", () => {
+    const { fx, skill, env, link } = copilotSetup();
+    try {
+      assert.equal(fx.run(["sync", "--yes"], { env }).status, 0);
+      assert.ok(existsSync(link));
+
+      const applied = fx.run(["fix", "--yes"], { env });
+      assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+      assert.ok(!existsSync(skill), "the global copy is gone");
+      assert.match(applied.stdout, /Copilot: unlink skill ffmpeg-install/);
+      assert.ok(!existsSync(link));
+
+      const undone = fx.run(["fix", "--undo", "--yes"], { env });
+      assert.equal(undone.status, 0, undone.stdout + undone.stderr);
+      assert.ok(existsSync(skill));
+      assert.ok(existsSync(link), "the agent copy is derived again");
+    } finally {
+      fx.cleanup();
+    }
+  });
+
+  test("fix --dry-run writes nothing for the agents", () => {
+    const { fx, env, link } = copilotSetup();
+    try {
+      fx.run(["sync", "--yes"], { env });
+      const dry = fx.run(["fix", "--dry-run"], { env });
+      assert.equal(dry.status, 0);
+      assert.ok(existsSync(link));
+    } finally {
+      fx.cleanup();
+    }
+  });
+
+  test("without a Copilot folder the output has no agent lines", () => {
+    const { fx, env } = copilotSetup();
+    try {
+      rmSync(join(fx.home, ".copilot"), { recursive: true });
+      const applied = fx.run(["fix", "--yes"], { env });
+      assert.equal(applied.status, 0, applied.stdout + applied.stderr);
+      assert.doesNotMatch(applied.stdout, /Copilot/);
+    } finally {
+      fx.cleanup();
+    }
+  });
+});

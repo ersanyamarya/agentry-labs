@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
+  rmSync,
   statSync,
   writeFileSync,
 } from "node:fs";
@@ -267,5 +269,79 @@ describe("refusals and usage", () => {
     assert.equal(mcp(["disable", "demo", "--yes", "--dry-run"]).status, 2);
     assert.match(fx.run(["--help"]).stdout, /mcp disable\|enable <name>/);
     assert.equal(mcp(["list-parked"]).status, 0);
+  });
+});
+
+describe("mcp enable and disable with Copilot and OpenCode present", () => {
+  const copilotConfig = () => join(fx.home, ".copilot", "mcp-config.json");
+  const opencodeDir = () => join(fx.root, "xdg", "opencode");
+  const opencodeConfig = () => join(opencodeDir(), "opencode.json");
+  const agentEnv = () => ({ XDG_CONFIG_HOME: join(fx.root, "xdg") });
+  const run = (args: string[]) => mcp(args, agentEnv());
+  // The server names in a config file: Copilot's `mcpServers`, OpenCode's `mcp.servers`.
+  const names = (file: string, key: string): string[] => {
+    if (!existsSync(file)) {
+      return [];
+    }
+    const json = JSON.parse(readFileSync(file, "utf8"));
+    return Object.keys((key === "mcp" ? json.mcp?.servers : json[key]) ?? {});
+  };
+  beforeEach(() => {
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+    mkdirSync(opencodeDir(), { recursive: true });
+    writeFileSync(opencodeConfig(), "{}\n");
+  });
+
+  test("disable --dry-run lists the agent removals, writes nothing", () => {
+    assert.equal(
+      fx.run(["sync", "--yes"], { env: { ...extra, ...agentEnv() } }).status,
+      0
+    );
+    assert.ok(names(copilotConfig(), "mcpServers").includes("demo"));
+    const { status, stdout } = run(["disable", "demo", "--dry-run"]);
+    assert.equal(status, 0);
+    assert.match(stdout, /Copilot: remove MCP server demo/);
+    assert.match(stdout, /OpenCode: remove MCP server demo/);
+    assert.ok(names(copilotConfig(), "mcpServers").includes("demo"));
+  });
+
+  test("disable takes the server out of both agents, enable puts it back", () => {
+    fx.run(["sync", "--yes"], { env: { ...extra, ...agentEnv() } });
+    assert.ok(names(copilotConfig(), "mcpServers").includes("demo"));
+    assert.ok(names(opencodeConfig(), "mcp").includes("demo"));
+
+    const off = run(["disable", "demo", "--yes"]);
+    assert.equal(off.status, 0, off.stderr);
+    assert.ok(!names(copilotConfig(), "mcpServers").includes("demo"));
+    assert.ok(!names(opencodeConfig(), "mcp").includes("demo"));
+    assert.ok(names(copilotConfig(), "mcpServers").includes("other"));
+
+    const on = run(["enable", "demo", "--yes"]);
+    assert.equal(on.status, 0, on.stderr);
+    assert.ok(names(copilotConfig(), "mcpServers").includes("demo"));
+    assert.ok(names(opencodeConfig(), "mcp").includes("demo"));
+  });
+
+  test("remove takes it out of the agents too", () => {
+    fx.run(["sync", "--yes"], { env: { ...extra, ...agentEnv() } });
+    const result = run(["remove", "demo", "--yes"]);
+    assert.equal(result.status, 0, result.stderr);
+    assert.ok(!names(copilotConfig(), "mcpServers").includes("demo"));
+    assert.ok(!names(opencodeConfig(), "mcp").includes("demo"));
+  });
+
+  test("a failed Claude change leaves the agents alone", () => {
+    fx.run(["sync", "--yes"], { env: { ...extra, ...agentEnv() } });
+    const result = run(["disable", "ghost", "--yes"]);
+    assert.equal(result.status, 1);
+    assert.ok(names(copilotConfig(), "mcpServers").includes("demo"));
+  });
+
+  test("without either agent folder the output has no agent lines", () => {
+    rmSync(join(fx.home, ".copilot"), { recursive: true });
+    rmSync(opencodeDir(), { recursive: true });
+    const { status, stdout } = run(["disable", "demo", "--dry-run"]);
+    assert.equal(status, 0);
+    assert.doesNotMatch(stdout, /Copilot|OpenCode/);
   });
 });

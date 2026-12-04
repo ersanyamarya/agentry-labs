@@ -21,6 +21,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import type { ReconcileScopeItem } from "./agents-reconcile.js";
 import { removedCopyPath, saveRemovedCopy } from "./backups.js";
 import { messages } from "./messages.js";
 import type { Paths } from "./paths.js";
@@ -757,9 +758,79 @@ export const createShelf = (
     return 0;
   };
 
+  // The Claude user items a shelf action changes, for agents-reconcile. Only user scope counts: on/off with `global`
+  // (a library skill or agent linked into or out of ~/.claude), shelve and demote take a skill out of ~/.claude/skills,
+  // unshelve and promote put one there, remove deletes it.
+  const scopeFor = (
+    action:
+      | "on"
+      | "off"
+      | "offAll"
+      | "shelve"
+      | "unshelve"
+      | "promote"
+      | "demote"
+      | "remove",
+    targets: string[],
+    { global = false }: { global?: boolean } = {}
+  ): ReconcileScopeItem[] => {
+    const skill = (name: string, after: "present" | "absent") => [
+      { kind: "skill" as const, name, after },
+    ];
+    if (action === "shelve" || action === "demote") {
+      return skill(targets[0], "absent");
+    }
+    if (action === "promote") {
+      return skill(targets[0], "present");
+    }
+    if (action === "unshelve" || action === "remove") {
+      const resolved = resolveTarget(targets[0]);
+      const name = resolved.skill ?? targets[0].split("/").at(-1) ?? targets[0];
+      return skill(name, action === "remove" ? "absent" : "present");
+    }
+    if (!global) {
+      return [];
+    }
+    let items: ShelfItem[];
+    if (action === "offAll") {
+      items = [
+        ...scopeLinks(configDir).links,
+        ...scopeLinks(configDir).broken,
+      ].map(({ kind, name, link }) => ({
+        kind,
+        name,
+        source: linkTarget(link) ?? "",
+      }));
+    } else {
+      items = targets.map(resolveTarget).flatMap((one) => one.items ?? []);
+    }
+    return items.flatMap((item) => {
+      const link = join(configDir, item.kind, item.name);
+      const current = linkTarget(link);
+      const changes =
+        action === "on"
+          ? current === undefined && !existsSync(link)
+          : current === item.source;
+      return changes
+        ? [
+            {
+              kind:
+                item.kind === "skills"
+                  ? ("skill" as const)
+                  : ("agent" as const),
+              name: item.name,
+              after:
+                action === "on" ? ("present" as const) : ("absent" as const),
+            },
+          ]
+        : [];
+    });
+  };
+
   return {
     list,
     groups,
+    scopeFor,
     remove,
     status,
     shelve,

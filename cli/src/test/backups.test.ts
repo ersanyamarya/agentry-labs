@@ -433,3 +433,30 @@ describe("CLI", () => {
     assert.ok(!existsSync(join(fx.configDir, "backups")));
   });
 });
+
+describe("restore with Copilot present", () => {
+  test("backups restore of a removed user skill links it for Copilot again", () => {
+    const env = { XDG_CONFIG_HOME: "" };
+    const link = join(fx.home, ".copilot", "skills", "notes");
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+    put(join(fx.configDir, "skills/notes/SKILL.md"), "n");
+    assert.equal(fx.run(["sync", "--yes"], { env }).status, 0);
+    assert.ok(existsSync(link));
+
+    assert.equal(fx.run(["shelf", "remove", "notes"], { env }).status, 0);
+    assert.ok(!existsSync(link), "removing the skill unlinks it for Copilot");
+
+    const listed = JSON.parse(
+      fx.run(["backups", "list", "--json"], { env }).stdout
+    );
+    const { id } = listed.backups.find(
+      (entry: { kind: string }) => entry.kind === "removed"
+    );
+    const dry = fx.run(["backups", "restore", id, "--dry-run"], { env });
+    assert.match(dry.stdout, /Copilot: link skill notes/);
+    assert.ok(!existsSync(link));
+    const real = fx.run(["backups", "restore", id], { env });
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(existsSync(link));
+  });
+});

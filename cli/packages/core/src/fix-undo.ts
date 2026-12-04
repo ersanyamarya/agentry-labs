@@ -39,7 +39,7 @@ export interface StoredManifest extends Manifest {
   undoneAt?: string;
 }
 
-interface BackupSet {
+export interface BackupSet {
   dir: string;
   manifest: StoredManifest | null;
   name: string;
@@ -82,7 +82,7 @@ const defaultConfirm = async (question: string): Promise<boolean> => {
 };
 
 // Backup sets oldest first. A set whose manifest does not parse is kept with manifest: null, so --list can say so.
-const loadSets = (paths: Paths): BackupSet[] => {
+export const loadSets = (paths: Paths): BackupSet[] => {
   if (!existsSync(paths.backupsDir)) {
     return [];
   }

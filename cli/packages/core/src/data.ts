@@ -2,6 +2,16 @@
 // `makePaths(dir)` builds the paths for one project folder; options reach the lib factories so tests can inject fixtures.
 
 import { createAgents } from "./agents.js";
+import {
+  agentsStatus,
+  type ReconcileScope,
+  type ScopeSource,
+  scopeOfFiles,
+  scopeSince,
+  setsSnapshot,
+  type WithAgentsOptions,
+  withAgents,
+} from "./agents-reconcile.js";
 import { createBackups } from "./backups.js";
 import { type CatalogOptions, createCatalog } from "./catalog.js";
 import {
@@ -95,11 +105,12 @@ type McpSetCall = Omit<SetArgs, "path" | "dryRun" | "yes"> & {
 
 const capture = async <T>(
   make: (io: Io) => T,
-  run: (made: T) => number | Promise<number>
+  run: (made: T, io: Io) => number | Promise<number>
 ) => {
   const lines: string[] = [];
   const push = (line: unknown) => lines.push(String(line));
-  const code = await run(make({ out: push, err: push, warn: push }));
+  const io = { out: push, err: push, warn: push };
+  const code = await run(make(io), io);
   return { code, lines };
 };
 
@@ -134,6 +145,28 @@ export const createData = ({
       now,
       ...fixOptions,
     });
+
+  // A Claude mutation plus every present agent (agents-reconcile.ts): a dry run adds the agent lines to the preview, a
+  // real run applies them. Agent output joins the mutation's lines.
+  const alongside = (
+    paths: Paths,
+    io: Io,
+    dryRun: boolean,
+    scope: ScopeSource,
+    run: () => number | Promise<number>
+  ): Promise<number> => {
+    const options: WithAgentsOptions = {
+      out: io.out,
+      err: io.err,
+      now,
+      isTTY: fixOptions.isTTY,
+      confirm: fixOptions.confirm,
+      runCommand: fixOptions.runCommand,
+      dryRun,
+      yes: !dryRun,
+    };
+    return withAgents(paths, scope, run, options);
+  };
 
   // Sharing Claude user items with Copilot, and trusting a folder in it (copilot-share.ts, copilot-trust.ts).
   const copilotWords = messages().copilot;
@@ -329,6 +362,12 @@ export const createData = ({
     return {
       dir,
       paths,
+      // Present agents (Copilot, OpenCode) and how many Claude user items each differs on (`agentry sync` fixes them).
+      otherAgents: attempt(
+        "other agents",
+        () => ({ list: agentsStatus(paths, dir) }),
+        { list: [] }
+      ).list,
       ...(Object.keys(copilot).length > 0 ? { copilot } : {}),
       ...(Object.keys(opencode).length > 0 ? { opencode } : {}),
       status: attempt(
@@ -393,7 +432,16 @@ export const createData = ({
     const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => createShelf(paths, io),
-      (shelf) => (on ? shelf.on : shelf.off)([target], { global })
+      (shelf, io) =>
+        global
+          ? alongside(
+              paths,
+              io,
+              false,
+              shelf.scopeFor(on ? "on" : "off", [target], { global }),
+              () => (on ? shelf.on : shelf.off)([target], { global })
+            )
+          : (on ? shelf.on : shelf.off)([target], { global })
     );
     return {
       ok: code === 0,
@@ -416,13 +464,19 @@ export const createData = ({
     dryRun?: boolean;
     options?: { project?: boolean; backup?: boolean };
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
-      (io) => createShelf(makePaths(dir), io),
-      (shelf) =>
-        (shelf[action] as (...call: unknown[]) => number)(...args, {
-          dryRun,
-          ...options,
-        })
+      (io) => createShelf(paths, io),
+      (shelf, io) => {
+        const call = () =>
+          (shelf[action] as (...call: unknown[]) => number)(...args, {
+            dryRun,
+            ...options,
+          });
+        return options.project
+          ? call()
+          : alongside(paths, io, dryRun, shelf.scopeFor(action, args), call);
+      }
     );
     return { ok: code === 0, text: lines.join("\n").trim() };
   };
@@ -508,9 +562,19 @@ export const createData = ({
     id: string;
     dryRun?: boolean;
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => backupsFor(dir, io),
-      (backups) => backups.restore(id, { dryRun })
+      (backups, io) => {
+        const target = backups.restoreTarget(id);
+        return alongside(
+          paths,
+          io,
+          dryRun,
+          target === undefined ? [] : scopeOfFiles(paths, [target], "present"),
+          () => backups.restore(id, { dryRun })
+        );
+      }
     );
     return { ok: code === 0, text: lines.join("\n").trim() };
   };
@@ -569,9 +633,17 @@ export const createData = ({
     project?: boolean;
     dryRun?: boolean;
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => catalogFor(dir, io),
-      (catalog) => catalog.add(names, { group, project, dryRun, yes: !dryRun })
+      (catalog, io) =>
+        alongside(
+          paths,
+          io,
+          dryRun,
+          catalog.scopeFor("add", names, { project }),
+          () => catalog.add(names, { group, project, dryRun, yes: !dryRun })
+        )
     );
     return {
       ok: code === 0,
@@ -590,9 +662,13 @@ export const createData = ({
     names: string[];
     dryRun?: boolean;
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => catalogFor(dir, io),
-      (catalog) => catalog.update(names, { dryRun, yes: !dryRun })
+      (catalog, io) =>
+        alongside(paths, io, dryRun, catalog.scopeFor("update", names), () =>
+          catalog.update(names, { dryRun, yes: !dryRun })
+        )
     );
     return {
       ok: code === 0,
@@ -616,10 +692,18 @@ export const createData = ({
     dryRun?: boolean;
     backup?: boolean;
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => catalogFor(dir, { ...io, now }),
-      (catalog) =>
-        catalog.remove([target], { project, dryRun, backup, yes: !dryRun })
+      (catalog, io) =>
+        alongside(
+          paths,
+          io,
+          dryRun,
+          catalog.scopeFor("remove", [target], { project }),
+          () =>
+            catalog.remove([target], { project, dryRun, backup, yes: !dryRun })
+        )
     );
     return {
       ok: code === 0,
@@ -641,9 +725,13 @@ export const createData = ({
     dryRun?: boolean;
     backup?: boolean;
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
-      (io) => createRules(makePaths(dir), { ...io, now }),
-      (rules) => rules.remove(target, { dryRun, backup })
+      (io) => createRules(paths, { ...io, now }),
+      (rules, io) =>
+        alongside(paths, io, dryRun, rules.scopeFor(target), () =>
+          rules.remove(target, { dryRun, backup })
+        )
     );
     return { ok: code === 0, text: lines.join("\n").trim() };
   };
@@ -737,9 +825,17 @@ export const createData = ({
     name: string;
     enable: boolean;
   }): Promise<Preview> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => mcpFor(dir, io),
-      (toggle) => toggle.run({ name, enable, path: dir, dryRun: true })
+      (toggle, io) =>
+        alongside(
+          paths,
+          io,
+          true,
+          toggle.scopeFor(enable ? "enable" : "disable", name),
+          () => toggle.run({ name, enable, path: dir, dryRun: true })
+        )
     );
     return {
       appliable:
@@ -757,9 +853,13 @@ export const createData = ({
     dir: string;
     name: string;
   }): Promise<Preview> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => mcpFor(dir, io),
-      (toggle) => toggle.remove({ name, path: dir, dryRun: true })
+      (toggle, io) =>
+        alongside(paths, io, true, toggle.scopeFor("remove", name), () =>
+          toggle.remove({ name, path: dir, dryRun: true })
+        )
     );
     return {
       appliable: code === 0 && lines.length > 0,
@@ -776,9 +876,13 @@ export const createData = ({
     dir: string;
     name: string;
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => mcpFor(dir, io),
-      (toggle) => toggle.remove({ name, path: dir, yes: true })
+      (toggle, io) =>
+        alongside(paths, io, false, toggle.scopeFor("remove", name), () =>
+          toggle.remove({ name, path: dir, yes: true })
+        )
     );
     return { ok: code === 0, text: lines.join("\n").trim() };
   };
@@ -791,9 +895,17 @@ export const createData = ({
     name: string;
     enable: boolean;
   }): Promise<Outcome> => {
+    const paths = makePaths(dir);
     const { code, lines } = await capture(
       (io) => mcpFor(dir, io),
-      (toggle) => toggle.run({ name, enable, path: dir, yes: true })
+      (toggle, io) =>
+        alongside(
+          paths,
+          io,
+          false,
+          toggle.scopeFor(enable ? "enable" : "disable", name),
+          () => toggle.run({ name, enable, path: dir, yes: true })
+        )
     );
     return { ok: code === 0, text: lines.join("\n").trim() };
   };
@@ -842,10 +954,15 @@ export const createData = ({
     createMcpEdit(makePaths(dir), { ...io, now });
   const runEdit = async (
     dir: string,
-    _dryRun: boolean | undefined,
+    dryRun: boolean,
+    scope: ReconcileScope,
     call: (edit: ReturnType<typeof editFor>) => Promise<number>
   ) => {
-    const { code, lines } = await capture((io) => editFor(dir, io), call);
+    const paths = makePaths(dir);
+    const { code, lines } = await capture(
+      (io) => editFor(dir, io),
+      (edit, io) => alongside(paths, io, dryRun, scope, () => call(edit))
+    );
     const text = lines
       .join("\n")
       .replace(/\n?Dry run: nothing written\./, "")
@@ -854,9 +971,10 @@ export const createData = ({
   };
   const previewMcpEdit = async (
     dir: string,
+    scope: ReconcileScope,
     call: (edit: ReturnType<typeof editFor>) => Promise<number>
   ): Promise<Preview> => {
-    const { code, lines, text } = await runEdit(dir, true, call);
+    const { code, lines, text } = await runEdit(dir, true, scope, call);
     return {
       appliable:
         code === 0 && lines.some((line) => line.startsWith("[mcp-edit]")),
@@ -865,25 +983,37 @@ export const createData = ({
   };
   const applyMcpEdit = async (
     dir: string,
+    dryRun: boolean | undefined,
+    scope: ReconcileScope,
     call: (edit: ReturnType<typeof editFor>) => Promise<number>
   ): Promise<Outcome> => {
-    const { code, text } = await runEdit(dir, undefined, call);
+    const { code, text } = await runEdit(dir, Boolean(dryRun), scope, call);
     return { ok: code === 0, text };
   };
+  // Only a user-scope server is an agent item; set always is one.
+  const addScope = (
+    name: string | undefined,
+    scope?: string
+  ): ReconcileScope =>
+    name !== undefined && (scope ?? "user") === "user"
+      ? [{ kind: "mcp", name, after: "present" }]
+      : [];
+  const setScope = (name: string | undefined): ReconcileScope =>
+    name === undefined ? [] : [{ kind: "mcp", name, after: "present" }];
   const previewMcpAdd = ({ dir, ...args }: McpAddCall) =>
-    previewMcpEdit(dir, (edit) =>
+    previewMcpEdit(dir, addScope(args.name, args.scope), (edit) =>
       edit.add({ ...args, path: dir, dryRun: true, yes: false })
     );
   const applyMcpAdd = ({ dir, dryRun, ...args }: McpAddCall) =>
-    applyMcpEdit(dir, (edit) =>
+    applyMcpEdit(dir, dryRun, addScope(args.name, args.scope), (edit) =>
       edit.add({ ...args, path: dir, dryRun, yes: !dryRun })
     );
   const previewMcpSet = ({ dir, ...args }: McpSetCall) =>
-    previewMcpEdit(dir, (edit) =>
+    previewMcpEdit(dir, setScope(args.name), (edit) =>
       edit.set({ ...args, path: dir, dryRun: true, yes: false })
     );
   const applyMcpSet = ({ dir, dryRun, ...args }: McpSetCall) =>
-    applyMcpEdit(dir, (edit) =>
+    applyMcpEdit(dir, dryRun, setScope(args.name), (edit) =>
       edit.set({ ...args, path: dir, dryRun, yes: !dryRun })
     );
 
@@ -936,14 +1066,22 @@ export const createData = ({
   }): Promise<Outcome> => {
     const paths = makePaths(dir);
     const key = findingKey(finding);
+    const before = setsSnapshot(paths);
     const { code, lines } = await capture(
       (io) => fixFor(paths, io),
-      (fix) =>
-        fix.run({
-          path: dir,
-          yes: true,
-          include: (item: Finding) => findingKey(item) === key,
-        })
+      (fix, io) =>
+        alongside(
+          paths,
+          io,
+          false,
+          () => scopeSince(paths, before),
+          () =>
+            fix.run({
+              path: dir,
+              yes: true,
+              include: (item: Finding) => findingKey(item) === key,
+            })
+        )
     );
     return { ok: code === 0, text: lines.join("\n").trim() };
   };
@@ -968,9 +1106,18 @@ export const createData = ({
   };
 
   const applyUndo = async ({ dir }: { dir: string }): Promise<Outcome> => {
+    const paths = makePaths(dir);
+    const before = setsSnapshot(paths);
     const { code, lines } = await capture(
-      (io) => undoFor(makePaths(dir), io),
-      (undo) => undo.run({ yes: true })
+      (io) => undoFor(paths, io),
+      (undo, io) =>
+        alongside(
+          paths,
+          io,
+          false,
+          () => scopeSince(paths, before),
+          () => undo.run({ yes: true })
+        )
     );
     return { ok: code === 0, text: lines.join("\n").trim() };
   };

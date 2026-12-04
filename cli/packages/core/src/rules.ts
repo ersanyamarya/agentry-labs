@@ -5,7 +5,8 @@
 // to <backups>/removed/<time>/ (restore with agentry backups restore), unless backup is false. Nothing here edits a file.
 
 import { existsSync, readdirSync, readFileSync, rmSync } from "node:fs";
-import { join, relative } from "node:path";
+import { basename, join, relative } from "node:path";
+import type { ReconcileScopeItem } from "./agents-reconcile.js";
 import { removedCopyPath, saveRemovedCopy } from "./backups.js";
 import type { Paths } from "./paths.js";
 import { estimateTokens } from "./tokens.js";
@@ -184,5 +185,17 @@ export const createRules = (
     return 0;
   };
 
-  return { entries, list, remove };
+  // The Claude user rule `remove` would delete, for agents-reconcile (a project rule or a CLAUDE.md is not an agent item).
+  const scopeFor = (target: string): ReconcileScopeItem[] => {
+    const resolved = resolveTarget(target);
+    if ("error" in resolved) {
+      return [];
+    }
+    const { entry } = resolved;
+    return entry.scope === "user" && entry.kind === "rule"
+      ? [{ kind: "rule", name: basename(entry.path, ".md"), after: "absent" }]
+      : [];
+  };
+
+  return { entries, list, remove, scopeFor };
 };

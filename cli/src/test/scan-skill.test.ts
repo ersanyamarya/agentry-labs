@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import {
   existsSync,
   mkdirSync,
@@ -18,6 +18,7 @@ import { createPaths } from "@agentry/core/paths";
 import { createScan } from "@agentry/core/scan";
 import { afterEach, beforeEach, describe, test } from "vitest";
 import { createFixture } from "./helpers/fixture.js";
+import { bin } from "./helpers/paths.js";
 
 // ws/{tracked,loose,link,none} are repos; the first three have .claude/skills/old, `tracked` has it committed.
 let root: string;
@@ -255,5 +256,52 @@ describe("CLI", () => {
     } finally {
       fx.cleanup();
     }
+  });
+});
+
+describe("scan --remove-skill --global with Copilot present", () => {
+  const link = () => join(root, "home/.copilot/skills/old");
+  const cli = (...args: string[]) =>
+    spawnSync(process.execPath, [bin, ...args], {
+      cwd: ws,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        AGENTRY_HOME: join(root, "home"),
+        CLAUDE_CONFIG_DIR: join(root, "home/.claude"),
+        COPILOT_HOME: "",
+        XDG_CONFIG_HOME: "",
+      },
+    });
+  beforeEach(() => {
+    mkdirSync(join(root, "home/.copilot"), { recursive: true });
+    mkdirSync(join(root, "home/.claude/skills/old"), { recursive: true });
+    writeFileSync(join(root, "home/.claude/skills/old/SKILL.md"), "global");
+  });
+
+  test("the Copilot link goes with the global folder, --dry-run only says so", () => {
+    assert.equal(cli("sync", "--yes").status, 0);
+    assert.ok(existsSync(link()));
+    const dry = cli(
+      "scan",
+      ws,
+      "--remove-skill",
+      "old",
+      "--global",
+      "--dry-run"
+    );
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Copilot: unlink skill old/);
+    assert.ok(existsSync(link()));
+    const real = cli("scan", ws, "--remove-skill", "old", "--global", "--yes");
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(!existsSync(link()));
+  });
+
+  test("without --global it reconciles nothing", () => {
+    cli("sync", "--yes");
+    const result = cli("scan", ws, "--remove-skill", "old", "--yes");
+    assert.doesNotMatch(result.stdout, /Copilot/);
+    assert.ok(existsSync(link()));
   });
 });

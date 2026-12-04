@@ -670,3 +670,68 @@ describe("catalog update: CLAUDE.md files and MCP servers", () => {
     });
   });
 });
+
+describe("catalog with Copilot present", () => {
+  const copilotAgent = () =>
+    join(fx.home, ".copilot", "agents", "helper.agent.md");
+  const copilotRule = () =>
+    join(fx.home, ".copilot", "instructions", "style.instructions.md");
+  const withCopilot = (...args: string[]) =>
+    fx.run(["catalog", ...args], {
+      env: { AGENTRY_CATALOG_REPO: origin, XDG_CONFIG_HOME: "" },
+    });
+  beforeEach(() => {
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+    withCopilot("refresh");
+  });
+
+  test("add --dry-run lists the Copilot steps, a real add applies them", () => {
+    const dry = withCopilot("add", "agent/helper", "rule/style", "--dry-run");
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Copilot: link agent helper\.agent/);
+    assert.match(dry.stdout, /Copilot: write rule style/);
+    assert.ok(!existsSync(copilotAgent()));
+
+    const real = withCopilot("add", "agent/helper", "rule/style", "--yes");
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(existsSync(copilotAgent()));
+    assert.ok(existsSync(copilotRule()));
+  });
+
+  test("a project-scope add reconciles nothing", () => {
+    const result = withCopilot("add", "agent/helper", "--project", "--yes");
+    assert.equal(result.status, 0, result.stderr);
+    assert.doesNotMatch(result.stdout, /Copilot/);
+    assert.ok(!existsSync(copilotAgent()));
+  });
+
+  test("update refreshes the rule copy, remove unlinks the agent", () => {
+    withCopilot("add", "agent/helper", "rule/style", "--yes");
+    write(join(origin, "rules/style.md"), "# Style\nUse spaces.\n");
+    commit("rule v2");
+    withCopilot("refresh");
+    const updated = withCopilot("update", "rule/style", "--yes");
+    assert.equal(updated.status, 0, updated.stderr);
+    assert.match(readFileSync(copilotRule(), "utf8"), /Use spaces/);
+
+    const removed = withCopilot("remove", "agent/helper", "--yes");
+    assert.equal(removed.status, 0, removed.stderr);
+    assert.ok(!existsSync(copilotAgent()));
+  });
+
+  test("rules remove unwrites the Copilot instructions copy", () => {
+    withCopilot("add", "rule/style", "--yes");
+    assert.ok(existsSync(copilotRule()));
+    const dry = fx.run(["rules", "remove", "style.md", "--dry-run"], {
+      env: { XDG_CONFIG_HOME: "" },
+    });
+    assert.equal(dry.status, 0, dry.stderr);
+    assert.match(dry.stdout, /Copilot: remove rule style/);
+    assert.ok(existsSync(copilotRule()));
+    const real = fx.run(["rules", "remove", "style.md"], {
+      env: { XDG_CONFIG_HOME: "" },
+    });
+    assert.equal(real.status, 0, real.stderr);
+    assert.ok(!existsSync(copilotRule()));
+  });
+});

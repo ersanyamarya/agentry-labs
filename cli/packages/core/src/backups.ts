@@ -394,6 +394,13 @@ export const createBackups = (
     return { entry: { ...entry, from } };
   };
 
+  // Where a restore would put the copy back (meta.json's origin), or undefined when it cannot restore; the router turns
+  // a path under ~/.claude/skills, agents or rules into an agents-reconcile scope.
+  const restoreTarget = (id: string): string | undefined => {
+    const planned = plan(id);
+    return "error" in planned ? undefined : planned.entry.from;
+  };
+
   const restore = async (
     id: string,
     { dryRun = false }: { dryRun?: boolean } = {}
@@ -540,5 +547,5 @@ export const createBackups = (
     return 0;
   };
 
-  return { entries, list, restore, prune };
+  return { entries, list, restore, prune, restoreTarget };
 };

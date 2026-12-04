@@ -203,3 +203,31 @@ describe("agentry scan --fix (CLI)", () => {
     }
   });
 });
+
+describe("scan --fix with Copilot present", () => {
+  test("a repo's fix reconciles nothing, a user-level skill fix follows through to Copilot", () => {
+    const fx = createFixture();
+    try {
+      const skill = join(fx.configDir, "skills", "ffmpeg-install");
+      mkdirSync(skill, { recursive: true });
+      writeFileSync(
+        join(skill, "SKILL.md"),
+        "---\nname: ffmpeg-install\n---\n"
+      );
+      mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+      const env = { XDG_CONFIG_HOME: "" };
+      const link = join(fx.home, ".copilot", "skills", "ffmpeg-install");
+      assert.equal(fx.run(["sync", "--yes"], { env }).status, 0);
+
+      const dry = fx.run(["scan", fx.repo, "--fix", "--dry-run"], { env });
+      assert.equal(dry.status, 0, dry.stderr);
+      assert.ok(existsSync(link));
+      const real = fx.run(["scan", fx.repo, "--fix", "--yes"], { env });
+      assert.equal(real.status, 0, real.stdout + real.stderr);
+      assert.ok(!existsSync(skill));
+      assert.ok(!existsSync(link));
+    } finally {
+      fx.cleanup();
+    }
+  });
+});

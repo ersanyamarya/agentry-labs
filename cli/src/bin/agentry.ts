@@ -3,6 +3,13 @@
 
 import { parseArgs } from "node:util";
 import { createAgents } from "@agentry/core/agents";
+import {
+  agentsPresent,
+  scopeOfFiles,
+  scopeSince,
+  setsSnapshot,
+  withAgents,
+} from "@agentry/core/agents-reconcile";
 import { createBackups } from "@agentry/core/backups";
 import { createCatalog } from "@agentry/core/catalog";
 import { createCopilotCommand } from "@agentry/core/copilot-command";
@@ -296,7 +303,20 @@ const usageError = (message: string): number => {
   return 2;
 };
 
-const runShelf = (
+// A fix, scan --fix or undo: the agents follow the Claude files the backup set(s) it made or undid wrote.
+const withSetScope = (
+  paths: ReturnType<typeof createPaths>,
+  run: () => number | Promise<number>,
+  { dryRun }: { dryRun?: boolean }
+): number | Promise<number> => {
+  if (!agentsPresent(paths)) {
+    return run();
+  }
+  const before = setsSnapshot(paths);
+  return withAgents(paths, () => scopeSince(paths, before), run, { dryRun });
+};
+
+const runShelf = async (
   args: string[],
   {
     global,
@@ -306,9 +326,26 @@ const runShelf = (
     "no-backup": noBackup,
     "dry-run": dryRun,
   }: Values
-): number => {
+): Promise<number> => {
   const [action, ...rest] = args;
-  const shelf = createShelf(createPaths());
+  const paths = createPaths();
+  const shelf = createShelf(paths);
+  const agents = (
+    scopeAction: Parameters<typeof shelf.scopeFor>[0],
+    targets: string[],
+    run: () => number,
+    userScope: boolean
+  ): Promise<number> | number =>
+    userScope && agentsPresent(paths)
+      ? withAgents(
+          paths,
+          shelf.scopeFor(scopeAction, targets, { global }),
+          run,
+          {
+            dryRun,
+          }
+        )
+      : run();
   if (action === "list") {
     return shelf.list();
   }
@@ -316,22 +353,47 @@ const runShelf = (
     return shelf.status({ json });
   }
   if (action === "off" && all && rest.length === 0) {
-    return shelf.offAll({ global, dryRun });
+    return agents(
+      "offAll",
+      [],
+      () => shelf.offAll({ global, dryRun }),
+      Boolean(global)
+    );
   }
   if ((action === "on" || action === "off") && rest.length > 0 && !all) {
-    return shelf[action](rest, { global, dryRun });
+    return agents(
+      action,
+      rest,
+      () => shelf[action](rest, { global, dryRun }),
+      Boolean(global)
+    );
   }
   if (action === "shelve" && rest.length === 2) {
-    return shelf.shelve(rest[0], rest[1], { dryRun, project });
+    return agents(
+      "shelve",
+      rest,
+      () => shelf.shelve(rest[0], rest[1], { dryRun, project }),
+      !project
+    );
   }
   if (action === "unshelve" && rest.length === 1) {
-    return shelf.unshelve(rest[0], { dryRun });
+    return agents(
+      "unshelve",
+      rest,
+      () => shelf.unshelve(rest[0], { dryRun }),
+      true
+    );
   }
   if ((action === "promote" || action === "demote") && rest.length === 1) {
-    return shelf[action](rest[0], { dryRun });
+    return agents(action, rest, () => shelf[action](rest[0], { dryRun }), true);
   }
   if (action === "remove" && rest.length === 1) {
-    return shelf.remove(rest[0], { dryRun, project, backup: !noBackup });
+    return agents(
+      "remove",
+      rest,
+      () => shelf.remove(rest[0], { dryRun, project, backup: !noBackup }),
+      !project
+    );
   }
   console.error(SHELF_USAGE);
   return 2;
@@ -416,7 +478,8 @@ const runBackups = async (
   { json, all, "older-than": olderThan, kind, "dry-run": dryRun, yes }: Values
 ): Promise<number> => {
   const [action, ...rest] = args;
-  const backups = createBackups(createPaths());
+  const paths = createPaths();
+  const backups = createBackups(paths);
   if (yes && dryRun) {
     return usageError("--yes and --dry-run cannot be used together");
   }
@@ -424,7 +487,13 @@ const runBackups = async (
     return backups.list({ json });
   }
   if (action === "restore" && rest.length === 1) {
-    return backups.restore(rest[0], { dryRun });
+    const target = backups.restoreTarget(rest[0]);
+    return withAgents(
+      paths,
+      target === undefined ? [] : scopeOfFiles(paths, [target], "present"),
+      () => backups.restore(rest[0], { dryRun }),
+      { dryRun }
+    );
   }
   if (action === "delete" && rest.length > 0) {
     return backups.prune({ ids: rest, dryRun, yes });
@@ -461,7 +530,20 @@ const runCatalog = async (
   }: Values
 ): Promise<number> => {
   const [action, ...rest] = args;
-  const catalog = createCatalog(createPaths());
+  const paths = createPaths();
+  const catalog = createCatalog(paths);
+  const agents = (
+    scopeAction: "add" | "update" | "remove",
+    run: () => Promise<number>
+  ): Promise<number> =>
+    withAgents(
+      paths,
+      agentsPresent(paths) && !(project && scopeAction !== "update")
+        ? catalog.scopeFor(scopeAction, rest, { all, project })
+        : [],
+      run,
+      { dryRun, yes, confirms: true }
+    );
   if (action === "refresh" && rest.length === 0) {
     return catalog.refresh();
   }
@@ -472,13 +554,17 @@ const runCatalog = async (
     return usageError("--yes and --dry-run cannot be used together");
   }
   if (action === "add" && rest.length > 0) {
-    return catalog.add(rest, { group, project, dryRun, yes });
+    return agents("add", () =>
+      catalog.add(rest, { group, project, dryRun, yes })
+    );
   }
   if (action === "update" && (all ? rest.length === 0 : rest.length > 0)) {
-    return catalog.update(rest, { all, dryRun, yes });
+    return agents("update", () => catalog.update(rest, { all, dryRun, yes }));
   }
   if (action === "remove" && rest.length > 0) {
-    return catalog.remove(rest, { project, dryRun, yes, backup: !noBackup });
+    return agents("remove", () =>
+      catalog.remove(rest, { project, dryRun, yes, backup: !noBackup })
+    );
   }
   return usageError(
     "Usage: agentry catalog refresh | list [--json] | add <item>... [--group G] [--project] [--dry-run] [--yes] | update <item>... | --all [--dry-run] [--yes] | remove agent/<name>... [--project] [--no-backup] [--dry-run] [--yes]"
@@ -495,18 +581,195 @@ const runAgents = (args: string[], { json }: Values): number => {
 const runRules = (
   args: string[],
   { json, "dry-run": dryRun, "no-backup": noBackup }: Values
-): number => {
+): number | Promise<number> => {
   const [action, target] = args;
-  const rules = createRules(createPaths());
+  const paths = createPaths();
+  const rules = createRules(paths);
   if (action === "list" && args.length === 1) {
     return rules.list({ json });
   }
   if (action === "remove" && target && args.length === 2) {
-    return rules.remove(target, { dryRun, backup: !noBackup });
+    return agentsPresent(paths)
+      ? withAgents(
+          paths,
+          rules.scopeFor(target),
+          () => rules.remove(target, { dryRun, backup: !noBackup }),
+          { dryRun }
+        )
+      : rules.remove(target, { dryRun, backup: !noBackup });
   }
   return usageError(
     "Usage: agentry rules list [--json] | remove <file> [--dry-run] [--no-backup]"
   );
+};
+
+const runMcp = (rest: string[], values: Values): number | Promise<number> => {
+  const [action, name] = rest;
+  if (values.yes && values["dry-run"]) {
+    return usageError("--yes and --dry-run cannot be used together");
+  }
+  if (
+    (action === "add" || action === "set") &&
+    name &&
+    rest.length === 2 &&
+    !values.json
+  ) {
+    const paths = createPaths();
+    const edit = createMcpEdit(paths);
+    const common = {
+      name,
+      env: values.env,
+      yes: values.yes,
+      dryRun: values["dry-run"],
+    };
+    const userScope = action === "set" || (values.scope ?? "user") === "user";
+    const run = () =>
+      action === "add"
+        ? edit.add({
+            ...common,
+            command: values.command,
+            url: values.url,
+            args: values.arg,
+            headers: values.header,
+            scope: values.scope,
+          })
+        : edit.set({
+            ...common,
+            unsetEnv: values["unset-env"],
+            args: values.arg,
+          });
+    return userScope
+      ? withAgents(paths, [{ kind: "mcp", name, after: "present" }], run, {
+          dryRun: values["dry-run"],
+          yes: values.yes,
+          confirms: true,
+        })
+      : run();
+  }
+  if (action === "list-parked" && rest.length === 1) {
+    const parked = createMcpToggle(createPaths()).listParked();
+    // biome-ignore lint/suspicious/useIterableCallbackReturn: the callback is a side effect and its return value is unused by forEach
+    // biome-ignore lint/complexity/noForEach: forEach with a simple side-effect callback; same behaviour as for-of
+    parked.forEach((entry) =>
+      console.log(
+        `${entry.name}  parked ${entry.parkedAt ?? ""}  ${entry.summary}`
+      )
+    );
+    return 0;
+  }
+  if (
+    (action !== "enable" && action !== "disable" && action !== "remove") ||
+    !name ||
+    rest.length > 2 ||
+    values.json
+  ) {
+    return usageError(
+      "Usage: agentry mcp disable|enable|remove <name> [--dry-run] [--yes] | agentry mcp add <name> (--command C | --url U) ... | agentry mcp set <name> [--env K=V] ... | agentry mcp list-parked"
+    );
+  }
+  const paths = createPaths();
+  const toggle = createMcpToggle(paths);
+  const run = () =>
+    action === "remove"
+      ? toggle.remove({ name, yes: values.yes, dryRun: values["dry-run"] })
+      : toggle.run({
+          name,
+          enable: action === "enable",
+          yes: values.yes,
+          dryRun: values["dry-run"],
+        });
+  const scope = toggle.scopeFor(action, name);
+  return withAgents(paths, scope, run, {
+    dryRun: values["dry-run"],
+    yes: values.yes,
+    confirms: true,
+  });
+};
+
+const runScan = (rest: string[], values: Values): number | Promise<number> => {
+  const depth = values.depth === undefined ? 4 : Number(values.depth);
+  if (!Number.isInteger(depth) || depth < 0) {
+    return usageError("--depth needs a whole number of 0 or more");
+  }
+  const [findName, removeName] = [values["find-skill"], values["remove-skill"]];
+  if (
+    (findName !== undefined && (removeName !== undefined || values.fix)) ||
+    (removeName !== undefined && values.fix)
+  ) {
+    return usageError("Use one of --fix, --find-skill and --remove-skill");
+  }
+  if (findName !== undefined || removeName !== undefined) {
+    const paths = createPaths({ memoize: true });
+    const scan = createScan(paths);
+    if (findName !== undefined) {
+      return values.yes || values["dry-run"]
+        ? usageError(
+            "--find-skill only lists; --yes and --dry-run go with --remove-skill"
+          )
+        : scan.runFindSkill({
+            roots: rest,
+            depth,
+            name: findName,
+            json: values.json,
+            global: values.global,
+          });
+    }
+    if (values.json) {
+      return usageError("--remove-skill takes no --json");
+    }
+    if (values.yes && values["dry-run"]) {
+      return usageError("--yes and --dry-run cannot be used together");
+    }
+    const run = () =>
+      scan.runRemoveSkill({
+        roots: rest,
+        depth,
+        name: removeName,
+        yes: values.yes,
+        dryRun: values["dry-run"],
+        global: values.global,
+        backup: !values["no-backup"],
+      });
+    return values.global
+      ? withAgents(
+          paths,
+          [{ kind: "skill", name: removeName as string, after: "absent" }],
+          run,
+          { dryRun: values["dry-run"], yes: values.yes, confirms: true }
+        )
+      : run();
+  }
+  if ((values.yes || values["dry-run"]) && !values.fix) {
+    return usageError("--yes and --dry-run go with scan --fix");
+  }
+  if (values.fix) {
+    if (values.json || values["only-problems"]) {
+      return usageError("scan --fix takes no --json or --only-problems");
+    }
+    if (values.yes && values["dry-run"]) {
+      return usageError("--yes and --dry-run cannot be used together");
+    }
+    const paths = createPaths({ memoize: true });
+    return withSetScope(
+      paths,
+      () =>
+        createScan(paths).runFix({
+          roots: rest,
+          depth,
+          yes: values.yes,
+          dryRun: values["dry-run"],
+          cache: !values["no-cache"],
+        }),
+      { dryRun: values["dry-run"] }
+    );
+  }
+  return createScan(createPaths({ memoize: true })).run({
+    roots: rest,
+    depth,
+    json: values.json,
+    onlyProblems: values["only-problems"],
+    cache: !values["no-cache"],
+  });
 };
 
 // Ink and React load here, on demand, so no other command pays for them.
@@ -624,76 +887,7 @@ const main = (argv: string[]): number | Promise<number> => {
     });
   }
   if (command === "scan") {
-    const depth = values.depth === undefined ? 4 : Number(values.depth);
-    if (!Number.isInteger(depth) || depth < 0) {
-      return usageError("--depth needs a whole number of 0 or more");
-    }
-    const [findName, removeName] = [
-      values["find-skill"],
-      values["remove-skill"],
-    ];
-    if (
-      (findName !== undefined && (removeName !== undefined || values.fix)) ||
-      (removeName !== undefined && values.fix)
-    ) {
-      return usageError("Use one of --fix, --find-skill and --remove-skill");
-    }
-    if (findName !== undefined || removeName !== undefined) {
-      const scan = createScan(createPaths({ memoize: true }));
-      if (findName !== undefined) {
-        return values.yes || values["dry-run"]
-          ? usageError(
-              "--find-skill only lists; --yes and --dry-run go with --remove-skill"
-            )
-          : scan.runFindSkill({
-              roots: rest,
-              depth,
-              name: findName,
-              json: values.json,
-              global: values.global,
-            });
-      }
-      if (values.json) {
-        return usageError("--remove-skill takes no --json");
-      }
-      if (values.yes && values["dry-run"]) {
-        return usageError("--yes and --dry-run cannot be used together");
-      }
-      return scan.runRemoveSkill({
-        roots: rest,
-        depth,
-        name: removeName,
-        yes: values.yes,
-        dryRun: values["dry-run"],
-        global: values.global,
-        backup: !values["no-backup"],
-      });
-    }
-    if ((values.yes || values["dry-run"]) && !values.fix) {
-      return usageError("--yes and --dry-run go with scan --fix");
-    }
-    if (values.fix) {
-      if (values.json || values["only-problems"]) {
-        return usageError("scan --fix takes no --json or --only-problems");
-      }
-      if (values.yes && values["dry-run"]) {
-        return usageError("--yes and --dry-run cannot be used together");
-      }
-      return createScan(createPaths({ memoize: true })).runFix({
-        roots: rest,
-        depth,
-        yes: values.yes,
-        dryRun: values["dry-run"],
-        cache: !values["no-cache"],
-      });
-    }
-    return createScan(createPaths({ memoize: true })).run({
-      roots: rest,
-      depth,
-      json: values.json,
-      onlyProblems: values["only-problems"],
-      cache: !values["no-cache"],
-    });
+    return runScan(rest, values);
   }
   if (command === "fix" && values.undo) {
     const usage =
@@ -704,13 +898,19 @@ const main = (argv: string[]): number | Promise<number> => {
     if (values.yes && values["dry-run"]) {
       return usageError("--yes and --dry-run cannot be used together");
     }
-    return createFixUndo(createPaths()).run({
-      timestamp: rest[0],
-      list: values.list,
-      yes: values.yes,
-      dryRun: values["dry-run"],
-      force: values.force,
-    });
+    const paths = createPaths();
+    return withSetScope(
+      paths,
+      () =>
+        createFixUndo(paths).run({
+          timestamp: rest[0],
+          list: values.list,
+          yes: values.yes,
+          dryRun: values["dry-run"],
+          force: values.force,
+        }),
+      { dryRun: values["dry-run"] || values.list }
+    );
   }
   if (command === "fix") {
     if (values.list || values.force) {
@@ -722,11 +922,17 @@ const main = (argv: string[]): number | Promise<number> => {
     if (values.yes && values["dry-run"]) {
       return usageError("--yes and --dry-run cannot be used together");
     }
-    return createFix(createPaths()).run({
-      path: rest[0],
-      yes: values.yes,
-      dryRun: values["dry-run"],
-    });
+    const paths = createPaths();
+    return withSetScope(
+      paths,
+      () =>
+        createFix(paths).run({
+          path: rest[0],
+          yes: values.yes,
+          dryRun: values["dry-run"],
+        }),
+      { dryRun: values["dry-run"] }
+    );
   }
   if (command === "plugin") {
     const [action, name] = rest;
@@ -762,68 +968,7 @@ const main = (argv: string[]): number | Promise<number> => {
     });
   }
   if (command === "mcp") {
-    const [action, name] = rest;
-    if (values.yes && values["dry-run"]) {
-      return usageError("--yes and --dry-run cannot be used together");
-    }
-    if (
-      (action === "add" || action === "set") &&
-      name &&
-      rest.length === 2 &&
-      !values.json
-    ) {
-      const edit = createMcpEdit(createPaths());
-      const common = {
-        name,
-        env: values.env,
-        yes: values.yes,
-        dryRun: values["dry-run"],
-      };
-      return action === "add"
-        ? edit.add({
-            ...common,
-            command: values.command,
-            url: values.url,
-            args: values.arg,
-            headers: values.header,
-            scope: values.scope,
-          })
-        : edit.set({
-            ...common,
-            unsetEnv: values["unset-env"],
-            args: values.arg,
-          });
-    }
-    if (action === "list-parked" && rest.length === 1) {
-      const parked = createMcpToggle(createPaths()).listParked();
-      // biome-ignore lint/suspicious/useIterableCallbackReturn: the callback is a side effect and its return value is unused by forEach
-      // biome-ignore lint/complexity/noForEach: forEach with a simple side-effect callback; same behaviour as for-of
-      parked.forEach((entry) =>
-        console.log(
-          `${entry.name}  parked ${entry.parkedAt ?? ""}  ${entry.summary}`
-        )
-      );
-      return 0;
-    }
-    if (
-      (action !== "enable" && action !== "disable" && action !== "remove") ||
-      !name ||
-      rest.length > 2 ||
-      values.json
-    ) {
-      return usageError(
-        "Usage: agentry mcp disable|enable|remove <name> [--dry-run] [--yes] | agentry mcp add <name> (--command C | --url U) ... | agentry mcp set <name> [--env K=V] ... | agentry mcp list-parked"
-      );
-    }
-    const toggle = createMcpToggle(createPaths());
-    return action === "remove"
-      ? toggle.remove({ name, yes: values.yes, dryRun: values["dry-run"] })
-      : toggle.run({
-          name,
-          enable: action === "enable",
-          yes: values.yes,
-          dryRun: values["dry-run"],
-        });
+    return runMcp(rest, values);
   }
   if (command === "hook") {
     const [action, selector] = rest;

@@ -22,6 +22,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
+import type { ReconcileScopeItem } from "./agents-reconcile.js";
 import { atomicWrite, createFix } from "./fix.js";
 import { isObject, readJson } from "./inventory/common.js";
 import { createMcpReader } from "./inventory/mcp.js";
@@ -525,7 +526,27 @@ export const createMcpToggle = (
     return code;
   };
 
-  return { inspect, run, remove, listParked, readParked };
+  return {
+    inspect,
+    run,
+    remove,
+    listParked,
+    readParked,
+    // The agent item an enable, disable or remove changes (agents-reconcile): only a user-scope server or its parked
+    // copy is one; a per-project switch or a project, local or plugin server is not.
+    scopeFor: (
+      action: "enable" | "disable" | "remove",
+      name: string
+    ): ReconcileScopeItem[] => {
+      const user = userRaw(name) !== undefined;
+      if (action === "enable") {
+        return !user && readParked().servers[name]
+          ? [{ kind: "mcp", name, after: "present" }]
+          : [];
+      }
+      return user ? [{ kind: "mcp", name, after: "absent" }] : [];
+    },
+  };
 };
 
 export const parkedFileExists = (paths: Pick<Paths, "parkedMcp">): boolean =>

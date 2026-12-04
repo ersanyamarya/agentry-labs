@@ -26,6 +26,7 @@ import {
   statSync,
 } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
+import type { ReconcileScopeItem } from "./agents-reconcile.js";
 import {
   defaultConfirm,
   noteUpdatedCopy,
@@ -969,8 +970,63 @@ export const createCatalog = (
     return 0;
   };
 
+  // The Claude user items add, update or remove would change, for agents-reconcile: agents, rules and MCP servers at
+  // user scope (skills go to the library, off; CLAUDE.md files are not agent items). Unknown refs are left to the command.
+  const scopeFor = (
+    action: "add" | "update" | "remove",
+    refs: string[],
+    { all = false, project = false }: { all?: boolean; project?: boolean } = {}
+  ): ReconcileScopeItem[] => {
+    if (!fetched()) {
+      return [];
+    }
+    const every = items();
+    const picked =
+      action === "update" && all
+        ? every.filter((entry) => entry.outdated)
+        : refs.flatMap((ref) => {
+            const { entry } = pick(every, ref);
+            return entry ? [entry] : [];
+          });
+    return picked.flatMap((entry): ReconcileScopeItem[] => {
+      if (
+        action === "update" &&
+        !entry.installs.some((one) => one.scope === "user")
+      ) {
+        return [];
+      }
+      if (action === "remove") {
+        return entry.kind === "agent" && !project
+          ? [
+              {
+                kind: "agent",
+                name: basename(entry.file, ".md"),
+                after: "absent",
+              },
+            ]
+          : [];
+      }
+      if (action === "add" && project) {
+        return [];
+      }
+      if (entry.kind === "agent" || entry.kind === "rule") {
+        return [
+          {
+            kind: entry.kind,
+            name: basename(entry.file, ".md"),
+            after: "present",
+          },
+        ];
+      }
+      return entry.kind === "mcp"
+        ? [{ kind: "mcp", name: entry.name, after: "present" }]
+        : [];
+    });
+  };
+
   return {
     refresh,
+    scopeFor,
     entries,
     list,
     add,

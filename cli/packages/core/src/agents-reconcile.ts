@@ -24,7 +24,7 @@
 // apply() always plans again from disk, because by then the Claude change has happened.
 
 import { existsSync, lstatSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { basename, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
 import {
   createCopilotShare,
@@ -35,6 +35,7 @@ import {
   sharePath,
   shareState,
 } from "./copilot-share.js";
+import { loadSets } from "./fix-undo.js";
 import { messages } from "./messages.js";
 import {
   createOpenCodeShare,
@@ -114,6 +115,8 @@ export interface ReconcileApplyArgs {
 }
 
 const AGENTS: ReconcileAgent[] = ["copilot", "opencode"];
+/** A scope item with this name stands for every Claude user item of its kind (used for ~/.claude.json: every MCP server). */
+export const ANY_NAME = "*";
 const KIND_ORDER: ReconcileKind[] = ["skill", "agent", "rule", "mcp"];
 
 const defaultConfirm = async (question: string): Promise<boolean> => {
@@ -179,6 +182,46 @@ export const previewLines = (plan: ReconcilePlan): string[] =>
     ...steps.map(stepLine),
     ...notes.map(noteLine),
   ]);
+
+// The Claude user items not recorded in this agent's store, with their state (other/setup carry a why).
+const unrecordedStates = (
+  paths: Paths,
+  cwd: string,
+  agent: ReconcileAgent
+): {
+  kind: ReconcileKind;
+  name: string;
+  state: "shared" | "notShared" | "other" | "setup";
+  why?: string;
+}[] => {
+  if (agent === "copilot") {
+    return shareState(paths, cwd).map((item) => ({
+      kind: item.kind,
+      name: item.name,
+      state: item.state === "repoWins" ? "notShared" : item.state,
+      ...(item.state === "other" && { why: copilot.whyNot.other }),
+      ...(item.state === "setup" && { why: copilot.whyNot.setup }),
+    }));
+  }
+  return [
+    ...opencodeAgentStates(paths, cwd).map((item) => ({
+      ...item,
+      kind: "agent" as const,
+    })),
+    ...opencodeRuleStates(paths).map((item) => ({
+      ...item,
+      kind: "rule" as const,
+    })),
+    ...opencodeMcpStates(paths).map((item) => ({
+      ...item,
+      kind: "mcp" as const,
+    })),
+  ].map((item) =>
+    item.state === "other"
+      ? { ...item, why: item.why ?? opencode.whyNot.other }
+      : item
+  );
+};
 
 export const createReconcile = (
   paths: Paths,
@@ -266,44 +309,6 @@ export const createReconcile = (
       ? join(paths.configDir, "skills", name)
       : join(paths.configDir, "agents", `${name}.md`);
 
-  // The Claude user items not recorded in this agent's store, with their state (other/setup carry a why).
-  const unrecordedStates = (
-    agent: ReconcileAgent
-  ): {
-    kind: ReconcileKind;
-    name: string;
-    state: "shared" | "notShared" | "other" | "setup";
-    why?: string;
-  }[] => {
-    if (agent === "copilot") {
-      return shareState(paths, cwd).map((item) => ({
-        kind: item.kind,
-        name: item.name,
-        state: item.state === "repoWins" ? "notShared" : item.state,
-        ...(item.state === "other" && { why: copilot.whyNot.other }),
-        ...(item.state === "setup" && { why: copilot.whyNot.setup }),
-      }));
-    }
-    return [
-      ...opencodeAgentStates(paths, cwd).map((item) => ({
-        ...item,
-        kind: "agent" as const,
-      })),
-      ...opencodeRuleStates(paths).map((item) => ({
-        ...item,
-        kind: "rule" as const,
-      })),
-      ...opencodeMcpStates(paths).map((item) => ({
-        ...item,
-        kind: "mcp" as const,
-      })),
-    ].map((item) =>
-      item.state === "other"
-        ? { ...item, why: item.why ?? opencode.whyNot.other }
-        : item
-    );
-  };
-
   // Whether the place a new Copilot share would go is free, for an item that is not on disk yet (a hinted share).
   const copilotFree = (kind: ReconcileKind, name: string): { why?: string } => {
     if (kind === "mcp") {
@@ -332,13 +337,20 @@ export const createReconcile = (
     const keys = new Set(
       scope === "all" ? [] : scope.map((item) => keyOf(item.kind, item.name))
     );
+    const wild = new Set(
+      scope === "all"
+        ? []
+        : scope
+            .filter((item) => item.name === ANY_NAME)
+            .map((item) => item.kind)
+    );
     const hints = new Map<string, ReconcileScopeItem["after"]>(
       scope === "all" || !useHints
         ? []
         : scope.map((item) => [keyOf(item.kind, item.name), item.after])
     );
     const inScope = (kind: ReconcileKind, name: string): boolean =>
-      (scope === "all" || keys.has(keyOf(kind, name))) &&
+      (scope === "all" || keys.has(keyOf(kind, name)) || wild.has(kind)) &&
       (agent === "copilot" || kind !== "skill");
     const note = (
       item: { kind: ReconcileKind; name: string; drift?: DriftState },
@@ -412,7 +424,7 @@ export const createReconcile = (
 
     // ---- Claude user items with no record ----
     const seen = new Set<string>(recorded);
-    for (const item of unrecordedStates(agent)) {
+    for (const item of unrecordedStates(paths, cwd, agent)) {
       const key = keyOf(item.kind, item.name);
       if (seen.has(key) || !inScope(item.kind, item.name)) {
         continue;
@@ -445,6 +457,7 @@ export const createReconcile = (
         const key = keyOf(item.kind, item.name);
         if (
           item.after !== "present" ||
+          item.name === ANY_NAME ||
           seen.has(key) ||
           !inScope(item.kind, item.name)
         ) {
@@ -491,6 +504,12 @@ export const createReconcile = (
   };
   const plan = ({ scope }: { scope: ReconcileScope }): Promise<ReconcilePlan> =>
     planWith(scope, true);
+  /** The same plan read from disk only (the Claude change has happened), ignoring every `after` hint. */
+  const current = ({
+    scope,
+  }: {
+    scope: ReconcileScope;
+  }): Promise<ReconcilePlan> => planWith(scope, false);
 
   /**
    * Apply a plan: plan its scope again from disk (the Claude change has happened by now), print any note the first plan
@@ -551,5 +570,191 @@ export const createReconcile = (
     return failed ? 1 : 0;
   };
 
-  return { plan, previewLines, apply };
+  return { plan, current, previewLines, apply };
 };
+
+// ---- a mutation plus the agents ----
+
+export interface WithAgentsOptions extends ReconcileOptions {
+  /** The mutation asks (or only previews without a terminal) unless `yes`: a preview-only run then prints the agent lines. */
+  confirms?: boolean;
+  dryRun?: boolean;
+  yes?: boolean;
+}
+
+/** A scope known before the mutation, or one read from disk after it (fix and undo: the files the set wrote). */
+export type ScopeSource = ReconcileScope | (() => ReconcileScope);
+
+/** Whether Copilot or OpenCode is installed (its folder exists), the same test plan() uses. */
+export const agentsPresent = (paths: Paths): boolean =>
+  existsSync(paths.copilotDir) || existsSync(paths.opencodeDir);
+
+/**
+ * Run a Claude mutation, then make every present agent match for `scope`. With no agent folder it is exactly `run()`.
+ * A dry run (or a preview-only run of a mutation that confirms) prints the agent lines after the mutation's own
+ * preview and writes nothing. A real run applies reconcile only when the mutation returned 0 (its confirm already
+ * covered the agents), printing the lines first. Exit code: the mutation's when it failed, else 1 only for a failed
+ * agent write; refusals are notes.
+ */
+export const withAgents = async (
+  paths: Paths,
+  scope: ScopeSource,
+  run: () => number | Promise<number>,
+  {
+    dryRun = false,
+    yes = false,
+    confirms = false,
+    ...options
+  }: WithAgentsOptions = {}
+): Promise<number> => {
+  if (!agentsPresent(paths)) {
+    return run();
+  }
+  const code = await run();
+  if (code !== 0) {
+    return code;
+  }
+  const {
+    out = console.log,
+    isTTY = () => Boolean(process.stdin.isTTY && process.stdout.isTTY),
+  } = options;
+  const reconcile = createReconcile(paths, options);
+  const print = (plan: ReconcilePlan): void => {
+    for (const line of previewLines(plan)) {
+      out(line);
+    }
+  };
+  if (dryRun || (confirms && !yes && !isTTY())) {
+    if (typeof scope !== "function") {
+      print(await reconcile.plan({ scope }));
+    }
+    return 0;
+  }
+  const resolved = typeof scope === "function" ? scope() : scope;
+  if (Array.isArray(resolved) && resolved.length === 0) {
+    return 0;
+  }
+  const now = await reconcile.current({ scope: resolved });
+  print(now);
+  return reconcile.apply(now, { yes: true });
+};
+
+// ---- scope from files ----
+
+const lexistsItem = (file: string): "present" | "absent" =>
+  lexists(file) ? "present" : "absent";
+
+/** The Claude user items a list of files belongs to: ~/.claude.json is every MCP server, skills/, agents/ and rules/ one item. */
+export const scopeOfFiles = (
+  paths: Paths,
+  files: string[],
+  /** What the files' items look like after the mutation, when disk does not say yet (a restore, before it runs). */
+  forceAfter?: ReconcileScopeItem["after"]
+): ReconcileScopeItem[] => {
+  const found = new Map<string, ReconcileScopeItem>();
+  const add = (item: ReconcileScopeItem): void => {
+    found.set(keyOf(item.kind, item.name), item);
+  };
+  for (const file of files) {
+    if (file === paths.claudeJson) {
+      add({ kind: "mcp", name: ANY_NAME, after: "present" });
+      continue;
+    }
+    for (const [dir, kind] of [
+      ["skills", "skill"],
+      ["agents", "agent"],
+      ["rules", "rule"],
+    ] as const) {
+      const root = join(paths.configDir, dir);
+      if (!file.startsWith(root + sep)) {
+        continue;
+      }
+      const [first] = relative(root, file).split(sep);
+      const name = kind === "skill" ? first : basename(first, ".md");
+      if (name && (kind === "skill" || first.endsWith(".md"))) {
+        add({
+          kind,
+          name,
+          after: forceAfter ?? lexistsItem(join(root, first)),
+        });
+      }
+    }
+  }
+  return [...found.values()];
+};
+
+/** The backup sets that exist now and which are undone, taken before a fix or an undo. */
+export const setsSnapshot = (
+  paths: Paths
+): { names: Set<string>; undone: Set<string> } => {
+  const sets = loadSets(paths);
+  return {
+    names: new Set(sets.map((set) => set.name)),
+    undone: new Set(
+      sets.filter((set) => set.manifest?.undoneAt).map((set) => set.name)
+    ),
+  };
+};
+
+/** The scope of the files in every non-reconcile set made, or undone, since `before`. */
+export const scopeSince = (
+  paths: Paths,
+  before: ReturnType<typeof setsSnapshot>
+): ReconcileScopeItem[] =>
+  scopeOfFiles(
+    paths,
+    loadSets(paths)
+      .filter(
+        (set) =>
+          set.manifest !== null &&
+          set.manifest.origin !== "reconcile" &&
+          (!before.names.has(set.name) ||
+            (set.manifest.undoneAt && !before.undone.has(set.name)))
+      )
+      .flatMap((set) =>
+        (set.manifest?.files ?? []).flatMap((file) => [
+          file.path,
+          file.realPath,
+        ])
+      )
+  );
+
+/**
+ * How many Claude user items a present agent differs on, read from disk without running the engines (so a step the
+ * engine would refuse still counts; `agentry sync` lists those as notes). Recorded shares that are not ok, Copilot
+ * links whose Claude source is gone, and items never shared.
+ */
+export const agentDiffer = (
+  paths: Paths,
+  agent: ReconcileAgent,
+  cwd: string = process.cwd()
+): number => {
+  const drift =
+    agent === "copilot" ? copilotDrift(paths) : opencodeDrift(paths);
+  const recorded = new Set(drift.map((item) => keyOf(item.kind, item.name)));
+  const differing = drift.filter(
+    (item) =>
+      item.drift !== "ok" ||
+      (agent === "copilot" &&
+        (item.kind === "skill" || item.kind === "agent") &&
+        !lexists(
+          item.kind === "skill"
+            ? join(paths.configDir, "skills", item.name)
+            : join(paths.configDir, "agents", `${item.name}.md`)
+        ))
+  ).length;
+  const unshared = unrecordedStates(paths, cwd, agent).filter(
+    (item) =>
+      item.state === "notShared" && !recorded.has(keyOf(item.kind, item.name))
+  ).length;
+  return differing + unshared;
+};
+
+/** The agents present on this machine, Copilot first, with the number of items each differs on. */
+export const agentsStatus = (
+  paths: Paths,
+  cwd?: string
+): { differ: number; name: ReconcileAgent }[] =>
+  AGENTS.filter((agent) =>
+    existsSync(agent === "copilot" ? paths.copilotDir : paths.opencodeDir)
+  ).map((name) => ({ name, differ: agentDiffer(paths, name, cwd) }));

@@ -518,3 +518,69 @@ describe("--dry-run", () => {
     assert.match(stderr, /already exists; not overwriting/);
   });
 });
+
+describe("shelf with Copilot and OpenCode present", () => {
+  const copilotSkill = () => join(fx.home, ".copilot", "skills", "review");
+  const agentEnv = () => ({ XDG_CONFIG_HOME: join(fx.root, "xdg") });
+  const withAgents = (args: string[]) => fx.run(args, { env: agentEnv() });
+  const present = () => {
+    mkdirSync(join(fx.home, ".copilot"), { recursive: true });
+    mkdirSync(join(fx.root, "xdg", "opencode"), { recursive: true });
+  };
+
+  test("on --global --dry-run adds the Copilot line and writes nothing", () => {
+    present();
+    const { status, stdout } = withAgents([
+      "shelf",
+      "on",
+      "audit",
+      "--global",
+      "--dry-run",
+    ]);
+    assert.equal(status, 0);
+    assert.match(stdout, /Copilot: link skill review/);
+    assert.ok(!existsSync(copilotSkill()));
+    assert.ok(!existsSync(join(fx.configDir, "skills", "review")));
+  });
+
+  test("on --global links the skill for Copilot too, off --global takes it back", () => {
+    present();
+    let result = withAgents(["shelf", "on", "audit", "--global"]);
+    assert.equal(result.status, 0);
+    assert.ok(existsSync(join(fx.configDir, "skills", "review")));
+    assert.ok(lstatSync(copilotSkill()).isSymbolicLink());
+
+    result = withAgents(["shelf", "off", "audit", "--global"]);
+    assert.equal(result.status, 0);
+    assert.ok(!existsSync(copilotSkill()));
+  });
+
+  test("off --all --global takes every Copilot link back", () => {
+    present();
+    withAgents(["shelf", "on", "audit", "--global"]);
+    assert.ok(existsSync(copilotSkill()));
+    const result = withAgents(["shelf", "off", "--all", "--global"]);
+    assert.equal(result.status, 0);
+    assert.ok(!existsSync(copilotSkill()));
+  });
+
+  test("a project-scope on reconciles nothing", () => {
+    present();
+    const { status, stdout } = withAgents(["shelf", "on", "audit"]);
+    assert.equal(status, 0);
+    assert.doesNotMatch(stdout, /Copilot|OpenCode/);
+    assert.ok(!existsSync(copilotSkill()));
+  });
+
+  test("output is unchanged when neither agent folder exists", () => {
+    const { status, stdout } = withAgents([
+      "shelf",
+      "on",
+      "audit",
+      "--global",
+      "--dry-run",
+    ]);
+    assert.equal(status, 0);
+    assert.doesNotMatch(stdout, /Copilot|OpenCode/);
+  });
+});
