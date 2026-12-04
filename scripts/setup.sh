@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_URL="${AGENTRY_LABS_REPO_URL:-https://github.com/ersanyamarya/agentry-labs.git}"
 UTILS_URL="${AGENTRY_LABS_UTILS_URL:-https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/utils.sh}"
 SETUP_URL="https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh"
-ALL_PARTS="agentry trail context-mode config copilot opencode"
+ALL_PARTS="agentry trail context-mode config"
 MIN_NODE="24.15.0"
 
 usage() {
@@ -28,11 +28,10 @@ Parts (--only, repeatable):
   agentry        the agentry CLI (npm: @ersanyamarya/agentry-cli)
   trail          the trail code-map CLI (npm: @trailhq/trail-code)
   context-mode   the context-mode plugin CLI (npm: context-mode)
-  config         user-level rules, settings, hooks, status line and MCP entry
-  copilot        GitHub Copilot: settings, trail hook, context7 entry and the rules, in ~/.copilot, plus context-mode
-                 for Copilot (context-mode setup --agents copilot-cli) when both CLIs are on PATH (needs the copilot CLI)
-  opencode       OpenCode: context7 MCP entry ({env:...} references) and the rules as instructions entries in
-                 ~/.config/opencode/opencode.json(c); nothing for skills, OpenCode reads ~/.claude/skills
+  config         user-level rules, settings, hooks, status line and MCP entry for Claude Code, and for every
+                 detected agent: GitHub Copilot (~/.copilot: settings, trail hook, context7 entry, rules, plus
+                 context-mode for copilot-cli when both CLIs are on PATH) and OpenCode (~/.config/opencode:
+                 context7 entry and the rules as instructions; skills need nothing, it reads ~/.claude/skills)
 
 Options:
   --all            all parts
@@ -42,7 +41,7 @@ Options:
   --no-color       plain output (NO_COLOR is honored too)
   --remove-tools   uninstall also removes the CLIs
   --source <dir>   use this checkout instead of cloning (config part)
-  --trust <dir>    copilot part: add this folder to Copilot trusted folders so its repo hooks run; repeat for several
+  --trust <dir>    config part: add this folder to Copilot trusted folders so its repo hooks run; repeat for several
   -h, --help       this text
 
 With no arguments on a terminal, a menu opens. Tools install at @latest through mise if it is on PATH, else npm.
@@ -73,6 +72,11 @@ valid_part() {
 }
 
 add_part() {
+  case "$1" in
+    copilot | opencode)
+      printf '%s\n' "setup.sh: note: '$1' is now part of config; using --only config" >&2
+      set -- config ;;
+  esac
   valid_part "$1" || die_usage "unknown part '$1'. Valid parts: $ALL_PARTS"
   case " $SEL " in *" $1 "*) ;; *) SEL="$SEL $1" ;; esac
 }
@@ -381,7 +385,7 @@ step_apply_config() {
 copilot_dir() { echo "${COPILOT_HOME:-$HOME/.copilot}"; }
 
 step_apply_copilot() {
-  has_part copilot || { STEP_REASON="not selected"; return 3; }
+  has_part config || { STEP_REASON="not selected"; return 3; }
   if [ -z "$SOURCE_DIR" ]; then STEP_REASON="dry run: repo not cloned"; return 3; fi
   if ! command -v copilot >/dev/null 2>&1 || [ ! -d "$(copilot_dir)" ]; then STEP_REASON="Copilot not found"; return 3; fi
   command -v node >/dev/null 2>&1 || { say "    ${RED}node is required.${NC}"; return 1; }
@@ -409,7 +413,7 @@ opencode_dir() { echo "${XDG_CONFIG_HOME:-$HOME/.config}/opencode"; }
 
 # No CLI check: OpenCode may be the desktop app, so the directory is the signal.
 step_apply_opencode() {
-  has_part opencode || { STEP_REASON="not selected"; return 3; }
+  has_part config || { STEP_REASON="not selected"; return 3; }
   if [ -z "$SOURCE_DIR" ]; then STEP_REASON="dry run: repo not cloned"; return 3; fi
   if [ ! -d "$(opencode_dir)" ]; then STEP_REASON="OpenCode not found"; return 3; fi
   command -v node >/dev/null 2>&1 || { say "    ${RED}node is required.${NC}"; return 1; }
@@ -436,7 +440,7 @@ cm_copilot_blocker() {
 
 # context-mode writes an MCP entry with the absolute node path of the node running now, so a repo .nvmrc cannot change it.
 step_wire_context_mode_copilot() {
-  has_part copilot || { STEP_REASON="not selected"; return 3; }
+  has_part config || { STEP_REASON="not selected"; return 3; }
   local why
   why="$(cm_copilot_blocker)"
   if [ -n "$why" ]; then STEP_REASON="$why"; return 3; fi
@@ -527,7 +531,7 @@ step_verify() {
     fi
   fi
   if has_part context-mode; then rc=0; cm_wired || rc=$?; check_line "context-mode doctor (claude-code PASS)" "$rc"; fi
-  if has_part copilot && [ -z "$(cm_copilot_blocker)" ]; then rc=0; cm_copilot_wired || rc=$?; check_line "context-mode doctor (copilot-cli PASS)" "$rc"; fi
+  if has_part config && [ -d "$(copilot_dir)" ] && [ -z "$(cm_copilot_blocker)" ]; then rc=0; cm_copilot_wired || rc=$?; check_line "context-mode doctor (copilot-cli PASS)" "$rc"; fi
   if has_part trail; then rc=0; command -v trail >/dev/null 2>&1 || rc=$?; check_line "trail on PATH" "$rc"; fi
   if [ -n "$VERIFY_FAILED" ]; then
     say "    ${RED}Failed checks:${NC}$VERIFY_FAILED"
@@ -564,9 +568,10 @@ next_steps() {
   done
 }
 
-# ask_trust: in the menu, when copilot is selected and no --trust was given, ask for folders (one per line, empty line ends)
+# ask_trust: in the menu, when config is selected, Copilot is detected and no --trust was given, ask for folders (one per line, empty line ends)
 ask_trust() {
-  has_part copilot || return 0
+  has_part config || return 0
+  command -v copilot >/dev/null 2>&1 && [ -d "$(copilot_dir)" ] || return 0
   [ -n "${MENU_FD:-}" ] && [ -z "$TRUST_DIRS" ] && [ "$YES" != true ] || return 0
   say "Folders Copilot should trust so repo hooks run (absolute paths, one per line, empty line to finish; none by default):"
   while :; do
@@ -630,7 +635,7 @@ part_status() {
           return 0; }
       fi
       if [ -d "$(copilot_dir)" ]; then
-        status_line "${YELLOW}${G_SKIP}${NC}" copilot missing "nothing recorded; run setup install --only copilot"
+        status_line "${YELLOW}${G_SKIP}${NC}" copilot missing "nothing recorded; run setup install --only config"
       else
         status_line "${YELLOW}${G_SKIP}${NC}" copilot missing "Copilot not found"
       fi ;;
@@ -652,7 +657,7 @@ part_status() {
           return 0; }
       fi
       if [ -d "$(opencode_dir)" ]; then
-        status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "nothing recorded; run setup install --only opencode"
+        status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "nothing recorded; run setup install --only config"
       else
         status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "OpenCode not found"
       fi ;;
@@ -687,7 +692,7 @@ copilot_cm_status() {
   why="$(cm_copilot_blocker)"
   if [ -n "$why" ]; then status_line "${YELLOW}${G_SKIP}${NC}" "  context-mode (copilot-cli)" "skipped" "$why"; return 0; fi
   if cm_copilot_wired; then status_line "${GREEN}${G_OK}${NC}" "  context-mode (copilot-cli)" "wired"
-  else status_line "${YELLOW}~${NC}" "  context-mode (copilot-cli)" "not wired" "run setup install --only copilot"; fi
+  else status_line "${YELLOW}~${NC}" "  context-mode (copilot-cli)" "not wired" "run setup install --only config"; fi
 }
 
 do_status() {
@@ -696,7 +701,10 @@ do_status() {
   say "${BOLD}Status${NC}"
   local p parts="$SEL"
   [ -n "$parts" ] || parts="$ALL_PARTS"
-  for p in $parts; do part_status "$p"; [ "$p" != copilot ] || copilot_cm_status; done
+  for p in $parts; do
+    part_status "$p"
+    [ "$p" != config ] || { part_status copilot; copilot_cm_status; part_status opencode; }
+  done
 }
 
 # ---------- uninstall ----------
@@ -730,7 +738,7 @@ step_remove_config() {
 }
 
 step_remove_copilot() {
-  has_part copilot || { STEP_REASON="not selected"; return 3; }
+  has_part config || { STEP_REASON="not selected"; return 3; }
   if ! manifest_has copilot; then STEP_REASON="not installed (nothing recorded by setup)"; return 3; fi
   ensure_source || return 1
   local flag="--write" out rc=0
@@ -742,13 +750,14 @@ step_remove_copilot() {
   [ "$rc" -eq 0 ] || return 1
   if [ "$DRY_RUN" = true ]; then STEP_REASON="dry run"; return 3; fi
   mf forget copilot || return 1
-  if manifest_has context-mode copilot; then
+  # with context-mode selected too, its own step removes that wiring next
+  if ! has_part context-mode && manifest_has context-mode copilot; then
     say "    ${YELLOW}note:${NC} context-mode's Copilot wiring is kept: its undo (context-mode setup --remove) also unwires Claude Code. Remove it with: setup uninstall --only context-mode"
   fi
 }
 
 step_remove_opencode() {
-  has_part opencode || { STEP_REASON="not selected"; return 3; }
+  has_part config || { STEP_REASON="not selected"; return 3; }
   if ! manifest_has opencode; then STEP_REASON="not installed (nothing recorded by setup)"; return 3; fi
   ensure_source || return 1
   local flag="--write" out rc=0

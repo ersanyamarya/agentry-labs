@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { test } from "node:test";
@@ -195,6 +195,74 @@ test("round trip from an empty home leaves no file or folder behind", () => {
 	assert.equal(r.status, 0, r.stderr);
 	const left = readdirSync(s.home, { recursive: true }).filter((p) => !/\.bak-/.test(p) && !/^\.claude\/(agentry|backups)(\/|$)/.test(p) && p !== "report.json");
 	assert.deepEqual(left, [".claude"]);
+});
+
+// A 0.8-style manifest: setup recorded config, copilot and opencode as three separate parts.
+function oldInstall() {
+	const s = sandbox();
+	const ch = join(s.home, ".copilot");
+	const oc = join(s.home, ".config", "opencode");
+	mkdirSync(ch);
+	mkdirSync(oc, { recursive: true });
+	s.install();
+	for (const part of ["copilot", "opencode"]) {
+		const report = join(s.home, `${part}-report.json`);
+		const r = s.run(`--${part}`, "--write", "--report", report);
+		assert.equal(r.status, 0, r.stderr);
+		const env = { ...process.env };
+		delete env.CLAUDE_CONFIG_DIR;
+		const m = spawnSync("node", [manifestScript, "--config", s.config, "record", part, report], { encoding: "utf8", env });
+		assert.equal(m.status, 0, m.stderr);
+	}
+	assert.deepEqual(Object.keys(read(s.manifest).parts).sort(), ["config", "copilot", "opencode"]);
+	return { ...s, ch, oc, ocFile: join(oc, "opencode.json"), copilotMcp: join(ch, "mcp-config.json") };
+}
+
+test("0.8 manifest: --remove without --part touches only Claude config", () => {
+	const s = oldInstall();
+	const copilotBefore = readFileSync(s.copilotMcp, "utf8");
+	const ocBefore = readFileSync(s.ocFile, "utf8");
+	const r = s.remove("--write");
+	assert.equal(r.status, 0, r.stderr);
+	assert.equal(readFileSync(s.copilotMcp, "utf8"), copilotBefore);
+	assert.equal(readFileSync(s.ocFile, "utf8"), ocBefore);
+	assert.ok(!existsSync(join(s.config, "helpers", "trail-autobuild.sh")));
+	assert.deepEqual(Object.keys(read(s.manifest).parts).sort(), ["config", "copilot", "opencode"]);
+});
+
+test("0.8 manifest: each --part removes its own agent and keeps a user-edited entry", () => {
+	const s = oldInstall();
+	const mcp = read(s.copilotMcp);
+	mcp.mcpServers.context7.url = "https://mine.invalid";
+	writeJson(s.copilotMcp, mcp);
+	const oc = read(s.ocFile);
+	oc.instructions.push("~/notes/mine.md");
+	oc.mcp.servers.context7.url = "https://mine.invalid";
+	writeJson(s.ocFile, oc);
+	for (const part of ["copilot", "opencode"]) {
+		const r = s.remove("--part", part, "--write");
+		assert.equal(r.status, 0, r.stderr);
+		assert.match(r.stdout, /kept: MCP server context7 changed since install/);
+	}
+	assert.equal(read(s.copilotMcp).mcpServers.context7.url, "https://mine.invalid");
+	assert.ok(!existsSync(join(s.ch, "instructions", "context7.instructions.md")));
+	const ocAfter = read(s.ocFile);
+	assert.equal(ocAfter.mcp.servers.context7.url, "https://mine.invalid");
+	assert.deepEqual(ocAfter.instructions, ["~/notes/mine.md"]);
+	assert.equal(s.remove("--write").status, 0);
+});
+
+test("0.8 manifest: a removed agent folder is reported and nothing is written", () => {
+	const s = oldInstall();
+	rmSync(s.ch, { recursive: true });
+	rmSync(s.oc, { recursive: true });
+	for (const [part, text] of [["copilot", /Copilot not found/], ["opencode", /OpenCode not found/]]) {
+		const r = s.remove("--part", part, "--write");
+		assert.equal(r.status, 0, r.stderr);
+		assert.match(r.stdout, text);
+	}
+	assert.ok(!existsSync(s.ch));
+	assert.ok(!existsSync(s.oc));
 });
 
 test("round trip: install, record, remove returns the home to its pre-install state", () => {

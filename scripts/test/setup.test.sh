@@ -126,7 +126,7 @@ echo "usage errors"
 new_env x npm node git
 run --only bogus
 assert_eq "bogus part: exit 2" "$RC" 2
-assert_has "lists valid parts" "$OUT" "agentry trail context-mode config copilot opencode"
+assert_has "lists valid parts" "$OUT" "agentry trail context-mode config"
 ENVX="SETUP_TTY=$T/none" run
 assert_eq "no tty no args: exit 2" "$RC" 2
 assert_has "bash -s hint" "$OUT" "bash -s -- install --all --yes"
@@ -375,27 +375,27 @@ done_env
 
 echo "copilot part"
 new_env x npm realnode git claude
-run --source "$REPO" install --only copilot
+run --source "$REPO" install --only config
 assert_has "skipped without copilot" "$OUT" "Copilot not found"
 done_env
 new_env x npm realnode git claude copilot
 mkdir -p "$T/home/.copilot"
-run --source "$REPO" install --only copilot
+run --source "$REPO" install --only config
 assert_eq "exit 0" "$RC" 0
 assert_has "co-author setting added" "$(cat "$T/home/.copilot/settings.json")" '"includeCoAuthoredBy": false'
 assert_has "context7 entry added" "$(cat "$T/home/.copilot/mcp-config.json")" "mcp.context7.com"
 assert_eq "trail hook added" "$(cmp -s "$T/home/.copilot/hooks/trail-autobuild.json" "$REPO/global/copilot/hooks/trail-autobuild.json" && echo same)" same
 assert_eq "context7 rule mirrored" "$(test -f "$T/home/.copilot/instructions/context7.instructions.md" && echo yes)" yes
-run --source "$REPO" install --only copilot
+run --source "$REPO" install --only config
 assert_has "second run applied nothing" "$OUT" "already applied"
-run --source "$REPO" status --only copilot
+run --source "$REPO" status --only config
 assert_has "status installed" "$OUT" "copilot: installed"
-run --source "$REPO" uninstall --only copilot --yes
+run --source "$REPO" uninstall --only config --yes
 assert_eq "exit 0 on uninstall" "$RC" 0
 assert_eq "rule removed" "$(test -f "$T/home/.copilot/instructions/context7.instructions.md" && echo yes || echo no)" no
 assert_lacks "context7 entry removed" "$(cat "$T/home/.copilot/mcp-config.json")" "mcp.context7.com"
 assert_lacks "co-author setting removed" "$(cat "$T/home/.copilot/settings.json")" "includeCoAuthoredBy"
-run --source "$REPO" status --only copilot
+run --source "$REPO" status --only config
 assert_has "status missing after uninstall" "$OUT" "copilot: missing"
 done_env
 
@@ -406,30 +406,30 @@ run --source "$REPO" install --all
 assert_eq "exit 0" "$RC" 0
 assert_has "context-mode setup for copilot-cli ran" "$(logged)" "context-mode setup --yes --no-input --agents copilot-cli"
 assert_has "recorded in manifest" "$(cat "$T/home/.claude/agentry/install-manifest.json")" '"copilot": true'
-run --source "$REPO" status --only copilot
+run --source "$REPO" status --only config
 assert_has "status reports copilot-cli wired" "$OUT" "context-mode (copilot-cli): wired"
 : > "$T/log"
 run --source "$REPO" install --all
 assert_has "second run: already wired" "$OUT" "already wired"
 assert_lacks "second run: no second copilot-cli setup" "$(logged)" "context-mode setup"
-run --source "$REPO" uninstall --only copilot --yes
+run --source "$REPO" uninstall --only config --yes
 assert_eq "copilot uninstall exit 0" "$RC" 0
 assert_lacks "copilot uninstall leaves other agents alone" "$(logged)" "setup --remove"
 assert_has "copilot uninstall explains" "$OUT" "Copilot wiring is kept"
 run --source "$REPO" uninstall --only context-mode --yes
 assert_eq "context-mode uninstall exit 0" "$RC" 0
 assert_has "context-mode uninstall ran remove" "$(logged)" "setup --remove"
-run --source "$REPO" status --only copilot
+run --source "$REPO" status --only config
 assert_has "status: not wired after remove" "$OUT" "context-mode (copilot-cli): not wired"
 done_env
 echo "copilot: context-mode for Copilot skipped"
 new_env x npm realnode git claude copilot
 mkdir -p "$T/home/.copilot"
-run --source "$REPO" install --only copilot
+run --source "$REPO" install --only config
 assert_eq "no context-mode: exit 0" "$RC" 0
 assert_has "skip reason names context-mode" "$OUT" "context-mode CLI not on PATH"
 assert_lacks "nothing run" "$(logged)" "context-mode setup"
-run --source "$REPO" status --only copilot
+run --source "$REPO" status --only config
 assert_has "status says skipped" "$OUT" "context-mode (copilot-cli): skipped"
 done_env
 new_env x npm realnode git claude
@@ -456,33 +456,33 @@ echo "copilot trusted folders"
 new_env x npm realnode git claude copilot
 mkdir -p "$T/home/.copilot"
 printf '// managed automatically\n{\n  "host": "h"\n}\n' > "$T/home/.copilot/config.json"
-run --source "$REPO" install --only copilot --yes --trust "$T/my repo"
+run --source "$REPO" install --only config --yes --trust "$T/my repo"
 assert_eq "exit 0" "$RC" 0
 assert_has "folder with a space trusted" "$(cat "$T/home/.copilot/config.json")" "my repo"
 assert_has "comment kept" "$(cat "$T/home/.copilot/config.json")" "// managed automatically"
-run --source "$REPO" uninstall --only copilot --yes
+run --source "$REPO" uninstall --only config --yes
 assert_lacks "trust removed on uninstall" "$(cat "$T/home/.copilot/config.json")" "my repo"
 assert_has "comment kept after uninstall" "$(cat "$T/home/.copilot/config.json")" "// managed automatically"
 CFG_BEFORE="$(cat "$T/home/.copilot/config.json")"
-run --source "$REPO" install --only copilot --yes
+run --source "$REPO" install --only config --yes
 assert_eq "--yes without --trust adds nothing" "$(cat "$T/home/.copilot/config.json")" "$CFG_BEFORE"
-run --source "$REPO" uninstall --only copilot --yes
-printf '2\n5\n/tmp/typed one\n\n' > "$T/ans"
+run --source "$REPO" uninstall --only config --yes
+printf '2\n4\n/tmp/typed one\n\n' > "$T/ans"
 ENVX="SETUP_TTY=$T/ans" run --source "$REPO"
 assert_has "menu answer adds typed folder" "$(cat "$T/home/.copilot/config.json")" "typed one"
-run --source "$REPO" install --only copilot --yes --trust relative
+run --source "$REPO" install --only config --yes --trust relative
 assert_eq "relative --trust is a usage error" "$RC" 2
 done_env
 
 echo "opencode part"
 new_env x npm realnode git claude
-run --source "$REPO" install --only opencode
+run --source "$REPO" install --only config
 assert_has "skipped without OpenCode dir" "$OUT" "OpenCode not found"
 done_env
 
 new_env x npm realnode git claude
 mkdir -p "$T/home/.config/opencode"
-run --source "$REPO" install --only opencode
+run --source "$REPO" install --only config
 assert_eq "exit 0" "$RC" 0
 OC="$T/home/.config/opencode/opencode.json"
 assert_has "context7 entry added" "$(cat "$OC")" "mcp.context7.com"
@@ -490,14 +490,14 @@ assert_has "env reference" "$(cat "$OC")" "{env:CONTEXT7_API_KEY}"
 assert_has "oauth key" "$(cat "$OC")" "oauth"
 assert_lacks "no Claude-style reference" "$(cat "$OC")" '${CONTEXT7_API_KEY}'
 assert_has "restart hint" "$OUT" "opencode service restart"
-run --source "$REPO" install --only opencode
+run --source "$REPO" install --only config
 assert_has "second install says already applied" "$OUT" "already applied"
-run --source "$REPO" status --only opencode
+run --source "$REPO" status --only config
 assert_has "status installed" "$OUT" "opencode: installed"
-run --source "$REPO" uninstall --only opencode --yes
+run --source "$REPO" uninstall --only config --yes
 assert_eq "uninstall exit 0" "$RC" 0
 assert_eq "file setup created is removed" "$(test -f "$OC" && echo yes || echo no)" no
-run --source "$REPO" status --only opencode
+run --source "$REPO" status --only config
 assert_has "status missing after uninstall" "$OUT" "opencode: missing"
 done_env
 
@@ -507,9 +507,9 @@ mkdir -p "$T/home/.config/opencode"
 OC="$T/home/.config/opencode/opencode.json"
 printf '{\n  "theme": "x"\n}\n' > "$OC"
 cp "$OC" "$T/oc.orig"
-run --source "$REPO" install --only opencode
+run --source "$REPO" install --only config
 assert_has "entry added" "$(cat "$OC")" "mcp.context7.com"
-run --source "$REPO" uninstall --only opencode --yes
+run --source "$REPO" uninstall --only config --yes
 assert_eq "restored byte for byte" "$(cmp -s "$OC" "$T/oc.orig" && echo same)" same
 done_env
 
@@ -517,12 +517,12 @@ echo "opencode: second partial install keeps fileCreated"
 new_env x npm realnode git claude
 mkdir -p "$T/home/.config/opencode"
 OC="$T/home/.config/opencode/opencode.json"
-run --source "$REPO" install --only opencode
+run --source "$REPO" install --only config
 node -e 'const fs = require("fs"); const f = process.argv[1]; const j = JSON.parse(fs.readFileSync(f, "utf8")); delete j.mcp; fs.writeFileSync(f, JSON.stringify(j));' "$OC"
-run --source "$REPO" install --only opencode
+run --source "$REPO" install --only config
 assert_has "second install re-adds" "$OUT" "recorded opencode"
 assert_has "fileCreated still true" "$(cat "$T/home/.claude/agentry/install-manifest.json")" '"fileCreated": true'
-run --source "$REPO" uninstall --only opencode --yes
+run --source "$REPO" uninstall --only config --yes
 assert_eq "file removed after install, install, uninstall" "$(test -f "$OC" && echo yes || echo no)" no
 done_env
 
@@ -530,10 +530,10 @@ echo "opencode: JSONC comment kept"
 new_env x npm realnode git claude
 mkdir -p "$T/home/.config/opencode"
 printf '// my config\n{\n  "theme": "x"\n}\n' > "$T/home/.config/opencode/opencode.jsonc"
-run --source "$REPO" install --only opencode
+run --source "$REPO" install --only config
 assert_has "comment kept" "$(cat "$T/home/.config/opencode/opencode.jsonc")" "// my config"
 assert_has "entry in jsonc" "$(cat "$T/home/.config/opencode/opencode.jsonc")" "mcp.context7.com"
-run --source "$REPO" uninstall --only opencode --yes
+run --source "$REPO" uninstall --only config --yes
 assert_has "comment kept after uninstall" "$(cat "$T/home/.config/opencode/opencode.jsonc")" "// my config"
 done_env
 
@@ -541,6 +541,166 @@ echo "opencode: --all lists the part"
 new_env x npm realnode git claude
 run --source "$REPO" install --all --dry-run
 assert_has "plan lists OpenCode" "$OUT" "Apply OpenCode config"
+done_env
+
+echo "config: only Copilot present"
+new_env x npm realnode git claude copilot
+mkdir -p "$T/home/.copilot"
+run --source "$REPO" install --only config --yes
+assert_eq "exit 0" "$RC" 0
+assert_has "Copilot entry added" "$(cat "$T/home/.copilot/mcp-config.json")" "mcp.context7.com"
+assert_eq "no OpenCode dir created" "$(test -e "$T/home/.config/opencode" && echo yes || echo no)" no
+assert_has "OpenCode step skipped" "$OUT" "OpenCode not found"
+run --source "$REPO" status --only config
+assert_has "status: config" "$OUT" "config: installed"
+assert_has "status: copilot under config" "$OUT" "copilot: installed"
+assert_has "status: copilot context-mode line" "$OUT" "context-mode (copilot-cli)"
+assert_has "status: opencode under config" "$OUT" "opencode: missing"
+done_env
+
+echo "config: only OpenCode present"
+new_env x npm realnode git claude
+mkdir -p "$T/home/.config/opencode"
+run --source "$REPO" install --only config --yes
+assert_eq "exit 0" "$RC" 0
+assert_has "OpenCode entry added" "$(cat "$T/home/.config/opencode/opencode.json")" "mcp.context7.com"
+assert_has "Copilot step skipped" "$OUT" "Copilot not found"
+assert_eq "no Copilot dir created" "$(test -e "$T/home/.copilot" && echo yes || echo no)" no
+run --source "$REPO" status --only config
+assert_has "status: opencode installed" "$OUT" "opencode: installed"
+done_env
+
+echo "config: Copilot and OpenCode both present"
+new_env x npm realnode git claude copilot
+mkdir -p "$T/home/.copilot" "$T/home/.config/opencode"
+run --source "$REPO" install --only config --yes
+assert_eq "exit 0" "$RC" 0
+assert_has "Copilot entry added" "$(cat "$T/home/.copilot/mcp-config.json")" "mcp.context7.com"
+assert_has "OpenCode entry added" "$(cat "$T/home/.config/opencode/opencode.json")" "mcp.context7.com"
+run --source "$REPO" status
+assert_has "status lists copilot" "$OUT" "copilot: installed"
+assert_has "status lists opencode" "$OUT" "opencode: installed"
+done_env
+
+echo "alias: --only copilot and --only opencode"
+new_env x npm realnode git claude copilot
+mkdir -p "$T/home/.copilot"
+run --source "$REPO" install --only copilot --dry-run
+assert_eq "alias exit 0" "$RC" 0
+assert_has "alias notice" "$OUT" "'copilot' is now part of config"
+assert_has "alias runs config" "$OUT" "Apply config"
+run --source "$REPO" install --only opencode --dry-run
+assert_has "opencode alias notice" "$OUT" "'opencode' is now part of config"
+run --source "$REPO" install --only config --dry-run
+assert_lacks "no notice for config" "$OUT" "is now part of config"
+run --help
+assert_lacks "help drops copilot part" "$OUT" "  copilot        "
+assert_lacks "help drops opencode part" "$OUT" "  opencode       "
+assert_has "help: trust goes with config" "$OUT" "config part: add this folder"
+done_env
+
+echo "config: --trust"
+new_env x npm realnode git claude copilot
+mkdir -p "$T/home/.copilot"
+printf '{\n  "host": "h"\n}\n' > "$T/home/.copilot/config.json"
+run --source "$REPO" install --only config --yes --trust "$T/repo-a"
+assert_has "trusted with config" "$(cat "$T/home/.copilot/config.json")" "repo-a"
+done_env
+
+# old_install: what a 0.8 setup left behind, config, copilot and opencode applied and recorded as three manifest parts
+old_install() {
+  local p flag
+  mkdir -p "$T/home/.copilot" "$T/home/.config/opencode"
+  for p in config copilot opencode; do
+    flag="--$p"; [ "$p" != config ] || flag=""
+    # shellcheck disable=SC2086
+    env -i HOME="$T/home" CLAUDE_CONFIG_DIR="$T/home/.claude" PATH="$T/bin:/usr/bin:/bin" node "$REPO/scripts/apply-global.mjs" $flag --write --report "$T/report.json" >/dev/null || fail "0.8 apply $p"
+    env -i HOME="$T/home" PATH="$T/bin:/usr/bin:/bin" node "$REPO/scripts/setup-manifest.mjs" --config "$T/home/.claude" record "$p" "$T/report.json" || fail "0.8 record $p"
+  done
+  assert_eq "0.8 manifest has three parts" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "config copilot opencode"
+}
+# json_edit <file> <js on o>: edits a JSON file in place
+json_edit() { node -e 'const fs = require("fs"); const f = process.argv[1]; const o = JSON.parse(fs.readFileSync(f, "utf8")); '"$2"'; fs.writeFileSync(f, JSON.stringify(o, null, 2));' "$1"; }
+exists() { test -e "$1" && echo yes || echo no; }
+mf_path() { MF="$T/home/.claude/agentry/install-manifest.json"; }
+
+for how in "--only config" "--all"; do
+  echo "uninstall: 0.8 manifest with config, copilot and opencode parts ($how)"
+  new_env x npm realnode git claude
+  mf_path
+  old_install
+  # shellcheck disable=SC2086
+  run --source "$REPO" uninstall $how --yes
+  assert_eq "exit 0" "$RC" 0
+  assert_has "Copilot removal ran" "$OUT" "mcp-config.json: remove MCP server context7"
+  assert_has "OpenCode removal ran" "$OUT" "opencode.json: remove MCP server context7"
+  assert_lacks "Claude config removed" "$(snap)" "trail-autobuild.sh"
+  assert_lacks "Copilot entry removed" "$(cat "$T/home/.copilot/mcp-config.json" 2>/dev/null)" "mcp.context7.com"
+  assert_eq "Copilot rule removed" "$(exists "$T/home/.copilot/instructions/context7.instructions.md")" no
+  assert_eq "OpenCode file setup created is removed" "$(exists "$T/home/.config/opencode/opencode.json")" no
+  assert_eq "manifest forgotten" "$(exists "$MF")" no
+  run --source "$REPO" uninstall $how --yes
+  assert_eq "second uninstall exit 0" "$RC" 0
+  assert_has "second uninstall: nothing recorded" "$OUT" "nothing recorded by setup"
+  done_env
+done
+
+echo "uninstall: 0.8 manifest, user-edited Copilot and OpenCode entries survive"
+new_env x npm realnode git claude
+mf_path
+old_install
+json_edit "$T/home/.copilot/mcp-config.json" 'o.mcpServers.context7.url = "https://mine.invalid"'
+json_edit "$T/home/.config/opencode/opencode.json" 'o.mcp.servers.context7.url = "https://mine.invalid"; o.instructions.push("~/notes/mine.md")'
+run --source "$REPO" uninstall --only config --yes
+assert_eq "exit 0" "$RC" 0
+assert_has "reports the kept entry" "$OUT" "kept: MCP server context7 changed since install"
+assert_has "edited Copilot entry kept" "$(cat "$T/home/.copilot/mcp-config.json")" "mine.invalid"
+assert_has "edited OpenCode entry kept" "$(cat "$T/home/.config/opencode/opencode.json")" "mine.invalid"
+assert_has "user instructions entry kept" "$(cat "$T/home/.config/opencode/opencode.json")" "~/notes/mine.md"
+assert_lacks "setup's instructions entries removed" "$(cat "$T/home/.config/opencode/opencode.json")" "~/.claude/rules/"
+assert_eq "Copilot rule removed" "$(exists "$T/home/.copilot/instructions/context7.instructions.md")" no
+assert_eq "manifest forgotten" "$(exists "$MF")" no
+done_env
+
+echo "uninstall: --only copilot alias over a 0.8 manifest"
+new_env x npm realnode git claude
+mf_path
+old_install
+echo '{"copilot":true}' > "$T/cm.json"
+env -i HOME="$T/home" PATH="$T/bin:/usr/bin:/bin" node "$REPO/scripts/setup-manifest.mjs" --config "$T/home/.claude" record context-mode "$T/cm.json" || fail "record context-mode"
+run --source "$REPO" uninstall --only copilot --yes
+assert_eq "exit 0" "$RC" 0
+assert_has "alias notice" "$OUT" "'copilot' is now part of config"
+assert_lacks "Copilot entry removed" "$(cat "$T/home/.copilot/mcp-config.json" 2>/dev/null)" "mcp.context7.com"
+assert_eq "OpenCode removed too" "$(exists "$T/home/.config/opencode/opencode.json")" no
+assert_has "context-mode Copilot wiring kept, with a note" "$OUT" "Copilot wiring is kept"
+assert_eq "only context-mode left in the manifest" "$(node -p 'Object.keys(require(process.argv[1]).parts).join(" ")' "$MF")" "context-mode"
+done_env
+
+echo "uninstall: 0.8 manifest, agent folders already deleted"
+new_env x npm realnode git claude
+mf_path
+old_install
+rm -rf "$T/home/.copilot" "$T/home/.config/opencode"
+run --source "$REPO" uninstall --only config --yes
+assert_eq "exit 0" "$RC" 0
+assert_has "Copilot not found" "$OUT" "Copilot not found"
+assert_has "OpenCode not found" "$OUT" "OpenCode not found"
+assert_eq "Copilot folder not recreated" "$(exists "$T/home/.copilot")" no
+assert_eq "OpenCode folder not recreated" "$(exists "$T/home/.config/opencode")" no
+assert_eq "manifest forgotten" "$(exists "$MF")" no
+done_env
+
+echo "uninstall --all: context-mode removes its Copilot wiring, so no note"
+new_env x npm realnode git claude copilot
+mf_path
+mkdir -p "$T/home/.copilot"
+run --source "$REPO" install --all
+run --source "$REPO" uninstall --all --yes
+assert_eq "exit 0" "$RC" 0
+assert_lacks "no keep note" "$OUT" "Copilot wiring is kept"
+assert_has "context-mode remove ran" "$(logged)" "setup --remove"
+assert_eq "manifest left only tool records" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "agentry context-mode trail"
 done_env
 
 echo "---"
