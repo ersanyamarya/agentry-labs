@@ -6,6 +6,7 @@ const list = <T>(items: T[]) => ({ items });
 export const loadFixture = (): LoadData =>
   ({
     dir: "/work/app",
+    otherAgents: [],
     paths: {
       home: "/home/me",
       configDir: "/home/me/.claude",

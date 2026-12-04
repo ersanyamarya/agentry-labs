@@ -57,11 +57,8 @@ describe("messages", () => {
       "setup.sh uninstall --only copilot"
     );
   });
-  test("copilot: UI words come from the glossary", () => {
+  test("copilot: why-not words and the all-projects wording", () => {
     const { copilot, terms } = messages();
-    expect(copilot.column).toBe("Copilot");
-    expect(copilot.repoLabel).toBe("Copilot in this repo");
-    expect(copilot.repoState).toEqual({ on: "On", off: "Off" });
     expect(copilot.forAllProjects).toBe(
       `Shared with Copilot for ${terms.allProjects}`
     );
@@ -73,8 +70,6 @@ describe("messages", () => {
       "other",
       "repoWins",
     ]);
-    expect(copilot.preview.share("skill", "demo")).toContain(terms.allProjects);
-    expect(copilot.preview.unshare("skill", "demo")).toContain("demo");
   });
   test("copilot: command words name the kinds, the flag and the counts", () => {
     const { cli } = messages().copilot;

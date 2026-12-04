@@ -14,30 +14,13 @@ import {
 } from "./agents-reconcile.js";
 import { createBackups } from "./backups.js";
 import { type CatalogOptions, createCatalog } from "./catalog.js";
-import {
-  claudeShareItems,
-  createCopilotShare,
-  RULE as SHARE_RULE,
-  type ShareKind,
-  shareState,
-} from "./copilot-share.js";
 import { createDoctor, type DoctorOptions } from "./doctor.js";
 import { createFix, findingKey } from "./fix.js";
 import { createFixUndo } from "./fix-undo.js";
 import { createHookToggle, type HookAction } from "./hook-toggle.js";
-import { createCopilotReader } from "./inventory/copilot.js";
-import { createOpenCodeReader } from "./inventory/opencode.js";
 import type { AddArgs, SetArgs } from "./mcp-edit.js";
 import { createMcpEdit } from "./mcp-edit.js";
 import { createMcpToggle } from "./mcp-toggle.js";
-import { messages } from "./messages.js";
-import {
-  createOpenCodeShare,
-  RULE as OPENCODE_RULE,
-  opencodeAgentStates,
-  opencodeMcpStates,
-  opencodeRuleStates,
-} from "./opencode-share.js";
 import type { Paths } from "./paths.js";
 import type { PluginInstallArgs } from "./plugin-install.js";
 import { createPluginInstall } from "./plugin-install.js";
@@ -45,13 +28,7 @@ import { createPluginToggle } from "./plugin-toggle.js";
 import { createRules } from "./rules.js";
 import { createShelf } from "./shelf.js";
 import { createStatus } from "./status.js";
-import type {
-  CopilotShareState,
-  Finding,
-  FixOptions,
-  OpenCodeShareItem,
-  OpenCodeState,
-} from "./types.js";
+import type { Finding, FixOptions } from "./types.js";
 
 const failure = (error: unknown) =>
   `failed (${(error as { code?: string; name?: string } | undefined)?.code ?? (error as { name?: string } | undefined)?.name ?? "error"})`;
@@ -80,18 +57,6 @@ interface HookCall {
   dir: string;
   scope?: string;
   selector: string;
-}
-interface CopilotCall {
-  action: "share" | "unshare";
-  dir: string;
-  kind?: ShareKind;
-  name?: string;
-}
-export interface OpenCodeCall {
-  action: "share" | "unshare";
-  dir: string;
-  kind: "skill" | "agent" | "rule" | "mcp";
-  name: string;
 }
 type McpAddCall = Omit<AddArgs, "path" | "dryRun" | "yes"> & {
   dir: string;
@@ -164,148 +129,6 @@ export const createData = ({
     return withAgents(paths, scope, run, options);
   };
 
-  // Sharing Claude user items with Copilot (copilot-share.ts).
-  const copilotWords = messages().copilot;
-  const copilotState = (dir: string): CopilotShareState | undefined => {
-    const paths = makePaths(dir);
-    const copilot = createCopilotReader(paths).read({ cwd: dir });
-    if (!copilot.present) {
-      return;
-    }
-    const why: Partial<Record<string, string>> = {
-      other: copilotWords.whyNot.other,
-      setup: copilotWords.whyNot.setup,
-      repoWins: copilotWords.whyNot.repoWins,
-    };
-    return {
-      signedIn: copilot.signedIn,
-      trusted: copilot.trusted,
-      items: shareState(paths, dir).map(({ kind, name, state, repoWins }) => ({
-        kind,
-        name,
-        state,
-        repoWins,
-        ...(why[state] === undefined ? {} : { why: why[state] }),
-      })),
-    };
-  };
-  // What OpenCode loads, and what each Claude user item gets: skills are native, MCP servers are shared, notShared or
-  // other (see opencode-share.ts); so are agents and rules. Order: skills, agents, rules, MCP servers.
-  const opencodeState = (dir: string): OpenCodeState | undefined => {
-    const paths = makePaths(dir);
-    const inventory = createOpenCodeReader(paths).read({ cwd: dir });
-    if (!inventory.present) {
-      return;
-    }
-    const withWhy = (
-      kind: OpenCodeShareItem["kind"],
-      {
-        name,
-        state,
-        why,
-      }: { name: string; state: OpenCodeShareItem["state"]; why?: string }
-    ): OpenCodeShareItem => ({ kind, name, state, ...(why ? { why } : {}) });
-    const items: OpenCodeShareItem[] = [
-      ...claudeShareItems(paths)
-        .filter(({ kind }) => kind === "skill")
-        .map(
-          ({ name }): OpenCodeShareItem => ({
-            kind: "skill",
-            name,
-            state: "native",
-          })
-        ),
-      ...opencodeAgentStates(paths, dir).map((s) => withWhy("agent", s)),
-      ...opencodeRuleStates(paths).map((s) => withWhy("rule", s)),
-      ...opencodeMcpStates(paths).map((s) => withWhy("mcp", s)),
-    ];
-    return { home: paths.opencodeDir, ...inventory, items };
-  };
-  const copilotRun = async (
-    { dir, action, kind, name }: CopilotCall,
-    dryRun: boolean
-  ) => {
-    const paths = makePaths(dir);
-    const { code, lines } = await capture(
-      (io) => {
-        const options = {
-          ...io,
-          now,
-          isTTY: fixOptions.isTTY,
-          confirm: fixOptions.confirm,
-          runCommand: fixOptions.runCommand,
-        };
-        return createCopilotShare(paths, options);
-      },
-      (engine) => {
-        if (kind === undefined || name === undefined) {
-          return 2;
-        }
-        return engine[action]({ kind, name, dryRun, yes: !dryRun, path: dir });
-      }
-    );
-    return { code, lines };
-  };
-  const previewCopilot = async (call: CopilotCall): Promise<Preview> => {
-    const { code, lines } = await copilotRun(call, true);
-    return {
-      appliable:
-        code === 0 && lines.some((line) => line.startsWith(`[${SHARE_RULE}]`)),
-      text: lines
-        .join("\n")
-        .replace(/\n?Dry run: nothing written\./, "")
-        .trim(),
-    };
-  };
-  const applyCopilot = async (call: CopilotCall): Promise<Outcome> => {
-    const { code, lines } = await copilotRun(call, false);
-    return { ok: code === 0, text: lines.join("\n").trim() };
-  };
-
-  // Sharing Claude user items with OpenCode (opencode-share.ts). Skills are native: nothing to write, so the engine is
-  // not called for them (it would treat the name as an MCP server).
-  const opencodeRun = async (
-    { dir, action, kind, name }: OpenCodeCall,
-    dryRun: boolean
-  ) => {
-    if (kind === "skill") {
-      return {
-        code: 1,
-        lines: [messages().opencode.cli.nativeSkill(name)],
-      };
-    }
-    const paths = makePaths(dir);
-    return await capture(
-      (io) =>
-        createOpenCodeShare(paths, {
-          ...io,
-          now,
-          isTTY: fixOptions.isTTY,
-          confirm: fixOptions.confirm,
-          runCommand: fixOptions.runCommand,
-        }),
-      (engine) =>
-        engine[action]({ kind, name, dryRun, yes: !dryRun, path: dir })
-    );
-  };
-  const previewOpenCode = async (call: OpenCodeCall): Promise<Preview> => {
-    const { code, lines } = await opencodeRun(call, true);
-    return {
-      // The fix engine prints each planned change as `[opencode-share] <description>` (RULE in opencode-share.ts).
-      appliable:
-        code === 0 &&
-        lines.some((line) => line.startsWith(`[${OPENCODE_RULE}]`)),
-      text: lines
-        .join("\n")
-        .replace(/\n?Dry run: nothing written\./, "")
-        .trim(),
-    };
-  };
-  const applyOpenCode = async (call: OpenCodeCall): Promise<Outcome> => {
-    const { code, lines } = await opencodeRun(call, false);
-    return { ok: code === 0, text: lines.join("\n").trim() };
-  };
-
   // Collects everything a tab shows; a failed part is reported, never thrown, so one bad file cannot blank the UI.
   const load = (dir: string) => {
     const paths = makePaths(dir);
@@ -328,23 +151,6 @@ export const createData = ({
       err: () => undefined,
       warn: () => undefined,
     };
-    // Only when ~/.copilot exists; a failed read keeps the field with a loadError note.
-    const copilot = attempt("copilot", () => copilotState(dir) ?? {}, {
-      signedIn: false,
-      trusted: false,
-      items: [],
-    });
-    // Only when the OpenCode config directory exists; same failure handling as Copilot.
-    const opencode = attempt("opencode", () => opencodeState(dir) ?? {}, {
-      present: false,
-      home: "",
-      items: [],
-      instructions: [],
-      mcp: [],
-      agents: [],
-      skills: [],
-      shape: "none",
-    });
     return {
       dir,
       paths,
@@ -354,8 +160,6 @@ export const createData = ({
         () => ({ list: agentsStatus(paths, dir) }),
         { list: [] }
       ).list,
-      ...(Object.keys(copilot).length > 0 ? { copilot } : {}),
-      ...(Object.keys(opencode).length > 0 ? { opencode } : {}),
       status: attempt(
         "status",
         () =>
@@ -1141,11 +945,5 @@ export const createData = ({
     applyFix,
     previewUndo,
     applyUndo,
-    copilotState,
-    previewCopilot,
-    applyCopilot,
-    opencodeState,
-    previewOpenCode,
-    applyOpenCode,
   };
 };

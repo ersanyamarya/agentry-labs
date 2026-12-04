@@ -5,7 +5,6 @@ import { statSync } from "node:fs";
 import { createData } from "@agentry/core/data";
 import { maskHeader, maskMap } from "@agentry/core/mask";
 import { createPaths } from "@agentry/core/paths";
-import type { CopilotShareState, OpenCodeState } from "@agentry/core/types";
 import { packageVersion } from "@agentry/core/version";
 import { implement, ORPCError } from "@orpc/server";
 import { RPCHandler } from "@orpc/server/fetch";
@@ -46,29 +45,9 @@ const remask = (server: Loaded["status"]["mcp"]["servers"][number]) => ({
   headers: server.headers && maskMap(server.headers, maskHeader),
 });
 
-// Allow-list: only the share part of OpenCode's state goes out. Its MCP inventory carries masked header and env values
-// that the browser has no use for, so it is dropped here as well as by the contract's output schema.
-const opencodeShare = (state: OpenCodeState & { loadError?: string }) => ({
-  present: state.present,
-  home: state.home,
-  items: state.items,
-  ...(state.loadError ? { loadError: state.loadError } : {}),
-});
-
 const toJson = (loaded: Loaded) => ({
   dir: loaded.dir,
-  // Only when OpenCode's config folder exists (core's load leaves the field out otherwise).
-  ...(loaded.opencode
-    ? {
-        opencode: opencodeShare(
-          loaded.opencode as OpenCodeState & { loadError?: string }
-        ),
-      }
-    : {}),
-  // Only when Copilot's folder exists (core's load leaves the field out otherwise); core types it loosely.
-  ...(loaded.copilot
-    ? { copilot: loaded.copilot as CopilotShareState & { loadError?: string } }
-    : {}),
+  otherAgents: loaded.otherAgents,
   paths: {
     home: loaded.paths.home,
     configDir: loaded.paths.configDir,
@@ -157,29 +136,6 @@ export const createRouter = (data: Api) => {
       applyFix: os.doctor.applyFix.handler(call(data.applyFix)),
       previewUndo: os.doctor.previewUndo.handler(call(data.previewUndo)),
       applyUndo: os.doctor.applyUndo.handler(call(data.applyUndo)),
-    },
-    copilot: {
-      copilotState: os.copilot.copilotState.handler(
-        call(({ dir }) => data.copilotState(dir) ?? null)
-      ),
-      previewCopilot: os.copilot.previewCopilot.handler(
-        call(data.previewCopilot)
-      ),
-      applyCopilot: os.copilot.applyCopilot.handler(call(data.applyCopilot)),
-    },
-    opencode: {
-      opencodeState: os.opencode.opencodeState.handler(
-        call(({ dir }) => {
-          const state = data.opencodeState(dir);
-          return state ? opencodeShare(state) : null;
-        })
-      ),
-      previewOpenCode: os.opencode.previewOpenCode.handler(
-        call(data.previewOpenCode)
-      ),
-      applyOpenCode: os.opencode.applyOpenCode.handler(
-        call(data.applyOpenCode)
-      ),
     },
     backups: {
       restoreBackup: os.backups.restoreBackup.handler(call(data.restoreBackup)),

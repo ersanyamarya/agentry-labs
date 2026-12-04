@@ -48,16 +48,6 @@ export const mockClient = {
     previewUndo: preview(),
     applyUndo: write(),
   },
-  copilot: {
-    copilotState: vi.fn(async () => null),
-    previewCopilot: preview(),
-    applyCopilot: write(),
-  },
-  opencode: {
-    opencodeState: vi.fn(async () => null),
-    previewOpenCode: preview(),
-    applyOpenCode: write(),
-  },
   backups: { restoreBackup: write(), pruneBackups: write() },
 };
 

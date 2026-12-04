@@ -5,13 +5,11 @@
 import type { ContractRouterClient } from "@orpc/contract";
 import { backupsContract } from "./backups.js";
 import { catalogContract } from "./catalog.js";
-import { copilotContract } from "./copilot.js";
 import { doctorContract } from "./doctor.js";
 import { hooksContract } from "./hooks.js";
 import { info } from "./info.js";
 import { load } from "./load.js";
 import { mcpContract } from "./mcp.js";
-import { opencodeContract } from "./opencode.js";
 import { pluginsContract } from "./plugins.js";
 import { rulesContract } from "./rules.js";
 import { skillsContract } from "./skills.js";
@@ -27,8 +25,6 @@ export const contract = {
   catalog: catalogContract,
   doctor: doctorContract,
   backups: backupsContract,
-  copilot: copilotContract,
-  opencode: opencodeContract,
 };
 
 export type Contract = typeof contract;

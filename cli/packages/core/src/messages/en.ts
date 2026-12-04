@@ -442,22 +442,6 @@ const web = {
     cancel: "Cancel",
     apply: "Apply",
   },
-  // The Copilot column, its checkbox and the key hint; the shared words (states, why-not, previews) are in `copilot`.
-  copilot: {
-    checkboxAria: (kind: string, name: string, isShared: boolean) =>
-      `${isShared ? "Stop sharing" : "Share"} the ${kind} ${name} with Copilot`,
-    shareTip: `Tick to share with Copilot for ${allProjects}`,
-    sharedTip: `Shared with Copilot for ${allProjects}; untick to stop sharing`,
-    hint: "C share with Copilot · T Copilot in this repo",
-  },
-  // The OpenCode column, its checkbox and the key hint; the shared words (states, why-not, previews) are in `opencode`.
-  opencode: {
-    checkboxAria: (kind: string, name: string, isShared: boolean) =>
-      `${isShared ? "Stop sharing" : "Share"} the ${kind} ${name} with OpenCode`,
-    shareTip: `Tick to share with OpenCode for ${allProjects}`,
-    sharedTip: `Shared with OpenCode for ${allProjects}; untick to stop sharing`,
-    hint: "O share with OpenCode",
-  },
   // WEB-INSERT
 };
 
@@ -1502,33 +1486,6 @@ export const en = {
       repoWins: "This repo's own wins",
     },
     kinds: { skill: "skill", agent: "agent", rule: "rule", mcp: "MCP server" },
-    // What the UIs show around the share state: column, per-repo switch, signed-out note, why a row cannot be shared, preview titles.
-    column: "Copilot",
-    repoLabel: "Copilot in this repo",
-    repoState: { on: capital(on), off: capital(off) },
-    repoLabelShort: "Copilot here",
-    // The terminal UI: short words for the list cell (the full states are in `states`), the detail line, footer keys and help.
-    cell: {
-      other: "Other",
-      setup: "By setup",
-      repoWins: "Repo wins",
-      none: "-",
-    },
-    // A row with no reason of its own (CLAUDE.md, a nested rule, a broken link) that C cannot share.
-    cannot: "agentry cannot share this item with Copilot.",
-    detail: (text: string) => `Copilot: ${text}`,
-    detailShared: `Shared for ${allProjects}`,
-    detailNotShared: `Not shared; C shares it for ${allProjects}`,
-    keys: {
-      share: "share with Copilot",
-      shareShort: "share",
-      unshare: "stop sharing",
-      unshareShort: "unshare",
-    },
-    help: [
-      ["C", `share or stop sharing with Copilot, for ${allProjects}`],
-      ["T", "turn Copilot on or off in this repo"],
-    ] as [string, string][],
     signedOut: "Not signed in to Copilot",
     whyNot: {
       projectOnly:
@@ -1540,12 +1497,6 @@ export const en = {
       other: "Something else is already there; agentry will not touch it.",
       repoWins:
         "This repo has its own item of that name; Copilot uses it here.",
-    },
-    preview: {
-      share: (kind: string, name: string) =>
-        `Share the ${kind} ${name} with Copilot for ${allProjects}`,
-      unshare: (kind: string, name: string) =>
-        `Stop sharing the ${kind} ${name} with Copilot`,
     },
     forAllProjects: `${capital(shared)} with Copilot for ${allProjects}`,
     describeShare: (kind: string, name: string, path: string) =>
@@ -1680,31 +1631,6 @@ export const en = {
       other: "Something else is there",
     },
     kinds: { skill: "skill", agent: "agent", rule: "rule", mcp: "MCP server" },
-    // The terminal UI (and later the web UI): column, short cell words, detail lines, footer keys and why-not texts.
-    ui: {
-      column: "OpenCode",
-      cell: { native: "Native", other: "Other", none: "-" },
-      // A row with no reason of its own (CLAUDE.md, a nested rule) that O cannot share.
-      cannot: "agentry cannot share this item with OpenCode.",
-      detail: (text: string) => `OpenCode: ${text}`,
-      detailShared: `Shared for ${allProjects}`,
-      detailNotShared: `Not shared; O shares it for ${allProjects}`,
-      detailNative: "native, it reads ~/.claude/skills",
-      help: [
-        ["O", `share or stop sharing with OpenCode, for ${allProjects}`],
-      ] as [string, string][],
-      keys: {
-        share: "share with OpenCode",
-        shareShort: "OC share",
-        unshare: "stop sharing with OpenCode",
-        unshareShort: "OC unshare",
-      },
-      whyNot: {
-        projectOnly:
-          "A project item: OpenCode reads this repo's own files, so there is nothing to share.",
-        native: "Loaded by OpenCode already: it reads ~/.claude/skills.",
-      },
-    },
     whyNot: {
       other: "Something is already there; agentry will not touch it.",
       unreadable: "The OpenCode config could not be read; not touching it.",

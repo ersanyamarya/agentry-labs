@@ -17,7 +17,6 @@ import {
 import type { ComponentType } from "react";
 import type { LoadData } from "../contract/index.js";
 import { type Scope, useScope } from "../lib/scope.js";
-import { useCopilot } from "./copilot.js";
 import { Kbd } from "./ui/kbd.js";
 import {
   Sidebar,
@@ -130,7 +129,6 @@ export const AppSidebar = ({
   });
   const { scope, setScope } = useScope();
   const onSkills = pathname === "/" || pathname.startsWith("/skills");
-  const copilot = useCopilot();
   const counts = sectionCounts(data);
   const errors = data?.doctor.summary.error ?? 0;
   const problems = errors + (data?.doctor.summary.warning ?? 0);
@@ -220,6 +218,16 @@ export const AppSidebar = ({
         ))}
       </SidebarContent>
       <SidebarFooter className="px-3 pb-5">
+        {(data?.otherAgents ?? []).map((agent) => (
+          <div className="text-muted-foreground px-2 text-sm" key={agent.name}>
+            {agent.differ === 0
+              ? m.sidebar.agentInSync(m.sidebar.agentNames[agent.name])
+              : m.sidebar.agentDiffer(
+                  m.sidebar.agentNames[agent.name],
+                  agent.differ
+                )}
+          </div>
+        ))}
         <div className="text-muted-foreground flex items-center gap-2 px-2 text-sm">
           <span
             aria-hidden="true"
@@ -238,7 +246,6 @@ export const AppSidebar = ({
           </button>
         </div>
       </SidebarFooter>
-      {copilot.dialog}
     </Sidebar>
   );
 };

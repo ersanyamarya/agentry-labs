@@ -400,7 +400,7 @@ export interface CopilotInventory {
   trusted: boolean;
 }
 
-/** One Claude user item and whether Copilot gets it (the facade's `copilotState`). */
+/** One Claude user item and whether Copilot gets it (the reconcile engine's state). */
 export interface CopilotShareItem {
   kind: "skill" | "agent" | "rule" | "mcp";
   name: string;
@@ -488,7 +488,7 @@ export interface OpenCodeInventory {
   skills: OpenCodeSkill[];
 }
 
-/** One Claude user item and what OpenCode gets (the facade's `opencodeState`). */
+/** One Claude user item and what OpenCode gets (the reconcile engine's state). */
 export interface OpenCodeShareItem {
   kind: "skill" | "agent" | "rule" | "mcp";
   name: string;

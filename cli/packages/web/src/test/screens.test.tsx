@@ -1,7 +1,6 @@
 // The other seven screens, against a fake client: what each lists, and that every write shows its preview first and only
 // calls the apply procedure after Apply.
 
-import { messages } from "@agentry/core/messages";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   cleanup,
@@ -233,22 +232,31 @@ describe("Rules delete", () => {
   });
 });
 
-describe("Copilot column", () => {
-  test.each([
-    ["MCP", <McpScreen key="m" />, "demo"],
-    ["Agents", <AgentsScreen key="a" />, "reviewer"],
-    ["Rules", <RulesScreen key="r" />, "context7"],
-  ])(
-    "%s has no Copilot column or checkbox while load carries no Copilot",
-    async (_name, ui, row) => {
-      mount(ui);
-      await inTable().findByText(row);
-      expect(screen.queryByText(messages().copilot.column)).toBeNull();
-      expect(
-        screen.queryAllByRole("checkbox", { name: /with Copilot/ })
-      ).toEqual([]);
-    }
-  );
+describe("agent lines", () => {
+  test("an MCP disable preview shows the Copilot and OpenCode lines the facade adds", async () => {
+    mockClient.mcp.previewMcp.mockResolvedValueOnce({
+      appliable: true,
+      text: "Would change a file\nCopilot: remove mcp demo\nOpenCode: remove mcp demo",
+    });
+    mount(<McpScreen />);
+    await inTable().findByText("demo");
+    await userEvent.click(
+      screen.getByRole("switch", { name: "Turn demo off" })
+    );
+    const box = await dialog();
+    expect(
+      await within(box).findByText(/Copilot: remove mcp demo/)
+    ).toBeTruthy();
+    expect(within(box).getByText(/OpenCode: remove mcp demo/)).toBeTruthy();
+  });
+
+  test("the screens have no per-agent column or checkbox", async () => {
+    mount(<McpScreen />);
+    await inTable().findByText("demo");
+    expect(
+      screen.queryAllByRole("checkbox", { name: /with (Copilot|OpenCode)/ })
+    ).toEqual([]);
+  });
 });
 
 describe("Backups", () => {
