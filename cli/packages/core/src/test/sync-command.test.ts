@@ -110,6 +110,40 @@ describe("agentry sync", () => {
     expect(lines.join("\n")).toContain("Nothing to sync.");
   });
 
+  test("--quiet prints nothing when there is nothing to do", async () => {
+    expect(await sync({ quiet: true })).toBe(0);
+    expect(lines).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+
+  test("--quiet applies without asking and prints one line; the next run prints nothing", async () => {
+    await shareAgent();
+    put(join(claude, "agents", "rev.md"), AGENT("Reviews everything"));
+    lines.length = 0;
+    expect(await sync({ quiet: true })).toBe(0);
+    expect(readFileSync(agentFile(), "utf8")).toContain("Reviews everything");
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toMatch(/^agentry sync: \d+ items? synced/);
+    lines.length = 0;
+    expect(await sync({ quiet: true })).toBe(0);
+    expect(lines).toEqual([]);
+  });
+
+  test("--quiet --dry-run prints nothing and writes nothing", async () => {
+    await shareAgent();
+    put(join(claude, "agents", "rev.md"), AGENT("Reviews everything"));
+    const before = readFileSync(agentFile(), "utf8");
+    lines.length = 0;
+    expect(await sync({ quiet: true, dryRun: true })).toBe(0);
+    expect(lines).toEqual([]);
+    expect(readFileSync(agentFile(), "utf8")).toBe(before);
+  });
+
+  test("--quiet with --json is a usage error", async () => {
+    expect(await sync({ quiet: true, json: true })).toBe(2);
+    expect(errors.join("\n")).toContain("--quiet and --json");
+  });
+
   test("a dry run lists the outdated agent and writes nothing", async () => {
     await shareAgent();
     put(join(claude, "agents", "rev.md"), AGENT("Reviews everything"));

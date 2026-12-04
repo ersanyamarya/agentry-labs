@@ -131,6 +131,26 @@ describe("agentry sync", () => {
     assert.match(result.stdout, /Nothing to sync/);
   });
 
+  test("--quiet applies without --yes, prints one line, then nothing", () => {
+    const first = sync(["--quiet"]);
+    assert.equal(first.status, 0, first.stdout + first.stderr);
+    assert.match(first.stdout.trim(), /^agentry sync: \d+ items? synced/);
+    assert.equal(first.stdout.trim().split("\n").length, 1);
+    assert.match(readFileSync(configFile(), "utf8"), /demo-rule\.md/);
+    const again = sync(["--quiet"]);
+    assert.equal(again.status, 0);
+    assert.equal(again.stdout, "");
+    assert.equal(again.stderr, "");
+  });
+
+  test("--quiet --dry-run prints nothing and writes nothing", () => {
+    const before = snapshot(fx.root);
+    const result = sync(["--quiet", "--dry-run"]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "");
+    assert.deepEqual(snapshot(fx.root), before);
+  });
+
   test("--to is an unknown option and exits 2; so is a stray argument", () => {
     const result = sync(["--to", "opencode"]);
     assert.equal(result.status, 2);

@@ -9,6 +9,7 @@ import { fileURLToPath } from "node:url";
 const repo = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const script = join(repo, "scripts", "apply-global.mjs");
 const HOOK = 'sh "$HOME/.claude/helpers/trail-autobuild.sh"';
+const SYNC_HOOK = 'sh "$HOME/.claude/helpers/agentry-sync.sh"';
 
 function sandbox() {
 	const home = mkdtempSync(join(tmpdir(), "apply-"));
@@ -30,6 +31,8 @@ test("first run into an empty home adds everything", () => {
 	assert.equal(r.status, 0, r.stderr);
 	const settings = read(join(home, ".claude/settings.json"));
 	assert.equal(settings.hooks.SessionStart[0].hooks[0].command, HOOK);
+	assert.equal(settings.hooks.SessionStart[1].hooks[0].command, SYNC_HOOK);
+	assert.equal(statSync(join(home, ".claude/helpers/agentry-sync.sh")).mode & 0o777, 0o755);
 	assert.equal(settings.statusLine.type, "command");
 	assert.equal(settings.subagentStatusLine.type, "command");
 	assert.equal(settings.env.TRAIL_INVOKED_AS, "trail");
@@ -58,7 +61,7 @@ test("the author's existing SessionStart entry is not duplicated", () => {
 	writeFileSync(join(home, ".claude/settings.json"), JSON.stringify({ hooks: { SessionStart: [{ hooks: [{ type: "command", command: HOOK }] }] } }));
 	run("--write");
 	const settings = read(join(home, ".claude/settings.json"));
-	assert.equal(settings.hooks.SessionStart.length, 1);
+	assert.deepEqual(settings.hooks.SessionStart.map((e) => e.hooks[0].command), [HOOK, SYNC_HOOK]);
 });
 
 test("a different statusLine is left as is", () => {
@@ -101,11 +104,15 @@ test("--report lists exactly what was added", () => {
 	const reportFile = join(home, "report.json");
 	run("--write", "--report", reportFile);
 	const report = read(reportFile);
-	assert.deepEqual(report.hooks, [{ event: "SessionStart", command: HOOK }]);
+	assert.deepEqual(report.hooks, [
+		{ event: "SessionStart", command: HOOK },
+		{ event: "SessionStart", command: SYNC_HOOK },
+	]);
 	assert.deepEqual(report.settings.map((s) => s.key).sort(), ["attribution", "env.TRAIL_INVOKED_AS", "statusLine", "subagentStatusLine"]);
 	assert.deepEqual(report.mcp, ["context7"]);
 	assert.ok(report.files.every((f) => /^[0-9a-f]{64}$/.test(f.sha256)));
 	assert.ok(report.files.some((f) => f.path.endsWith("helpers/trail-autobuild.sh")));
+	assert.ok(report.files.some((f) => f.path.endsWith("helpers/agentry-sync.sh")));
 	run("--write", "--report", reportFile);
 	const again = read(reportFile);
 	assert.deepEqual([again.hooks, again.settings, again.mcp, again.files], [[], [], [], []]);

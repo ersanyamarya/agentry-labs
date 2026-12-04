@@ -16,6 +16,14 @@
 						"command": "sh \"$HOME/.claude/helpers/trail-autobuild.sh\""
 					}
 				]
+			},
+			{
+				"hooks": [
+					{
+						"type": "command",
+						"command": "sh \"$HOME/.claude/helpers/agentry-sync.sh\""
+					}
+				]
 			}
 		]
 	},

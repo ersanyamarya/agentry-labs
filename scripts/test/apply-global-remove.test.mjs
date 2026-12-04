@@ -69,6 +69,8 @@ test("removes only listed entries that still match", () => {
 	assert.ok(existsSync(join(s.config, "rules", "mine.md")));
 	for (const name of rulesInRepo) assert.ok(!existsSync(join(s.config, "rules", name)), name);
 	assert.ok(!existsSync(join(s.config, "helpers", "trail-autobuild.sh")));
+	assert.ok(!existsSync(join(s.config, "helpers", "agentry-sync.sh")));
+	assert.doesNotMatch(r.stdout, /agentry-sync\.sh"\$/m);
 	assert.doesNotMatch(r.stdout, /"trail"|CONTEXT7_API_KEY/);
 });
 

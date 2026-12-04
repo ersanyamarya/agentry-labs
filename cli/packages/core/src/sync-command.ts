@@ -24,6 +24,8 @@ export interface SyncCommandArgs {
   json?: boolean;
   /** The folder the engines run for (their fix-engine cwd); default process.cwd(). */
   path?: string;
+  /** For hooks: apply without asking, print nothing when idle and one line when something changed. */
+  quiet?: boolean;
   yes?: boolean;
 }
 
@@ -64,6 +66,7 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
     yes,
     json,
     path,
+    quiet,
   }: SyncCommandArgs = {}): Promise<number> => {
     const say = options.out ?? console.log;
     const complain = options.err ?? console.error;
@@ -71,15 +74,24 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
       complain(text.yesAndDryRun);
       return 2;
     }
+    if (quiet && json) {
+      complain(text.quietAndJson);
+      return 2;
+    }
     if (json && !(yes || dryRun)) {
       complain(text.jsonNeedsYes);
       return 2;
     }
+    // --quiet: print nothing unless a write ran (then one line); errors still reach stderr.
     // In --json mode stdout carries only the report: agent output goes into it, the rest to stderr.
     const engine = createReconcile(paths, {
       ...options,
       ...(path !== undefined && { path }),
-      out: json ? (line) => complain(String(line)) : say,
+      out: json
+        ? (line) => complain(String(line))
+        : quiet
+          ? () => undefined
+          : say,
       err: complain,
     });
     const plan = await engine.plan({ scope: "all" });
@@ -88,7 +100,7 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
       (sum, entry) => sum + entry.steps.length,
       0
     );
-    if (!json) {
+    if (!(json || quiet)) {
       for (const line of previewLines(plan)) {
         say(line);
       }
@@ -112,7 +124,7 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
       return exitCode;
     };
     if (total === 0) {
-      if (!json) {
+      if (!(json || quiet)) {
         say(text.nothing);
       }
       return finish(0, Boolean(dryRun));
@@ -120,13 +132,17 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
     if (dryRun) {
       return finish(0, true);
     }
+    const asked = Boolean(yes || quiet);
 
     let done = 0;
     let ran = 0;
     const code = await engine.apply(plan, {
-      yes: Boolean(yes),
+      yes: asked,
       sink: (agent) => {
         const report = reports.find((entry) => entry.target === agent);
+        if (quiet) {
+          return { out: () => undefined, err: complain };
+        }
         return json && report
           ? {
               out: (line) => report.output.push(String(line)),
@@ -153,7 +169,15 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
     if (ran === 0) {
       return finish(code, true); // asked to re-run, or declined: nothing was written
     }
-    if (!json) {
+    if (quiet) {
+      if (done > 0) {
+        const notes = plan.agents.reduce(
+          (sum, entry) => sum + entry.notes.length,
+          0
+        );
+        say(text.quietDone(done, notes));
+      }
+    } else if (!json) {
       say(text.done(done));
     }
     return finish(code, false);

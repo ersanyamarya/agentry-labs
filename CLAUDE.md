@@ -33,7 +33,7 @@ Remember, before writing any code:
 ├── claude-md-files/     # Reusable Claude Code project guidance
 │   └── BASIC_CLAUDE.md
 ├── rules/               # context7, trail (setup installs each as a user-level rule, and mirrors it to ~/.copilot/instructions)
-├── global/              # settings.fragment.json (env, hooks, status line, attribution), mcp.json and helpers/, applied by the `config` part of setup.sh through scripts/apply-global.mjs (trail and context-mode wire themselves); global/copilot/ holds the Copilot settings fragment, MCP entry and trail hook; OpenCode uses global/mcp.json and rules/, with no global/opencode/ folder
+├── global/              # settings.fragment.json (env, hooks, status line, attribution), mcp.json and helpers/ (trail-autobuild.sh, agentry-sync.sh: a SessionStart hook that runs `agentry sync --quiet` in the background under a lock), applied by the `config` part of setup.sh through scripts/apply-global.mjs (trail and context-mode wire themselves); global/copilot/ holds the Copilot settings fragment, MCP entry and trail hook; OpenCode uses global/mcp.json and rules/, with no global/opencode/ folder
 ├── docs/decisions.md    # One decision log kept from implemented plans (the plans themselves are deleted; see git history)
 ├── bundles.tsv          # tags each component with one of five topic bundles: general, web, flutter, flutter-assets, mongodb
 ├── scripts/             # setup.sh (parts: agentry, trail, context-mode, config; config wires Claude plus each detected agent, Copilot and OpenCode, and context-mode for copilot-cli when both CLIs exist; context-mode needs Node 24.15+), setup-manifest.mjs, check-bundles.mjs, utils.sh, apply-global.mjs, lib/opencode-global.mjs (the OpenCode step, behind apply-global.mjs --opencode), skill-drift.mjs, test/, image-gen-tools/ (README cover generator)
@@ -61,6 +61,7 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 node scripts/check-bundles.mjs && node --test scripts/test/*.mjs
 bash scripts/test/setup.test.sh
 sh scripts/test/trail-autobuild.test.sh
+sh scripts/test/agentry-sync.test.sh
 
 # Manual local install
 mkdir -p .claude/skills

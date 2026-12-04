@@ -158,6 +158,7 @@ To check what an agent holds, read its status line or run `agentry sync --dry-ru
 agentry sync --dry-run                 # preview every step for every present agent; writes nothing
 agentry sync --yes                     # apply them
 agentry sync --dry-run --json          # the same plan as JSON (--json needs --yes or --dry-run)
+agentry sync --quiet                   # for hooks: applies without asking; prints nothing when idle, one line when it synced; errors go to stderr (with --dry-run: prints nothing; not with --json)
 ```
 
 Each step is one of:
@@ -175,7 +176,11 @@ those sets are marked "agents", so a bare undo skips them. `--json` prints `{ ve
 An outdated item has two steps (its unshare, then its share), so undo it twice.
 
 Exit codes: `0` done, previewed, declined, nothing to do, or refusals only; `1` a failed write; `2` usage, including `--yes`
-with `--dry-run`, `--json` without `--yes` or `--dry-run`, and `--to`, which no longer exists.
+with `--dry-run`, `--json` without `--yes` or `--dry-run`, `--quiet` with `--json`, and `--to`, which no longer exists.
+
+#### Automatic sync
+
+`--quiet` is meant for hooks, so it applies without asking (every step is still backed up and undoable, and only items agentry owns are touched). It prints nothing when there is nothing to do, and one line (`agentry sync: 2 items synced, 1 left alone.`) when it wrote something. Refusals and notes appear only as that count; errors still go to stderr. Setup's `config` part installs a Claude Code SessionStart hook, `~/.claude/helpers/agentry-sync.sh`, that runs `agentry sync --quiet` in the background, so edits made outside agentry (a hand-edited `~/.claude.json`, a skill dropped into `~/.claude/skills`, plugin or MCP changes through the `claude` CLI, an agent installed later) reach Copilot and OpenCode at the next session start. The helper does nothing when `agentry` is not on PATH, takes the lock folder `<config>/agentry/sync.lock` (a lock older than 10 minutes is dropped) so sessions never race, never blocks the session and always exits 0.
 
 ### agentry ui
 

@@ -192,6 +192,8 @@ STRAY="$(cd "$T/home" && find . -maxdepth 1 -mindepth 1 | sort | tr "\n" " ")"
 assert_eq "nothing stray in HOME" "$STRAY" "./.claude ./.trail "
 assert_eq "statusline copied" "$(cat "$T/home/.claude/helpers/trail-statusline.cjs")" "// fake statusline"
 assert_has "config applied" "$(cat "$T/home/.claude/settings.json")" "trail-autobuild.sh"
+assert_has "sync hook applied" "$(cat "$T/home/.claude/settings.json")" "agentry-sync.sh"
+assert_eq "sync helper copied" "$(cmp -s "$T/home/.claude/helpers/agentry-sync.sh" "$REPO/global/helpers/agentry-sync.sh" && echo same)" same
 assert_has "verify ran agentry doctor" "$L" "agentry doctor"
 assert_lacks "scan skipped without ~/ws" "$L" "agentry scan"
 assert_has "scan skipped message" "$OUT" "no ~/ws"
@@ -241,6 +243,7 @@ FIRST="$(snap)"
 run --source "$REPO" uninstall --all --yes
 assert_eq "uninstall exit 0" "$RC" 0
 assert_lacks "config removed" "$(snap)" "trail-autobuild.sh"
+assert_lacks "sync hook and helper removed" "$(snap)" "agentry-sync.sh"
 assert_lacks "trail wiring removed" "$(snap)" "graft-hooks"
 assert_has "tools kept by default" "$OUT" "kept"
 if [ -x "$T/bin/agentry" ]; then pass "tools still installed"; else fail "tools still installed"; fi
@@ -370,6 +373,7 @@ printf '4\n2\n4\n' > "$T/ans"
 ENVX="SETUP_TTY=$T/ans" run --source "$REPO" --yes
 assert_eq "exit 0" "$RC" 0
 assert_lacks "config removed" "$(snap)" "trail-autobuild.sh"
+assert_lacks "sync hook and helper removed" "$(snap)" "agentry-sync.sh"
 assert_has "trail wiring remains" "$(snap)" "graft-hooks"
 done_env
 

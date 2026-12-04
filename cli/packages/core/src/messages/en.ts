@@ -1843,7 +1843,10 @@ export const en = {
     cli: {
       jsonNeedsYes: "--json needs --yes or --dry-run with this command.",
       yesAndDryRun: "--yes and --dry-run cannot be used together",
+      quietAndJson: "--quiet and --json cannot be used together",
       nothing: "Nothing to sync.",
+      quietDone: (count: number, notes: number) =>
+        `agentry sync: ${count} item${count === 1 ? "" : "s"} synced${notes > 0 ? `, ${notes} left alone` : ""}.`,
       done: (count: number) => `Synced ${count} item${count === 1 ? "" : "s"}.`,
     },
     // Why a share is left alone (changed) or why sync cannot act on it (gone, outdated).

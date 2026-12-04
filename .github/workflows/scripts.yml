@@ -20,3 +20,4 @@ jobs:
       - run: shellcheck scripts/setup.sh scripts/utils.sh scripts/test/*.sh
       - run: bash scripts/test/setup.test.sh
       - run: sh scripts/test/trail-autobuild.test.sh
+      - run: sh scripts/test/agentry-sync.test.sh

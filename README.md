@@ -99,7 +99,7 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 - `skills/`: Claude Code skills, one folder each
 - `rules/`: context7 and trail rules (setup installs each as a user-level rule)
 - `claude-md-files/`: reusable CLAUDE.md templates
-- `global/`: the settings fragment, MCP config and `helpers/` that the `config` part of `scripts/setup.sh` applies through `scripts/apply-global.mjs`
+- `global/`: the settings fragment, MCP config and `helpers/` (`trail-autobuild.sh`, and `agentry-sync.sh`, a SessionStart hook that runs `agentry sync --quiet` in the background so Copilot and OpenCode follow Claude) that the `config` part of `scripts/setup.sh` applies through `scripts/apply-global.mjs`
 - `scripts/`: `setup.sh` and its helpers, the bundle check, the skill drift check and the README cover generator
 - `cli/`: the `agentry` CLI and terminal UI in TypeScript, with its own [README](cli/README.md) and [CLAUDE.md](cli/CLAUDE.md)
 - `bundles.tsv`: the bundle each component belongs to

@@ -88,11 +88,13 @@ Commands:
                                       Turn a settings hook off (parked in <config>/agentry/parked-hooks.json, 0600) and
                                       back on, or delete it. Previewed as a diff, backed up, undoable with fix --undo.
                                       Plugin hooks are refused: they belong to the plugin
-  sync [--dry-run] [--yes] [--json]
+  sync [--dry-run] [--yes] [--json] [--quiet]
                                       Make Copilot and OpenCode match Claude's user skills, agents, rules and MCP servers:
                                       share new ones, refresh changed ones, remove gone ones. An item agentry did not
                                       write, or that was edited outside agentry, is left alone. Previewed, backed up,
-                                      undo with fix --undo. --json needs --yes or --dry-run
+                                      undo with fix --undo. --json needs --yes or --dry-run.
+                                      --quiet is for hooks: it applies without asking, prints nothing when there is
+                                      nothing to do and one line when it changed something (with --dry-run: nothing)
   tui                                 Open the terminal UI (needs a terminal); a bare agentry in a terminal opens it too
   ui [--port <n>] [--no-open]         Serve the web UI on 127.0.0.1 behind a one-time token and open it in the browser
   shelf list                          List the library's bundles, their token cost and whether each is on
@@ -215,7 +217,8 @@ Examples:
 const SHELF_USAGE =
   "Usage: agentry shelf list | status [--json] | on <target>... [--global] [--dry-run] | off <target>... [--global] [--dry-run] | off --all [--global] [--dry-run] | shelve <skill> <group> [--dry-run] | unshelve <skill> [--dry-run] | promote <skill> [--dry-run] | demote <skill> [--dry-run] | remove <skill> [--project] [--no-backup] [--dry-run]";
 
-const SYNC_USAGE = "Usage: agentry sync [--dry-run] [--yes] [--json]";
+const SYNC_USAGE =
+  "Usage: agentry sync [--dry-run] [--yes] [--json] [--quiet]  (--quiet applies without asking; meant for hooks)";
 
 const parseCli = (argv: string[]) =>
   parseArgs({
@@ -226,6 +229,7 @@ const parseCli = (argv: string[]) =>
       version: { type: "boolean" },
       global: { type: "boolean" },
       json: { type: "boolean" },
+      quiet: { type: "boolean" },
       all: { type: "boolean" },
       depth: { type: "string" },
       "only-problems": { type: "boolean" },
@@ -366,13 +370,13 @@ const helpFor = (command?: string): string =>
 
 const runSync = (
   args: string[],
-  { json, yes, "dry-run": dryRun }: Values
+  { json, yes, quiet, "dry-run": dryRun }: Values
 ): number | Promise<number> => {
   if (args.length > 0) {
     console.error(SYNC_USAGE);
     return 2;
   }
-  return createSyncCommand(createPaths()).run({ json, yes, dryRun });
+  return createSyncCommand(createPaths()).run({ json, yes, quiet, dryRun });
 };
 
 const runBackups = async (

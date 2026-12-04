@@ -10,6 +10,7 @@
 - Breaking: `agentry copilot` (`status`, `share`, `unshare`, `trust`, `untrust`) and `agentry opencode` (`status`, `share`, `unshare`) are removed. Use `agentry sync`, or the enable and disable commands, which now update the agents too. Trust is set only by `setup.sh install --trust <dir>`.
 - Breaking: `agentry sync --to` is removed; sync always covers every present agent. `--to` exits 2.
 - Breaking: the terminal UI's `C`, `T` and `O` keys, its Copilot and OpenCode cells and flows, and the web UI's share checkboxes, Copilot and OpenCode columns, Copilot switch and `copilot` and `opencode` contract groups are removed. The sidebar shows one line per present agent.
+- `agentry sync --quiet` is for hooks: it applies without asking, prints nothing when there is nothing to do and one line when it synced something (a count, and how many items were left alone); errors still go to stderr and exit codes are unchanged. With `--dry-run` it prints nothing; with `--json` it exits 2. Setup's `config` part installs a Claude Code SessionStart hook (`helpers/agentry-sync.sh`) that runs it in the background under a lock, so edits made outside agentry reach Copilot and OpenCode at the next session start. It does nothing when `agentry` is not on PATH.
 - Doctor: the Copilot untrusted-hooks hint names `setup.sh install --trust <project root>`, and the Copilot and OpenCode hints name `agentry sync`. Finding messages are unchanged.
 
 ## 0.8.0
