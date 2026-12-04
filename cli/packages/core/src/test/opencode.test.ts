@@ -285,7 +285,7 @@ describe("setup's instructions entries", () => {
       {
         name: "style",
         state: "other",
-        why: "Added by setup; remove it with setup uninstall --only opencode.",
+        why: "Added by setup; remove it with setup uninstall --only config.",
       }
     );
     for (const op of ["share", "unshare"] as const) {

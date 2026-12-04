@@ -319,7 +319,11 @@ export const createFixUndo = (
       // A bare undo skips sets agents-reconcile.ts made: agent copies are derived from Claude's files.
       chosen = sets.findLast((set) => set.manifest?.origin !== "reconcile");
       if (!chosen) {
-        err(`No backup sets in ${tilde(paths.backupsDir)}; nothing to undo.`);
+        err(
+          sets.length > 0
+            ? `Only agent sets (Copilot and OpenCode copies) exist in ${tilde(paths.backupsDir)}; nothing of yours to undo. Run agentry fix --undo --list to see them, or name one to undo it.`
+            : `No backup sets in ${tilde(paths.backupsDir)}; nothing to undo.`
+        );
         return 2;
       }
     } else {

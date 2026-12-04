@@ -54,7 +54,7 @@ describe("messages", () => {
       "share the skill demo with Copilot for all projects: ~/.copilot/skills/demo"
     );
     expect(copilot.setupOwned("x")).toContain(
-      "setup.sh uninstall --only copilot"
+      "setup.sh uninstall --only config"
     );
   });
   test("copilot: why-not words and the all-projects wording", () => {

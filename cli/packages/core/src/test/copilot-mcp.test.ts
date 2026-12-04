@@ -366,7 +366,7 @@ describe("share an MCP server with Copilot", () => {
     assert.equal(await share("context7"), 1);
     assert.equal(await unshare("context7"), 1);
     assert.ok(
-      lines.some((line) => line.includes("setup.sh uninstall --only copilot"))
+      lines.some((line) => line.includes("setup.sh uninstall --only config"))
     );
   });
 

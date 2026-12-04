@@ -221,7 +221,7 @@ describe("reconcile sets", () => {
     assert.equal(await applyFix({ origin: "reconcile" }), 0);
     const { undo, output } = undoFixture();
     assert.equal(await undo.run({ yes: true }), 2);
-    assert.match(output(), /nothing to undo/);
+    assert.match(output(), /Only agent sets .*nothing of yours to undo/);
   });
 
   test("--list marks reconcile sets as agents", async () => {

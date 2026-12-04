@@ -1492,8 +1492,7 @@ export const en = {
         "A project item: Copilot already loads this repo's own folder.",
       plugin: "A plugin item: plugin items are not shared.",
       libraryOnly: "In the library only: turn it on first.",
-      setup:
-        "Added by setup: remove it with setup.sh uninstall --only copilot.",
+      setup: "Added by setup: remove it with setup.sh uninstall --only config.",
       other: "Something else is already there; agentry will not touch it.",
       repoWins:
         "This repo has its own item of that name; Copilot uses it here.",
@@ -1526,7 +1525,7 @@ export const en = {
     changed: (path: string) =>
       `${path} changed since agentry shared it; not touching it.`,
     setupOwned: (path: string) =>
-      `${path} was added by setup; remove it with setup.sh uninstall --only copilot.`,
+      `${path} was added by setup; remove it with setup.sh uninstall --only config.`,
     insideClaude: (path: string) =>
       `${path} resolves into Claude's own folder; not touching it.`,
     outsideCopilot: (path: string) =>
@@ -1585,7 +1584,7 @@ export const en = {
       changed: (name: string, file: string) =>
         `The MCP server ${name} in ${file} changed since agentry shared it; not touching it.`,
       setupOwned: (name: string) =>
-        `The MCP server ${name} was added by setup; remove it with setup.sh uninstall --only copilot.`,
+        `The MCP server ${name} was added by setup; remove it with setup.sh uninstall --only config.`,
       dropped: (keys: string) =>
         `Not copied (Copilot does not take them): ${keys}.`,
       exportTitle:
@@ -1639,7 +1638,7 @@ export const en = {
       repoAgent:
         "A repo agent of the same name wins in this folder; agentry will not shadow it.",
       setupRule:
-        "Added by setup; remove it with setup uninstall --only opencode.",
+        "Added by setup; remove it with setup uninstall --only config.",
     },
     // Translating a Claude agent file into an OpenCode one (opencode-agents.ts): why-nots refuse the share, warnings
     // say what the OpenCode file does not carry.
@@ -1739,7 +1738,7 @@ export const en = {
       changed: (name: string, file: string) =>
         `The MCP server ${name} in ${file} changed since agentry shared it; not touching it.`,
       setupOwned: (name: string) =>
-        `The MCP server ${name} was added by setup; remove it with setup.sh uninstall --only opencode.`,
+        `The MCP server ${name} was added by setup; remove it with setup.sh uninstall --only config.`,
       dropped: (keys: string) =>
         `Not copied (OpenCode does not take them): ${keys}.`,
       exportTitle:
@@ -1763,7 +1762,7 @@ export const en = {
       loaded: (name: string, pattern: string, file: string) =>
         `The instructions in ${file} already load the rule ${name} through "${pattern}"; sharing it would load it twice.`,
       setupOwned: (name: string) =>
-        `The rule ${name} was added by setup; remove it with setup.sh uninstall --only opencode.`,
+        `The rule ${name} was added by setup; remove it with setup.sh uninstall --only config.`,
     },
     // Agents (opencode-share.ts): a generated file <oc>/agents/<name>.md that agentry owns by its sha256.
     agent: {
@@ -1775,7 +1774,7 @@ export const en = {
       changed: (name: string, file: string) =>
         `The agent ${name} in ${file} changed since agentry shared it; not touching it.`,
       setupOwned: (name: string) =>
-        `The agent ${name} was added by setup; remove it with setup.sh uninstall --only opencode.`,
+        `The agent ${name} was added by setup; remove it with setup.sh uninstall --only config.`,
     },
     cli: {
       noOpenCode: (dir: string) =>
