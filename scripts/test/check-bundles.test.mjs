@@ -26,7 +26,7 @@ const tsvOf = (dir, body) => writeFileSync(join(dir, "bundles.tsv"), body);
 test("clean fixture passes", () => {
   const r = fixture();
   assert.equal(r.status, 0);
-  assert.match(r.stdout, /bundles\.tsv ok \(2 components, 5 bundles\)/);
+  assert.match(r.stdout, /bundles\.tsv ok \(2 components, 6 bundles\)/);
 });
 test("component without a line fails", () => {
   const r = fixture((d) => tsvOf(d, "general\tskills/alpha\n"));
