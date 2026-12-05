@@ -120,16 +120,11 @@ const only = (items: DriftItem[]): DriftItem => {
 const SKILL = "---\nname: demo\ndescription: A demo\n---\nbody\n";
 const AGENT = (description = "Reviews code") =>
   `---\nname: rev\ndescription: ${description}\n---\nYou review code.\n`;
-// The skill and agent are links into src/, so a test can move their targets and keep the Claude item.
+// The skill is a link into src/, so a test can move its target and keep the Claude item.
 const claudeSkill = (dir = join(src, "demo")) => {
   put(join(dir, "SKILL.md"), SKILL);
   rm(join(claude, "skills", "demo"));
   link(join(claude, "skills", "demo"), dir);
-};
-const claudeLinkedAgent = (file = join(src, "rev.md")) => {
-  put(file, AGENT());
-  rm(join(claude, "agents", "rev.md"));
-  link(join(claude, "agents", "rev.md"), file);
 };
 const claudeAgent = (description?: string) =>
   put(join(claude, "agents", "rev.md"), AGENT(description));
