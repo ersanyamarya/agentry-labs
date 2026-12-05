@@ -5,7 +5,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const BUNDLES = ["general", "web", "flutter", "flutter-assets", "mongodb"];
+const BUNDLES = ["general", "web", "flutter", "flutter-assets", "mongodb", "video"];
 
 const argv = process.argv.slice(2);
 const rootFlag = argv.indexOf("--root");

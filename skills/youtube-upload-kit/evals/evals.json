@@ -1,0 +1,23 @@
+{
+  "skill_name": "youtube-upload-kit",
+  "evals": [
+    {
+      "id": "voiced-product-film",
+      "prompt": "The mqtizer-mcp film is final. Prepare it for YouTube.",
+      "expected_output": "Renders youtube/mqtizer-mcp.mp4 with only video and audio streams; builds youtube/mqtizer-mcp.en.srt with 18 captions from the unmuted voice track only (muted voice tracks ignored), names spelled as in the pages; writes youtube/fields.json with a title under 100 characters, chapters starting 0:00 with every chapter at least 10 s, links only for things the film shows and that resolve (npm view @mqtizer/mcp); renders youtube/thumbnail.png at 1280x720 under 2 MB using the film's shared.css and logo; check-upload.mjs reports no FAIL; the report names audience and altered-content as the user's choice.",
+      "files": ["~/Movies/OpenFilm/Projects/mqtizer-mcp/film.html"]
+    },
+    {
+      "id": "music-only-film",
+      "prompt": "Make the YouTube upload for my launch film in ~/Movies/OpenFilm/Projects/mqtizer-launch",
+      "expected_output": "Notices the film has music but no voice clips, film-captions.mjs reports 0 voice clips, writes no file and lists assets/music.mp3 under audioWithoutTranscript; the model judges it is music, does not transcribe it, and says the film has no captions. Uses openfilm look for ai-mcp.html, whose text is built in script and comes back empty. Still renders the video, writes fields.json with chapters from film-shots.mjs and builds the thumbnail; check-upload.mjs runs without --srt.",
+      "files": ["~/Movies/OpenFilm/Projects/mqtizer-launch/film.html"]
+    },
+    {
+      "id": "missing-transcripts",
+      "prompt": "Video's done, give me the YouTube title, description, thumbnail and captions.",
+      "expected_output": "When voice clips have no .vtt, runs scripts/local-asr.mjs for each speech file listed in audioWithoutTranscript; only when it exits 2 (no local server) falls back to openfilm get asr, retrying a 503 and stopping on a 429 with advice to switch the Studio transcript service. Fixes misheard product and person names in the .vtt words without changing timestamps, then rebuilds the SRT with no caption line over 42 characters.",
+      "files": []
+    }
+  ]
+}

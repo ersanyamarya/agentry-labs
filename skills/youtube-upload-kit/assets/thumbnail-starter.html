@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<!-- YouTube thumbnail: not part of the film. Rendered at 1920×1080, scaled to 1280×720. -->
+<!-- Link the film's shared stylesheet here so fonts and colours match, e.g. <link rel="stylesheet" href="shared.css"> -->
+<style>
+	:root { --bg: #101418; --fg: #f2f4f5; --accent: #8fd3e0; --badge: #e8c568; }
+	html, body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; }
+	body { background: radial-gradient(1200px 900px at 72% 50%, color-mix(in srgb, var(--accent) 25%, var(--bg)) 0%, var(--bg) 65%); color: var(--fg); font-family: system-ui, sans-serif; position: relative; }
+	.abs { position: absolute; }
+	#badges { left: 90px; top: 80px; display: flex; gap: 18px; }
+	#badges span { font-size: 54px; font-weight: 800; border: 4px solid var(--accent); color: var(--accent); border-radius: 18px; padding: 6px 26px; }
+	#badges span:first-child { background: var(--accent); color: var(--bg); }
+	#headline { left: 90px; top: 220px; width: 900px; font-size: 150px; font-weight: 800; line-height: 0.98; letter-spacing: -4px; }
+	#headline em { font-style: normal; color: var(--accent); }
+	#tag { left: 90px; top: 560px; font-size: 50px; font-weight: 800; background: var(--badge); color: #1a1400; border-radius: 22px; padding: 14px 30px; }
+	#visual { left: 1000px; top: 120px; width: 840px; height: 760px; }
+	#brand { left: 90px; top: 880px; display: flex; align-items: center; gap: 28px; font-size: 64px; font-weight: 800; }
+	#brand img { height: 120px; }
+</style>
+</head>
+<body>
+<div class="abs" id="badges"><span>HOOK</span><span>HOOK 2</span></div>
+<div class="abs" id="headline">Two to four <em>words</em></div>
+<div class="abs" id="tag">the promise</div>
+<div class="abs" id="visual"><!-- The payoff frame, a product screenshot or a mocked UI piece from the film. --></div>
+<div class="abs" id="brand"><img src="assets/logo.svg" alt="">Product</div>
+</body>
+</html>
