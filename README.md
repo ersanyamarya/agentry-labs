@@ -48,13 +48,15 @@ The OpenCode step edits the OpenCode config as text, so comments, trailing comma
 
 Copilot reads, per repo, the project `CLAUDE.md`, `.claude/rules`, `.claude/skills`, `.claude/agents`, `.mcp.json` and the hooks in `.claude/settings.json`. It does not read anything under `~/.claude`. The `config` part therefore mirrors the user-level pieces into `~/.copilot`: each rule in `rules/` becomes `instructions/<name>.instructions.md`, the trail hook goes to `hooks/`, and the context7 entry goes into `mcp-config.json`. The Claude files stay the source. Everything setup adds is recorded and backed up, and `uninstall` removes only what is still unchanged. The facts behind this are in [`cli/docs/copilot-config-sources.md`](cli/docs/copilot-config-sources.md). `agentry status` shows what Copilot loads for a folder, and `agentry doctor` flags Copilot problems (a hook that runs twice, a literal key in an MCP entry, the Co-authored-by trailer still on).
 
-Every skill, agent, rule and MCP server change made through agentry also applies to Copilot and OpenCode when their folders exist. Turning a skill on with `agentry shelf on <bundle> --global`, or an MCP server off with `agentry mcp disable <name>`, shows the Copilot and OpenCode steps in its preview ("Copilot: link skill x") and writes them with the same `--yes`. `agentry sync` makes the agents match Claude again after edits made outside agentry. Claude stays the source of truth; nothing flows back from Copilot or OpenCode.
+Every skill, rule and MCP server change made through agentry also applies to Copilot and OpenCode when their folders exist. Turning a skill on with `agentry shelf on <bundle> --global`, or an MCP server off with `agentry mcp disable <name>`, shows the Copilot and OpenCode steps in its preview ("Copilot: link skill x") and writes them with the same `--yes`.
+
+**Note on agents:** `agentry sync` applies to OpenCode agents only. Copilot agent sharing is not yet implemented; agents stay in Claude's `~/.claude/agents/` and are not mirrored to `~/.copilot/agents/`. See the [Copilot agent sharing documentation](docs/copilot-agent-sharing.md) for more details. Claude stays the source of truth; nothing flows back from Copilot or OpenCode.
 
 Skills are not added by setup. When it finishes, pick bundles with `agentry tui` (terminal UI) or `agentry ui` (web UI), or use `agentry catalog list`, `agentry catalog add <item>` and `agentry shelf on <bundle> [--global]`.
 
 ### Bundles
 
-`bundles.tsv` tags each component with one topic bundle: `general`, `web`, `flutter`, `flutter-assets` or `mongodb`. A bundle is a topic, never a scope: pick all projects or this project when you load it (`agentry shelf on <bundle> [--global]`, or the scope in the UI). `node scripts/check-bundles.mjs` checks the file, and CI runs it.
+`bundles.tsv` tags each component with one topic bundle: `general`, `web`, `flutter`, `flutter-assets`, `mongodb` or `video`. A bundle is a topic, never a scope: pick all projects or this project when you load it (`agentry shelf on <bundle> [--global]`, or the scope in the UI). `node scripts/check-bundles.mjs` checks the file, and CI runs it.
 
 ### Manual copy
 

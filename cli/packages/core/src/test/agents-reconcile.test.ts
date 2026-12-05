@@ -97,7 +97,7 @@ describe("agents reconcile", () => {
     const preview = previewLines(plan);
     expect(preview).toEqual([
       "Copilot: link skill tidy",
-      "Copilot: link agent rev",
+      "Copilot: write agent rev",
       "Copilot: write rule style",
       "Copilot: add MCP server docs",
       "OpenCode: write agent rev",
@@ -110,7 +110,7 @@ describe("agents reconcile", () => {
     expect(await engine.apply(plan, { yes: true })).toBe(0);
     expect(errors).toEqual([]);
     expect(lstatSync(join(ch, "skills", "tidy")).isSymbolicLink()).toBe(true);
-    expect(lstatSync(join(ch, "agents", "rev.md")).isSymbolicLink()).toBe(true);
+    expect(lstatSync(join(ch, "agents", "rev.md")).isFile()).toBe(true);
     expect(existsSync(join(ch, "instructions", "style.instructions.md"))).toBe(
       true
     );
@@ -223,14 +223,15 @@ describe("agents reconcile", () => {
     put(join(claude, "rules", "style.md"), "# Style\n\nLonger sentences.\n");
 
     const { engine, plan } = await all();
-    // The Copilot agent is a link to the Claude file, so only the written copies are outdated.
+    // Copilot now writes agent files (not links), so both agents are refreshed when the Claude source changes.
     expect(previewLines(plan)).toEqual([
+      "Copilot: refresh agent rev",
       "Copilot: refresh rule style",
       "OpenCode: refresh agent rev",
     ]);
     expect(
       plan.agents.flatMap((entry) => entry.steps.map((step) => step.drift))
-    ).toEqual(["outdated", "outdated"]);
+    ).toEqual(["outdated", "outdated", "outdated"]);
     expect(await engine.apply(plan, { yes: true })).toBe(0);
     expect(readFileSync(join(oc, "agents", "rev.md"), "utf8")).toContain(
       "Reviews everything"
@@ -245,19 +246,25 @@ describe("agents reconcile", () => {
     claudeItems();
     const first = await all();
     expect(await first.engine.apply(first.plan, { yes: true })).toBe(0);
-    const copy = join(oc, "agents", "rev.md");
-    put(copy, "edited by hand\n");
+    // Edit both agents' files (not Claude's)
+    const copilotCopy = join(ch, "agents", "rev.md");
+    put(copilotCopy, "edited by hand\n");
+    const opencodeCopy = join(oc, "agents", "rev.md");
+    put(opencodeCopy, "edited by hand\n");
+    // Claude agent stays the same as initial
     put(
       join(claude, "agents", "rev.md"),
-      "---\nname: rev\ndescription: Reviews everything\n---\nYou review code.\n"
+      "---\nname: rev\ndescription: Reviews code\n---\nYou review code.\n"
     );
     const { engine, plan } = await all();
     expect(previewLines(plan)).toEqual([
-      expect.stringMatching(/^OpenCode: left agent\/rev alone: /),
+      expect.stringMatching(/^Copilot: left agent\/rev alone:/),
+      expect.stringMatching(/^OpenCode: left agent\/rev alone:/),
     ]);
     expect(plan.agents.flatMap((entry) => entry.steps)).toEqual([]);
     expect(await engine.apply(plan, { yes: true })).toBe(0);
-    expect(readFileSync(copy, "utf8")).toBe("edited by hand\n");
+    expect(readFileSync(copilotCopy, "utf8")).toBe("edited by hand\n");
+    expect(readFileSync(opencodeCopy, "utf8")).toBe("edited by hand\n");
   });
 
   test("a changed copy whose Claude original is gone is not removed", async () => {

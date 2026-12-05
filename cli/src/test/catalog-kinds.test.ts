@@ -688,7 +688,7 @@ describe("catalog with Copilot present", () => {
   test("add --dry-run lists the Copilot steps, a real add applies them", () => {
     const dry = withCopilot("add", "agent/helper", "rule/style", "--dry-run");
     assert.equal(dry.status, 0, dry.stderr);
-    assert.match(dry.stdout, /Copilot: link agent helper\.agent/);
+    assert.match(dry.stdout, /Copilot: write agent helper\.agent/);
     assert.match(dry.stdout, /Copilot: write rule style/);
     assert.ok(!existsSync(copilotAgent()));
 

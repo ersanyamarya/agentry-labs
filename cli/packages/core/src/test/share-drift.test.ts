@@ -279,12 +279,11 @@ describe("copilot agent", () => {
   const kind = "agent";
   const copy = () => join(ch, "agents", "rev.md");
   beforeEach(async () => {
-    claudeLinkedAgent();
+    claudeAgent();
     await shared(copilotShare(kind, "rev"));
   });
 
-  test("ok, also after the agent is edited (a link is never outdated)", () => {
-    put(join(src, "rev.md"), AGENT("Edited"));
+  test("ok", () => {
     expect(only(copilot())).toEqual({
       target: "copilot",
       kind,
@@ -292,15 +291,27 @@ describe("copilot agent", () => {
       drift: "ok",
     });
   });
-  test("gone, and unshare removes the dangling link", async () => {
-    rm(join(src, "rev.md"));
+  test("changed: the file was edited", () => {
+    put(copy(), "edited\n");
+    expect(only(copilot())).toMatchObject({
+      drift: "changed",
+      why: words.changed,
+    });
+  });
+  test("changed: the file is missing", () => {
+    rm(copy());
+    expect(only(copilot())).toMatchObject({
+      drift: "changed",
+      why: words.missing,
+    });
+  });
+  test("gone, and unshare removes the file", async () => {
     rm(join(claude, "agents", "rev.md"));
     expect(only(copilot()).drift).toBe("gone");
     await shared(copilotUnshare(kind, "rev"));
     expect(copilot()).toEqual([]);
   });
   test("gone wins over changed, with why", () => {
-    rm(join(src, "rev.md"));
     rm(join(claude, "agents", "rev.md"));
     rm(copy());
     put(copy(), "mine\n");
@@ -309,24 +320,9 @@ describe("copilot agent", () => {
       why: words.goneChanged,
     });
   });
-  test("changed: a file replaced the link", () => {
-    rm(copy());
-    put(copy(), "mine\n");
-    expect(only(copilot())).toMatchObject({ drift: "changed" });
-  });
-  test("changed: the link is missing", () => {
-    rm(copy());
-    expect(only(copilot())).toMatchObject({
-      drift: "changed",
-      why: words.missing,
-    });
-  });
-  test("outdated: the target is gone but the Claude agent is a file now", async () => {
-    rm(join(src, "rev.md"));
-    rm(join(claude, "agents", "rev.md"));
-    claudeAgent();
+  test("outdated: the Claude agent was edited, and unshare then share rewrites it", async () => {
+    claudeAgent("# Style\n\nUse short sentences.\n");
     expect(only(copilot()).drift).toBe("outdated");
-    expect(only(copilot()).why).toBeUndefined();
     await shared(copilotUnshare(kind, "rev"));
     await shared(copilotShare(kind, "rev"));
     expect(only(copilot()).drift).toBe("ok");

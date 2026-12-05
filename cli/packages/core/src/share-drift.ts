@@ -37,6 +37,7 @@ import {
   translateMcp,
 } from "./copilot-mcp.js";
 import { toInstructions } from "./copilot-rules.js";
+import { translateCopilotAgent } from "./copilot-agents.js";
 import {
   readSetupOwned,
   readShareStore,
@@ -319,6 +320,48 @@ const copilotMcp = (
   );
 };
 
+// A Copilot agent file share (write-based, like copilotRule for rules/files): compares sha256 of the written content.
+const copilotAgent = (
+  paths: Paths,
+  name: string,
+  record: ShareRecord,
+  setupFiles: Set<string>
+): DriftItem => {
+  const source = join(paths.configDir, "agents", `${name}.md`);
+  const file = sharePath(paths, "agent", name);
+  const copy = ((): Copy => {
+    if (
+      record.sha256 === undefined ||
+      record.path !== file
+    ) {
+      return { copy: "differs" };
+    }
+    const snap = pathSnapshot(file);
+    if (snap.kind === "missing") {
+      return { copy: "missing" };
+    }
+    return setupFiles.has(resolve(file)) ||
+      snap.kind !== "file" ||
+      snap.sha256 !== record.sha256
+      ? { copy: "differs" }
+      : { copy: "same" };
+  })();
+  return decide(
+    { target: "copilot", kind: "agent", name },
+    !isFile(source),
+    copy,
+    (): Fresh => {
+      if (!isFile(source)) {
+        return { outdated: false };
+      }
+      const made = translateCopilotAgent(name, readFileSync(source, "utf8"));
+      return "error" in made
+        ? { outdated: true, why: made.error }
+        : { outdated: sha256(made.text) !== record.sha256 };
+    }
+  );
+};
+
 /** One item per Copilot share agentry recorded; nothing for anything else. Reads only. */
 export const copilotDrift = (paths: Paths): DriftItem[] => {
   const records = recordsOf(readShareStore(paths), "copilot");
@@ -330,8 +373,11 @@ export const copilotDrift = (paths: Paths): DriftItem[] => {
     ? claudeServers(paths)
     : {};
   return records.map(({ kind, name, record }) => {
-    if (kind === "skill" || kind === "agent") {
+    if (kind === "skill") {
       return copilotLink(paths, kind, name, record, files);
+    }
+    if (kind === "agent") {
+      return copilotAgent(paths, name, record, files);
     }
     return kind === "rule"
       ? copilotRule(paths, name, record, files)

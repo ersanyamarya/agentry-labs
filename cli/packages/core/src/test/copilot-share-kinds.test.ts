@@ -81,9 +81,9 @@ const gone = (path: string) => {
   }
 };
 const skill = (dir: string, name: string) =>
-  write(join(dir, name, "SKILL.md"), `---\nname: ${name}\n---\nbody\n`);
+  write(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: A skill\n---\nbody\n`);
 const agent = (dir: string, name: string) =>
-  write(join(dir, `${name}.md`), `---\nname: ${name}\n---\nbody\n`);
+  write(join(dir, `${name}.md`), `---\nname: ${name}\ndescription: An agent\n---\nbody\n`);
 
 describe("skills", () => {
   test("a project skill is refused with the reason", async () => {
@@ -114,18 +114,22 @@ describe("skills", () => {
 });
 
 describe("agents", () => {
-  test("share links the agent file, unshare and undo keep the original", async () => {
+  test("write the agent file with Copilot, add it with OpenCode; skills are links, rules and MCP are written", async () => {
     agent(join(claude, "agents"), "rev");
     assert.equal(await share("agent", "rev"), 0, log());
-    const link = join(ch, "agents", "rev.md");
-    assert.equal(readlinkSync(link), join(claude, "agents", "rev.md"));
+    const file = join(ch, "agents", "rev.md");
+    assert.ok(lstatSync(file).isFile(), "Copilot agent is a file, not a link");
     assert.ok(readShareStore(paths()).items["agent:rev"]);
 
+    // Skills are still links with Copilot
+    skill(join(claude, "skills"), "demo");
+    assert.equal(await share("skill", "demo"), 0, log());
+    assert.ok(lstatSync(join(ch, "skills", "demo")).isSymbolicLink());
+
     assert.equal(await unshare("agent", "rev"), 0, log());
-    assert.ok(gone(link));
+    assert.ok(gone(file));
     assert.equal(await undo(), 0, log());
-    assert.ok(lstatSync(link).isSymbolicLink());
-    assert.ok(lstatSync(join(claude, "agents", "rev.md")).isFile());
+    assert.ok(lstatSync(file).isFile());
   });
 
   test("a repo agent of the same name refuses (.github and .claude)", async () => {
@@ -146,9 +150,10 @@ describe("agents", () => {
     assert.match(log(), /Copilot already loads this repo's \.claude\/agents/);
   });
 
-  test("a name <ch> already has that is not ours is refused", async () => {
+  test("a name at <ch> already has a file that is not ours is refused", async () => {
     agent(join(claude, "agents"), "rev");
-    write(join(ch, "agents", "rev.md"), "mine");
+    mkdirSync(join(ch, "agents"), { recursive: true });
+    writeFileSync(join(ch, "agents", "rev.md"), "mine");
     assert.equal(await share("agent", "rev"), 1);
     assert.equal(readFileSync(join(ch, "agents", "rev.md"), "utf8"), "mine");
   });

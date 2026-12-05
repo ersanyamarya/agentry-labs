@@ -42,6 +42,7 @@ import {
   translateMcp,
 } from "./copilot-mcp.js";
 import { toInstructions } from "./copilot-rules.js";
+import { translateCopilotAgent } from "./copilot-agents.js";
 import { createFix, pathSnapshot } from "./fix.js";
 import { isObject, list } from "./inventory/common.js";
 import { createCopilotReader } from "./inventory/copilot.js";
@@ -829,7 +830,7 @@ export const createCopilotShare = (
     }
   };
 
-  // A user agent's share: a link to the file; refused when the repo has an agent of that name.
+  // A user agent's share: write the translated agent file; refused when the repo has an agent of that name.
   const agentChange = (name: string, cwd: string): Made => {
     const dir = join(paths.configDir, "agents");
     const source = join(dir, `${name}.md`);
@@ -850,14 +851,19 @@ export const createCopilotShare = (
     if (repoAgent) {
       return { error: words.repoAgent(name) };
     }
+    const made = translateCopilotAgent(name, readFileSync(source, "utf8"));
+    if ("error" in made) {
+      return { error: made.error };
+    }
     return {
       change: {
         kind: "agent",
         name,
         path: sharePath(paths, "agent", name),
-        op: "link",
-        target: realpathSync(source),
+        op: "write",
+        text: made.text,
       },
+      notes: made.warnings.length > 0 ? made.warnings : undefined,
     };
   };
 

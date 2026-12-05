@@ -1620,6 +1620,25 @@ export const en = {
         `Shared with Copilot: ${counts.skills} skill${counts.skills === 1 ? "" : "s"}, ${counts.agents} agent${counts.agents === 1 ? "" : "s"}, ${counts.rules} rule${counts.rules === 1 ? "" : "s"}, ${counts.mcp} MCP server${counts.mcp === 1 ? "" : "s"}`,
       noItems: "No Claude user skills, agents, rules or MCP servers found.",
     },
+    // Agents translated to Copilot format (copilot-agents.ts): noDescription, blockDescription, modelAlias, modelUnknown, modelProvider, badMaxTurns, toolsAllowlist, droppedField, droppedColor.
+    noDescription:
+      "The agent has no description in its frontmatter; Claude skips such a file and so does agentry.",
+    blockDescription:
+      "The description is a multi-line YAML block; write it on one line, then share again.",
+    modelAlias: (model: string) =>
+      `The model "${model}" is an alias with no safe Copilot ID. Set a full model ID or inherit in the Claude file, then share again.`,
+    modelUnknown: (model: string) =>
+      `The model "${model}" cannot be mapped to a Copilot model; agentry will not guess a provider. Set a full Claude model ID or inherit, then share again.`,
+    modelProvider: (id: string) =>
+      `The model is written as ${id}, which Copilot will infer from the provider prefix.`,
+    badMaxTurns: (value: string) =>
+      `maxTurns "${value}" is not a positive integer.`,
+    toolsAllowlist:
+      "Copilot may not support all tools; unsupported tools are left out.",
+    droppedField: (key: string) =>
+      `The field ${key} has no Copilot equivalent and is left out.`,
+    droppedColor:
+      "The field color is left out: Claude uses names, Copilot does not take it.",
   },
   // What OpenCode loads and what it gets from Claude (inventory/opencode.ts, opencode-mcp.ts, opencode-share.ts).
   opencode: {
