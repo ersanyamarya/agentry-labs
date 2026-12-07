@@ -567,7 +567,7 @@ describe("status", () => {
       );
       assert.equal(
         fixture.run(["status", join(fixture.root, "nope")]).status,
-        1
+        2
       );
     } finally {
       fixture.cleanup();
