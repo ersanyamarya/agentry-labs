@@ -177,12 +177,19 @@ repo's tracked `.mcp.json`, started with `npx -y <pkg>@latest` so they work with
 
 ## Testing Skills Locally
 
-Before submitting a skill, test it by copying it to `~/.claude/skills/` and invoking it via Claude Code:
+Before submitting a skill, commit your edit on a branch, then pull it into the skill library from this checkout. The catalog is a shallow git clone of `AGENTRY_CATALOG_REPO`, so only committed edits are seen, never uncommitted ones:
 
 ```bash
-cp -r skills/my-new-skill ~/.claude/skills/
-claude -p "/my-new-skill"
+git commit -am "wip: my-skill"                        # commit the edit to skills/<name>
+export AGENTRY_CATALOG_REPO=$PWD                      # use this checkout as the catalog
+agentry catalog refresh                               # re-clone the committed state
+agentry catalog add my-skill --yes                    # first time only: puts it in the library (not loaded)
+agentry catalog update my-skill --dry-run             # shows "overwrite SKILL.md ..." when the library copy differs
+agentry catalog update my-skill --yes                 # replaces the library copy (the old one is backed up)
+agentry shelf on <bundle> --global                    # load it, then: claude -p "/my-skill"
 ```
+
+To test against a throwaway home instead, also set `AGENTRY_HOME` and `CLAUDE_CONFIG_DIR` to a temp folder.
 
 ## License
 
