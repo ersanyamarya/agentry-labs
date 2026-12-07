@@ -27,11 +27,13 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only config --trust "$HOME/ws/my-repo" --dry-run
 ```
 
-To install a fixed release instead of whatever `main` holds, fetch the script from the tag and pass the same tag as `--ref` (agentry installs at that version; trail and context-mode stay `@latest`):
+To install a fixed release instead of whatever `main` holds, fetch the script from the tag and pass the same tag as `--ref` (agentry installs at that version; trail and context-mode stay `@latest`). `--ref` exists from 1.0.0 on; to pin 0.9.0, see the upgrade note below:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v0.9.0/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.0.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.0.0
 ```
+
+Upgrading from 0.x: re-run the install. [Upgrading from 0.x](cli/CHANGELOG.md#upgrading-from-0x) lists the commands removed in 0.9, what a re-run changes in `~/.claude`, `~/.copilot` and `~/.config/opencode`, and how to roll back.
 
 It installs four parts, each one optional (`--only <part>`):
 
@@ -40,7 +42,7 @@ It installs four parts, each one optional (`--only <part>`):
 | `agentry` | The agentry CLI (npm `@ersanyamarya/agentry-cli`) |
 | `trail` | The trail code-map CLI (npm `@trailhq/trail-code`), wired into Claude Code by its own `trail init` |
 | `context-mode` | The context-mode CLI (npm `context-mode`), wired as a Claude Code plugin by its own `setup`. Needs Node 24.15.0 or newer: setup stops early when it is older (fix: `mise use -g node@24` or `nvm install 24`) |
-| `config` | Claude Code and every agent setup detects. Claude: user-level rules, the settings fragment (trail env and hooks, and `attribution` so Claude adds no AI lines to commits or PRs), the trail autobuild hook and status line, and the context7 MCP entry. GitHub Copilot, when `~/.copilot` (or `$COPILOT_HOME`) exists: `includeCoAuthoredBy: false`, the trail autobuild hook, the context7 MCP entry and the rules, and, when the `context-mode` CLI is on PATH, `context-mode setup --yes --no-input --agents copilot-cli` (MCP entry with the absolute path of the node running at that moment, a hook and three `ctx-*` skills); otherwise that sub-step is skipped with a reason. OpenCode, when its config folder exists: the context7 MCP entry and the rules as `instructions` entries |
+| `config` | Claude Code and every agent setup detects. Claude: user-level rules, the settings fragment (trail env and hooks, and `attribution` so Claude adds no AI lines to commits or PRs), the trail autobuild hook and status line, and the context7 MCP entry. GitHub Copilot, when the `copilot` CLI is on PATH and `~/.copilot` (or `$COPILOT_HOME`) exists: `includeCoAuthoredBy: false`, the trail autobuild hook, the context7 MCP entry and the rules, and, when the `context-mode` CLI is on PATH, `context-mode setup --yes --no-input --agents copilot-cli` (MCP entry with the absolute path of the node running at that moment, a hook and three `ctx-*` skills); otherwise that sub-step is skipped with a reason. OpenCode, when its config folder exists: the context7 MCP entry and the rules as `instructions` entries |
 
 The old `copilot` and `opencode` parts are gone as separate parts. Passing either one still works: setup prints a one-line notice and runs `config`.
 

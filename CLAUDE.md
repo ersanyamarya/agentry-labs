@@ -49,8 +49,9 @@ Remember, before writing any code:
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes
 
-# Pin a release: fetch the script from the tag and pass --ref (v<semver> or main; agentry installs at that version)
-curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v0.9.0/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0
+# Pin a release: fetch the script from the tag and pass --ref (v<semver> or main; agentry installs at that version).
+# --ref exists from v1.0.0 on; for 0.9.0 use the main script with --ref v0.9.0 (cli/CHANGELOG.md "Upgrading from 0.x")
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.0.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.0.0
 
 # Check or remove it
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- status
@@ -66,6 +67,7 @@ node scripts/check-bundles.mjs && node --test scripts/test/*.mjs
 bash scripts/test/setup.test.sh
 sh scripts/test/trail-autobuild.test.sh
 sh scripts/test/agentry-sync.test.sh
+bash scripts/test/clean-install.sh "$(mktemp -d)"   # clean-machine install and uninstall with real npm (network; the CI clean-install job)
 
 # Manual local install
 mkdir -p .claude/skills

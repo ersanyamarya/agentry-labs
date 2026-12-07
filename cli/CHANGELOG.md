@@ -1,8 +1,46 @@
 # Changelog
 
+## Upgrading from 0.x
+
+Re-run the installer, then open a new Claude Code session:
+
+```bash
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes
+```
+
+### Removed in 0.9
+
+These exit 2 ("Unknown command" or "Unknown option"):
+
+- `agentry copilot` (`status`, `share`, `unshare`, `trust`, `untrust`) and `agentry opencode` (`status`, `share`, `unshare`). Use `agentry sync`, or the enable and disable commands, which update Copilot and OpenCode too. To trust a repo in Copilot, run `setup.sh install --trust <dir>`.
+- `agentry sync --to <agents>`. `agentry sync` always covers every agent on the machine.
+
+### Setup parts
+
+`copilot` and `opencode` are no longer parts of their own. `--only copilot` and `--only opencode` still work: they print a one-line notice and run `config`, which wires Claude and every agent it detects. So `--only config`, which wrote only Claude files in 0.8, now also writes Copilot's and OpenCode's files when those are present. A 0.8 or 0.9 install still uninstalls, because its manifest keeps the `copilot` and `opencode` entries under their own names.
+
+### What a re-run of `setup.sh install` changes
+
+Setup adds only what is missing, backs up each file before it changes it, and records what it added in `~/.claude/agentry/install-manifest.json`. A second run reports "already applied" and changes nothing.
+
+- CLIs: when agentry, trail and context-mode are all on PATH already, setup installs none of them, with or without `--ref`. To update agentry, run `npm install -g @ersanyamarya/agentry-cli@latest` (or `mise use -g npm:@ersanyamarya/agentry-cli@latest`). When one of the three is missing, setup installs all three at `@latest`, or agentry at the `--ref` version. trail and context-mode are wired again only when they are not wired now.
+- `~/.claude`: an install from 0.9 or older gets the SessionStart hook `sh "$HOME/.claude/helpers/agentry-sync.sh"` in `settings.json`, plus `helpers/agentry-sync.sh`. At each session start that hook runs `agentry sync --quiet` in the background, so Copilot and OpenCode follow Claude. Setup adds back any entry it once added that you deleted since. If a setup copy (`helpers/*`, `hooks/*.mjs`, `rules/*.md`) differs from the repo, setup replaces it and keeps the old copy as `<file>.bak-<time>`, so keep your own text in a rule file with a different name. Hooks, settings keys and MCP servers you changed stay as they are.
+- `~/.copilot` (only when the `copilot` CLI is on PATH and the folder exists): setup adds whatever is missing: `includeCoAuthoredBy`, the context7 MCP entry, `hooks/trail-autobuild.json` and the rules as `instructions/<name>.instructions.md`. An instructions or hook file that setup wrote and you did not edit is updated to the repo version, with a `.bak-<time>` copy. A file you edited is left alone, with a warning. context-mode is wired for copilot-cli when both CLIs are on PATH and it is not wired yet.
+- `~/.config/opencode` (only when the folder exists): setup adds the context7 MCP entry and one `instructions` entry per rule, if missing, and keeps comments in `opencode.jsonc`. Then run `opencode service restart`.
+
+### Rolling back
+
+- Undo setup: `setup.sh uninstall --all --yes` (or `--only config`) removes only what the manifest lists and is unchanged since install. `--remove-tools` also removes the CLIs setup installed. When install changes a Claude or Copilot file, it keeps `<file>.bak-<time>` next to it. When install changes OpenCode's file, or uninstall changes any file, a copy goes to `~/.claude/backups/agentry-setup/<time>/` (`files/<absolute path>` plus a `manifest.json`). To restore a file, copy it back. `agentry fix --undo` does not read these backups.
+- Undo agentry's own changes: `agentry fix --undo` restores the newest backup set agentry made under `~/.claude/backups/agentry/`, skipping the sets that agent sync made. `agentry fix --undo --list` shows every set (sync sets are marked "agents"), and `agentry fix --undo <timestamp>` restores one of them. A file edited since that set was made is skipped unless you pass `--force`.
+- Stop the automatic sync: delete the `agentry-sync.sh` SessionStart entry from `~/.claude/settings.json`. The hook does nothing when `agentry` is not on PATH.
+- Back to 0.9.0: `npm install -g @ersanyamarya/agentry-cli@0.9.0`. The 0.9.0 `setup.sh` has no `--ref`, so to set up from the 0.9.0 sources, use the current script: `curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0`. It clones `v0.9.0`, but it installs agentry 0.9.0 only when the CLIs are not all on PATH already.
+
 ## Unreleased
 
 - Docs: Copilot agent sharing is documented as shipped. `agentry sync` and the enable and disable commands write Claude user agents to `~/.copilot/agents/<name>.md` as translated files (a model alias is refused, fields Copilot lacks are dropped with a warning). The old "not implemented" page `docs/copilot-agent-sharing.md` is removed.
+- Setup: uninstall now deletes a `~/.copilot/settings.json` or `mcp-config.json` that setup created, once it is `{}` again. (One that 0.9 or older created was never recorded, so it stays as `{}`.) On a re-run, an unedited Copilot instructions or hook file that setup wrote is updated to the repo version, with a `.bak-<time>` copy. `setup.sh status` no longer reports `partial … changed since install` after an upgrade has replaced a copied file. The trail part of the manifest no longer lists the config part's hooks.
+- Docs: the pinned one-liner works from 1.0.0 on (the 0.9.0 `setup.sh` has no `--ref`). See "Upgrading from 0.x" for pinning 0.9.0.
+- CI: a `clean-install` job installs this commit's CLI with real npm on a fresh Ubuntu HOME, runs `setup.sh install --all`, checks the `status` and `doctor` JSON keys, uninstalls, and checks that nothing setup recorded is left.
 
 ## 0.9.0
 
