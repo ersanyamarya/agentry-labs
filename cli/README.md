@@ -76,10 +76,9 @@ added. A write command never writes on `--dry-run`. A command that asks before i
 |---|---|
 | `0` | Done, previewed, declined at the prompt, or nothing to do. `doctor` and `scan` found no error-severity finding. |
 | `1` | Something failed: a write or its check failed, or `doctor` or `scan` found at least one error-severity finding. |
-| `2` | agentry did not run the command: unknown command or flag, a bad flag combination, or a path or root that is not a folder (`doctor`, `scan`). |
+| `2` | agentry did not run the command: unknown command or flag, a bad flag combination, or a path or root that is not a folder (`status`, `doctor`, `scan`). |
 
-`status` with a path that is not a folder exits `1`. That is kept as it is in 1.0. Scripts should treat any non-zero
-code as "did not succeed" and use `2` only to tell bad input apart.
+A path that is not a folder exits `2` for `status`, `doctor` and `scan` alike. Scripts can treat any non-zero code as "did not succeed" and use `2` to tell bad input apart.
 
 ### JSON output
 

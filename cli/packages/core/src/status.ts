@@ -323,7 +323,7 @@ export const createStatus = (
     const cwd = resolve(path ?? process.cwd());
     if (!(existsSync(cwd) && statSync(cwd).isDirectory())) {
       err(`Not a folder: ${cwd}`);
-      return 1;
+      return 2;
     }
     const data = collect(cwd);
     if (json) {
