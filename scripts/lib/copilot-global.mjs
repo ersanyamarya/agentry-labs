@@ -2,7 +2,9 @@
 // Apply: adds settings.fragment.json keys to <ch>/settings.json and servers to <ch>/mcp-config.json when absent (an
 // unedited old local context7 entry is replaced by the http one), copies global/copilot/hooks/*.json to <ch>/hooks/ and
 // writes each rules/*.md as <ch>/instructions/<name>.instructions.md. Existing values and files that differ are left
-// as is with a warning. With --trust-file, appends folders to trustedFolders in <ch>/config.json (scripts/lib/jsonc-edit.mjs). Remove: undoes the copilot part of the install manifest, keeping anything edited since.
+// as is with a warning, except a file an earlier setup wrote and nobody edited (its sha256 is in the install
+// manifest), which is refreshed after a .bak copy. A settings.json or mcp-config.json setup creates is recorded, and
+// uninstall deletes it once it is back to {}. With --trust-file, appends folders to trustedFolders in <ch>/config.json (scripts/lib/jsonc-edit.mjs). Remove: undoes the copilot part of the install manifest, keeping anything edited since.
 // The spec is cli/docs/copilot-config-sources.md ("Setup assumptions").
 
 import { spawnSync } from "node:child_process";
@@ -120,7 +122,23 @@ export function toInstructions(text) {
 	return `---\napplyTo: ${applyLine}\ndescription: ${JSON.stringify(description)}\n---\n\n${body}`;
 }
 
-export function applyCopilot({ write, home, copilotDir, root, reportPath, trustFolders }) {
+// sha256 sums the install manifest's copilot part recorded per file path: what an earlier setup wrote there.
+function recordedShas(configDir) {
+	const sums = new Map();
+	if (!configDir) return sums;
+	let part;
+	try {
+		part = JSON.parse(readFileSync(join(configDir, "agentry", "install-manifest.json"), "utf8"))?.parts?.copilot;
+	} catch {
+		return sums;
+	}
+	for (const f of Array.isArray(part?.files) ? part.files : []) {
+		if (f && typeof f.path === "string" && typeof f.sha256 === "string") sums.set(f.path, [...(sums.get(f.path) ?? []), f.sha256]);
+	}
+	return sums;
+}
+
+export function applyCopilot({ write, home, copilotDir, configDir, root, reportPath, trustFolders }) {
 	const saveReport = (value) => {
 		if (!reportPath) return;
 		mkdirSync(dirname(reportPath), { recursive: true });
@@ -145,7 +163,7 @@ export function applyCopilot({ write, home, copilotDir, root, reportPath, trustF
 	}
 	const actions = [];
 	const warnings = [];
-	const report = { copilotDir, settings: [], mcp: [], files: [], trustedFolders: [] };
+	const report = { copilotDir, settings: [], mcp: [], files: [], trustedFolders: [], created: [] };
 
 	// Planned before anything is written, so a config.json that can't be edited refuses the whole run.
 	const configPath = join(copilotDir, "config.json");
@@ -192,11 +210,23 @@ export function applyCopilot({ write, home, copilotDir, root, reportPath, trustF
 		}
 	}
 
-	// New files only: an identical one is skipped silently, a different one is left with a warning.
+	// New files, plus files an earlier setup wrote and nobody edited since (their sha256 is in the manifest): those are
+	// refreshed to the repo version after a .bak copy. An identical file is skipped; any other one is left with a warning.
+	const earlier = recordedShas(configDir);
 	const newFiles = [];
 	const planFile = (label, target, content) => {
 		if (existsSync(target)) {
-			if (!statSync(target).isFile() || !readFileSync(target).equals(content)) warnings.push(`${label}: differs from the setup copy; left as is`);
+			if (statSync(target).isFile()) {
+				const current = readFileSync(target);
+				if (current.equals(content)) return;
+				if ((earlier.get(target) ?? []).includes(sha256(current))) {
+					newFiles.push({ target, content, replace: true });
+					actions.push(`${label}: update to the repo version (backup kept)`);
+					report.files.push({ path: target, sha256: sha256(content), replaced: true });
+					return;
+				}
+			}
+			warnings.push(`${label}: differs from the setup copy; left as is`);
 			return;
 		}
 		newFiles.push({ target, content });
@@ -242,22 +272,27 @@ export function applyCopilot({ write, home, copilotDir, root, reportPath, trustF
 				writeAtomic(configPath, next.text);
 			}
 		}
+		// A file setup creates is recorded, so uninstall can delete it again once it is back to {}.
 		const saveJson = (path, value) => {
 			if (existsSync(path)) copyFileSync(path, `${path}.bak-${stamp}`);
+			else report.created.push(path);
 			writeFileSync(path, toText(value));
 		};
 		if (report.settings.length > 0) saveJson(settingsPath, settings);
 		if (report.mcp.length > 0) saveJson(mcpPath, mcpConfig);
-		for (const { target, content } of newFiles) {
+		for (const { target, content, replace } of newFiles) {
 			mkdirSync(dirname(target), { recursive: true });
-			writeFileSync(target, content, { flag: "wx" });
+			if (replace) {
+				copyFileSync(target, `${target}.bak-${stamp}`);
+				writeFileSync(target, content);
+			} else writeFileSync(target, content, { flag: "wx" });
 		}
 		console.log("Written. Backups saved next to each file.");
 	} else if (!write && actions.length > 0) {
 		console.log("Dry run. Re-run with --write to apply.");
 	}
 
-	saveReport(write ? report : { ...report, settings: [], mcp: [], files: [], trustedFolders: [], dryRun: true });
+	saveReport(write ? report : { ...report, settings: [], mcp: [], files: [], trustedFolders: [], created: [], dryRun: true });
 	return 0;
 }
 
@@ -351,6 +386,15 @@ export function removeCopilot({ write, home, copilotDir, configDir, root, manife
 		}
 	}
 
+	// settings.json and mcp-config.json stay even as {} (Copilot owns them), unless setup created the file: then {} means
+	// nothing else was ever written there, and it goes.
+	const created = new Set(Array.isArray(part.created) ? part.created : []);
+	const dropped = [
+		...(settingsChanged && created.has(settingsPath) && Object.keys(settings).length === 0 ? [settingsPath] : []),
+		...(mcpChanged && created.has(mcpPath) && Object.keys(mcpConfig).length === 0 ? [mcpPath] : []),
+	];
+	for (const path of dropped) removed.push(`remove ${path} (setup created it and it is now empty)`);
+
 	console.log(`Target home: ${home}`);
 	console.log(`Copilot dir: ${copilotDir}`);
 	for (const line of removed) console.log(`- ${line}`);
@@ -376,9 +420,9 @@ export function removeCopilot({ write, home, copilotDir, configDir, root, manife
 			console.log(`- kept: trustedFolders: cannot edit ${configPath} (${error.message})`);
 		}
 	}
-	// settings.json and mcp-config.json stay even as {}: Copilot owns them. A folder left empty is removed.
-	if (settingsChanged) writeFileSync(settingsPath, toText(settings));
-	if (mcpChanged) writeFileSync(mcpPath, toText(mcpConfig));
+	const saveJson = (path, value) => (dropped.includes(path) ? unlinkSync(path) : writeFileSync(path, toText(value)));
+	if (settingsChanged) saveJson(settingsPath, settings);
+	if (mcpChanged) saveJson(mcpPath, mcpConfig);
 	for (const path of filesToDelete) unlinkSync(path);
 	for (const dir of new Set(filesToDelete.map((p) => dirname(resolve(p))))) {
 		if (dir === copilotDir) continue;

@@ -115,9 +115,43 @@ test("remove deletes unchanged items, keeps edited ones, backs up first", () => 
 	assert.equal(r.status, 0, r.stderr);
 	assert.ok(existsSync(rule), "edited file kept");
 	assert.ok(!existsSync(join(s.ch, "hooks", "trail-autobuild.json")));
-	assert.equal(read(s.settings).includeCoAuthoredBy, undefined);
-	assert.equal(read(s.mcp).mcpServers?.context7, undefined);
+	// setup created both JSON files, so once they are {} again they go
+	assert.ok(!existsSync(s.settings), "settings.json setup created is removed");
+	assert.ok(!existsSync(s.mcp), "mcp-config.json setup created is removed");
+	assert.match(r.stdout, /mcp-config\.json \(setup created it and it is now empty\)/);
 	assert.ok(listBackups(join(s.config, "backups", "agentry-setup")).length > 0);
+});
+
+test("remove keeps a settings.json or mcp-config.json that was there before install, even as {}", () => {
+	const s = sandbox();
+	writeJson(s.settings, {});
+	writeJson(s.mcp, { mcpServers: { mine: { type: "http", url: "https://mine.invalid" } } });
+	const report = s.install();
+	assert.deepEqual(report.created, []);
+	assert.equal(s.remove("--write").status, 0);
+	assert.deepEqual(read(s.settings), {});
+	assert.deepEqual(read(s.mcp), { mcpServers: { mine: { type: "http", url: "https://mine.invalid" } } });
+});
+
+test("a file an earlier install wrote is refreshed to the repo version; an edited one is left", () => {
+	const s = sandbox();
+	// the "earlier version": the same repo with different rule text
+	const old = mkdtempSync(join(tmpdir(), "apply-cop-old-"));
+	for (const dir of ["global", "rules"]) spawnSync("cp", ["-R", join(repo, dir), old]);
+	for (const rule of rulesInRepo) writeFileSync(join(old, "rules", rule), `${readFileSync(join(repo, "rules", rule), "utf8")}\nold wording\n`);
+	const report = join(s.home, "old-report.json");
+	assert.equal(s.run("--copilot", "--write", "--root", old, "--report", report).status, 0);
+	assert.equal(spawnSync("node", [manifestScript, "--config", s.config, "record", "copilot", report]).status, 0);
+	const [first, second] = rulesInRepo.map((r) => join(s.ch, "instructions", r.replace(/\.md$/, ".instructions.md")));
+	writeFileSync(second, "my own text\n");
+	const r = s.run("--copilot", "--write", "--report", join(s.home, "new-report.json"));
+	assert.equal(r.status, 0, r.stderr);
+	assert.doesNotMatch(readFileSync(first, "utf8"), /old wording/, "unedited setup copy refreshed");
+	assert.ok(readdirSync(dirname(first)).some((n) => n.startsWith(`${first.split("/").pop()}.bak-`)), "backup kept next to it");
+	assert.equal(readFileSync(second, "utf8"), "my own text\n", "edited file left as is");
+	assert.match(r.stdout, /differs from the setup copy; left as is/);
+	const files = JSON.parse(readFileSync(join(s.home, "new-report.json"), "utf8")).files;
+	assert.deepEqual(files.map((f) => [f.path, f.replaced]), [[first, true]]);
 });
 
 test("remove keeps a settings key the user changed, and previews without --write", () => {
