@@ -29,6 +29,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { translateCopilotAgent } from "./copilot-agents.js";
 import {
   claudeUserServers,
   entryHash,
@@ -37,7 +38,6 @@ import {
   translateMcp,
 } from "./copilot-mcp.js";
 import { toInstructions } from "./copilot-rules.js";
-import { translateCopilotAgent } from "./copilot-agents.js";
 import {
   readSetupOwned,
   readShareStore,
@@ -330,10 +330,7 @@ const copilotAgent = (
   const source = join(paths.configDir, "agents", `${name}.md`);
   const file = sharePath(paths, "agent", name);
   const copy = ((): Copy => {
-    if (
-      record.sha256 === undefined ||
-      record.path !== file
-    ) {
+    if (record.sha256 === undefined || record.path !== file) {
       return { copy: "differs" };
     }
     const snap = pathSnapshot(file);

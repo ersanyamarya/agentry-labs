@@ -145,22 +145,21 @@ const itemId = (kind: ReconcileKind, name: string): string => `${kind}/${name}`;
 
 /** The words for a step: "Copilot: link skill x", "OpenCode: add MCP server y". */
 const stepLine = (step: ReconcileStep): string => {
-  const link =
-    step.agent === "copilot" && step.kind === "skill";
+  const link = step.agent === "copilot" && step.kind === "skill";
   const verb =
     step.action === "refresh"
       ? words.verbs.refresh
       : step.action === "unshare"
-      ? link
-        ? words.verbs.unlink
-        : words.verbs.remove
-      : link
-        ? words.verbs.link
-        : (step.agent === "copilot" && step.kind === "rule") ||
-            (step.agent === "opencode" && step.kind === "agent") ||
-            (step.agent === "copilot" && step.kind === "agent")
-          ? words.verbs.write
-          : words.verbs.add;
+        ? link
+          ? words.verbs.unlink
+          : words.verbs.remove
+        : link
+          ? words.verbs.link
+          : (step.agent === "copilot" && step.kind === "rule") ||
+              (step.agent === "opencode" && step.kind === "agent") ||
+              (step.agent === "copilot" && step.kind === "agent")
+            ? words.verbs.write
+            : words.verbs.add;
   return words.step(
     words.agents[step.agent],
     verb,
