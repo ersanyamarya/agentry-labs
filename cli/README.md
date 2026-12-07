@@ -140,8 +140,8 @@ types) of the five covered documents, so an accidental change fails CI.
 - `statusLine`, `subagentStatusLine`, `attribution`: set only when the user has none.
 - MCP servers: added only when the name is missing. A server of that name with a different config is left as it is
   and reported.
-- It never deletes or overwrites a user key. Before it writes, it copies `settings.json` and `.claude.json` to
-  `<file>.bak-<time>`. A second run with nothing missing prints `Nothing to add.` and changes no byte.
+- It never deletes or overwrites a user key. Before it writes `settings.json` or `.claude.json`, it copies the old
+  file to `<file>.bak-<time>`. A second run with nothing missing prints `Nothing to add.` and changes no byte.
 - Copied files (`<config>/helpers/*`, `<config>/hooks/*.mjs`, `<config>/rules/*.md`) are setup's own. A changed copy is
   replaced with the repo version after a `.bak-<time>` copy is kept next to it.
 - Setup records what it added in `<config>/agentry/install-manifest.json`. `setup.sh uninstall` removes only those
