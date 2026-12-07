@@ -119,7 +119,7 @@ the logged `BASH_VERSION` starts with `3.2`.
 
 | Done | Task | Model |
 |---|---|---|
-| [ ] | `cli/packages/web/src/test/setup.ts`: stub `window.scrollTo` (and `Element.prototype.scrollTo`/`scrollIntoView` if the run shows them) inside the existing `typeof window` block, with a comment like the matchMedia one. Check that no other jsdom "not implemented" warnings remain. | claude-agent/haiku |
+| [x] | `cli/packages/web/src/test/setup.ts`: stub `window.scrollTo` (and `Element.prototype.scrollTo`/`scrollIntoView` if the run shows them) inside the existing `typeof window` block, with a comment like the matchMedia one. Check that no other jsdom "not implemented" warnings remain. | claude-agent/haiku |
 | [ ] | `.github/workflows/cli.yml`: add `os: [ubuntu-latest, macos-latest]` to the matrix (keep Node 22 and 26, `fail-fast: false`). Fix any macOS-only failure in the tests (pty, paths, `/private/var` realpaths) and log each fix. | claude-agent/sonnet |
 | [ ] | `.github/workflows/scripts.yml`: add a `macos-latest` job that runs the same steps. On macOS, print `/bin/bash --version` and run `/bin/bash scripts/test/setup.test.sh`. Keep shellcheck on Ubuntu only. Fix any bash 3.2 failure in `setup.sh` or its tests. | claude-agent/sonnet |
 | [ ] | Add `workflow_call` to `cli.yml` and `scripts.yml`, and make `release.yml` call both and put its publish job in `needs` on them. Then a tag never publishes before the full Linux and macOS matrix has passed. Note this in `cli/README.md` "Releasing". | claude-agent/haiku |
