@@ -20,8 +20,10 @@
 
 ## Style and syntax
 
+- **Word economy & length.** Never use a long, bloated word where a concise, short equivalent does the job. Prefer everyday plain English over jargon, foreign terms, and academic/scientific filler.
+- **Active voice.** Never use the passive voice where you can use the active. Make sure the actor performing the action is clear and front-and-center.
+- **Fresh phrasing.** Avoid tired metaphors, clichés, and figures of speech that read as stock templates.
 - **Synonym cycling.** Protagonist, main character, hero in one paragraph. Pick one word and repeat it.
-- **Passive voice hiding the actor.** "Queries are validated" becomes "The compiler validates queries." Keep passive when the actor is unknown or irrelevant.
 - **Adverb-propped claims.** "Significantly improves" becomes the measured delta. With no number available, cut the adverb.
 - **Uniform rhythm.** Every sentence the same length and shape. Break one long sentence into two, or merge two short ones.
 - **Bolding slop.** Bold on every proper noun or on labels that restate the line.

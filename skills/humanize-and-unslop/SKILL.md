@@ -12,6 +12,9 @@ Strip AI tells from prose while keeping the author's claims and voice. The model
 
 - Keep every claim. Never change facts, numbers, severity, scope, or meaning, since this is a style edit.
 - Leave code blocks, inline code, URLs, commands, and quoted material untouched. The scanner already skips them.
+- **Economy of language:** Cut any word that can be cut. Never use a long word where a short one will do, and never use foreign phrases, jargon, or scientific terms if an everyday English equivalent exists.
+- **Active agency:** Never use the passive voice where you can use the active. Make the actor explicit.
+- **Concrete clarity:** Avoid cliches, tired metaphors, and canned figurative language seen repeatedly in print.
 - Use straight quotes (`"` and `'`), never curly quotes.
 - Use no em dashes and no spaced en dashes. Use a period or comma instead, not parentheses.
 - Use colons only to introduce a list or example, never as a lead-in ("The result: ...").
