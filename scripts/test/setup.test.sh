@@ -230,6 +230,9 @@ assert_has "verify ran agentry doctor" "$L" "agentry doctor"
 assert_lacks "scan skipped without ~/ws" "$L" "agentry scan"
 assert_has "scan skipped message" "$OUT" "no ~/ws"
 assert_has "next step: tui" "$OUT" "agentry tui"
+TRAIL_HOOKS="$(node -p 'JSON.stringify(require(process.argv[1]).parts.trail.hooks)' "$T/home/.claude/agentry/install-manifest.json")"
+assert_has "trail part records trail's own hook" "$TRAIL_HOOKS" "graft-hooks.cjs Stop"
+assert_lacks "trail part does not record config's hooks" "$TRAIL_HOOKS" "trail-autobuild.sh"
 echo "second run: wired and applied"
 run --source "$REPO" install --all
 assert_eq "exit 0" "$RC" 0
@@ -429,8 +432,9 @@ assert_has "status installed" "$OUT" "copilot: installed"
 run --source "$REPO" uninstall --only config --yes
 assert_eq "exit 0 on uninstall" "$RC" 0
 assert_eq "rule removed" "$(test -f "$T/home/.copilot/instructions/context7.instructions.md" && echo yes || echo no)" no
-assert_lacks "context7 entry removed" "$(cat "$T/home/.copilot/mcp-config.json")" "mcp.context7.com"
-assert_lacks "co-author setting removed" "$(cat "$T/home/.copilot/settings.json")" "includeCoAuthoredBy"
+assert_lacks "context7 entry removed" "$(cat "$T/home/.copilot/mcp-config.json" 2>/dev/null)" "mcp.context7.com"
+assert_lacks "co-author setting removed" "$(cat "$T/home/.copilot/settings.json" 2>/dev/null)" "includeCoAuthoredBy"
+assert_eq "settings.json and mcp-config.json setup created are removed" "$(ls -A "$T/home/.copilot")" ""
 run --source "$REPO" status --only config
 assert_has "status missing after uninstall" "$OUT" "copilot: missing"
 done_env
@@ -643,22 +647,41 @@ run --source "$REPO" install --only config --yes --trust "$T/repo-a"
 assert_has "trusted with config" "$(cat "$T/home/.copilot/config.json")" "repo-a"
 done_env
 
-# old_install: what a 0.8 setup left behind, config, copilot and opencode applied and recorded as three manifest parts
+# old_install: what a 0.8 setup left behind, config, copilot and opencode applied (from the 0.8 sources, old_root) and
+# recorded as three manifest parts
 old_install() {
   local p flag
+  old_root
   mkdir -p "$T/home/.copilot" "$T/home/.config/opencode"
   for p in config copilot opencode; do
     flag="--$p"; [ "$p" != config ] || flag=""
     # shellcheck disable=SC2086
-    env -i HOME="$T/home" CLAUDE_CONFIG_DIR="$T/home/.claude" PATH="$T/bin:/usr/bin:/bin" node "$REPO/scripts/apply-global.mjs" $flag --write --report "$T/report.json" >/dev/null || fail "0.8 apply $p"
+    env -i HOME="$T/home" CLAUDE_CONFIG_DIR="$T/home/.claude" PATH="$T/bin:/usr/bin:/bin" node "$OLD/scripts/apply-global.mjs" $flag --write --report "$T/report.json" >/dev/null || fail "0.8 apply $p"
     env -i HOME="$T/home" PATH="$T/bin:/usr/bin:/bin" node "$REPO/scripts/setup-manifest.mjs" --config "$T/home/.claude" record "$p" "$T/report.json" || fail "0.8 record $p"
   done
+  old_manifest
   assert_eq "0.8 manifest has three parts" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "config copilot opencode"
 }
 # json_edit <file> <js on o>: edits a JSON file in place
 json_edit() { node -e 'const fs = require("fs"); const f = process.argv[1]; const o = JSON.parse(fs.readFileSync(f, "utf8")); '"$2"'; fs.writeFileSync(f, JSON.stringify(o, null, 2));' "$1"; }
 exists() { test -e "$1" && echo yes || echo no; }
 mf_path() { MF="$T/home/.claude/agentry/install-manifest.json"; }
+# old_root: $OLD, the sources as 0.8 and 0.9 shipped them. global/ had no agentry-sync hook or helper (added after
+# 0.9.0); rules/ and the other global files are unchanged since. The scripts are today's, so old_manifest drops what
+# only today's scripts record (the Copilot files setup created, added in 1.0).
+old_root() {
+  OLD="$T/old"
+  [ -d "$OLD" ] && return 0
+  mkdir -p "$OLD" && cp -R "$REPO/scripts" "$REPO/global" "$REPO/rules" "$OLD/"
+  rm -f "$OLD/global/helpers/agentry-sync.sh"
+  json_edit "$OLD/global/settings.fragment.json" 'o.hooks.SessionStart = o.hooks.SessionStart.filter((e) => !e.hooks.some((h) => h.command.includes("agentry-sync")))'
+}
+old_manifest() { json_edit "$MF" 'if (o.parts.copilot) delete o.parts.copilot.created'; }
+tree() { node "$HERE/lib/tree-check.mjs" "$@"; }
+# names <dir>: the file names in it, .bak-* copies left out, each followed by a space
+names() { local f out=""; for f in "$1"/*; do case "$f" in *.bak-*) ;; *) [ ! -e "$f" ] || out="$out${f##*/} " ;; esac; done; printf '%s' "$out"; }
+# tree_sums <dir>: every file with its checksum, to prove a run changed nothing at all
+tree_sums() { (cd "$1" && find . -type f | LC_ALL=C sort | while IFS= read -r f; do printf '%s %s\n' "$(cksum < "$f" | tr -d ' ')" "$f"; done); }
 
 for how in "--only config" "--all"; do
   echo "uninstall: 0.8 manifest with config, copilot and opencode parts ($how)"
@@ -737,6 +760,110 @@ assert_eq "exit 0" "$RC" 0
 assert_lacks "no keep note" "$OUT" "Copilot wiring is kept"
 assert_has "context-mode remove ran" "$(logged)" "setup --remove"
 assert_eq "manifest left only tool records" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "agentry context-mode trail"
+done_env
+
+# ---------- upgrade: today's install over a 0.8 or 0.9 one, then uninstall ----------
+# seed_user: hand-made content in every agent folder before any install. $T/expect is what uninstall must leave.
+seed_user() {
+  local h="$T/home"
+  mkdir -p "$h/.claude/rules" "$h/.copilot/instructions" "$h/.config/opencode"
+  printf '{"myKey":"x","hooks":{"SessionStart":[{"hooks":[{"type":"command","command":"mine-start"}]}],"Stop":[{"hooks":[{"type":"command","command":"mine"}]}]}}\n' > "$h/.claude/settings.json"
+  printf '{"mcpServers":{"mine":{"command":"mine"}}}\n' > "$h/.claude/.claude.json"
+  printf '# my rule\n' > "$h/.claude/rules/mine.md"
+  printf '{"theme":"dark"}\n' > "$h/.copilot/settings.json"
+  printf 'mine\n' > "$h/.copilot/instructions/mine.instructions.md"
+  printf '// my config\n{\n  "theme": "x",\n  "instructions": ["~/notes/mine.md"]\n}\n' > "$h/.config/opencode/opencode.jsonc"
+  rm -rf "$T/expect"; cp -R "$h" "$T/expect"
+}
+# user_edits: after the old install the user changes entries setup wrote. $T/expect gets the edits uninstall must keep.
+user_edits() {
+  local h="$T/home" e="$T/expect" oc=".config/opencode/opencode.jsonc"
+  json_edit "$h/.claude/settings.json" 'o.statusLine = { type: "command", command: "my-status" }'
+  json_edit "$e/.claude/settings.json" 'o.statusLine = { type: "command", command: "my-status" }'
+  printf 'my claude notes\n' >> "$h/.claude/rules/trail.md" # setup's own copy: replaced on upgrade, the edit goes to a .bak
+  json_edit "$h/.copilot/mcp-config.json" 'o.mcpServers.context7.url = "https://mine.invalid"'
+  printf 'my copilot notes\n' >> "$h/.copilot/instructions/trail.instructions.md"
+  cp "$h/.copilot/mcp-config.json" "$e/.copilot/"
+  cp "$h/.copilot/instructions/trail.instructions.md" "$e/.copilot/instructions/"
+  sed 's|"~/notes/mine.md"|"~/notes/mine.md", "~/notes/two.md"|' "$h/$oc" > "$T/oc.tmp" && mv "$T/oc.tmp" "$h/$oc"
+  sed 's|"~/notes/mine.md"|"~/notes/mine.md", "~/notes/two.md"|' "$e/$oc" > "$T/oc.tmp" && mv "$T/oc.tmp" "$e/$oc"
+}
+# upgrade_checks <label>: install --all --yes over the old install in $T/home, twice, then uninstall --all --yes, twice
+upgrade_checks() {
+  local l="$1" before S
+  rm -rf "$T/pre"; cp -R "$T/home" "$T/pre"
+  run --source "$REPO" install --all --yes
+  assert_eq "$l: upgrade exit 0" "$RC" 0
+  assert_eq "$l: one config part plus the per-agent parts, nothing stale" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "agentry config context-mode copilot opencode trail"
+  assert_eq "$l: no duplicate manifest, hook, instructions or MCP entries" "$(tree dups "$T/home")" ""
+  assert_eq "$l: a backup of every changed file" "$(tree backed-up "$T/pre" "$T/home")" ""
+  S="$(cat "$T/home/.claude/settings.json")"
+  assert_has "$l: new sync hook added" "$S" "agentry-sync.sh"
+  assert_has "$l: user hook kept" "$S" "mine-start"
+  assert_has "$l: user-edited statusLine kept" "$S" "my-status"
+  assert_eq "$l: Claude rules: setup's two plus the user's" "$(names "$T/home/.claude/rules")" "context7.md mine.md trail.md "
+  assert_has "$l: edited Claude rule saved in its .bak" "$(cat "$T/home/.claude/rules/"trail.md.bak-*)" "my claude notes"
+  assert_has "$l: user-edited Copilot MCP entry kept" "$(cat "$T/home/.copilot/mcp-config.json")" "mine.invalid"
+  assert_has "$l: user-edited Copilot instructions kept" "$(cat "$T/home/.copilot/instructions/trail.instructions.md")" "my copilot notes"
+  assert_eq "$l: Copilot instructions: setup's two plus the user's" "$(names "$T/home/.copilot/instructions")" "context7.instructions.md mine.instructions.md trail.instructions.md "
+  S="$(cat "$T/home/.config/opencode/opencode.jsonc")"
+  assert_has "$l: OpenCode comment kept" "$S" "// my config"
+  assert_has "$l: OpenCode user entries kept" "$S" '"~/notes/two.md"'
+  assert_eq "$l: no OpenCode file next to the jsonc" "$(exists "$T/home/.config/opencode/opencode.json")" no
+  before="$(tree_sums "$T/home")"
+  run --source "$REPO" install --all --yes
+  assert_eq "$l: second upgrade exit 0" "$RC" 0
+  assert_eq "$l: second upgrade applies nothing for Claude, Copilot or OpenCode" "$(printf '%s\n' "$OUT" | grep -c 'already applied')" 3
+  assert_eq "$l: second upgrade changes no file" "$(tree_sums "$T/home")" "$before"
+  run --source "$REPO" uninstall --all --yes
+  assert_eq "$l: uninstall exit 0" "$RC" 0
+  assert_eq "$l: uninstall leaves only user content (backups aside)" "$(tree same "$T/expect" "$T/home")" ""
+  assert_eq "$l: manifest keeps only the kept tools" "$(node -p 'Object.entries(require(process.argv[1]).parts).map(([p, e]) => p + ":" + Object.keys(e)).sort().join(" ")' "$MF")" "agentry:tools context-mode:tools trail:tools"
+  before="$(tree_sums "$T/home")"
+  run --source "$REPO" uninstall --all --yes
+  assert_eq "$l: second uninstall exit 0" "$RC" 0
+  assert_eq "$l: second uninstall changes no file" "$(tree_sums "$T/home")" "$before"
+}
+
+echo "upgrade: 0.8 install (three parts, no tools recorded) to today's"
+new_env x npm realnode git claude copilot
+mf_path
+seed_user
+old_install
+user_edits
+upgrade_checks "0.8"
+done_env
+
+echo "upgrade: 0.9 install --all to today's"
+new_env x npm realnode git claude copilot
+mf_path
+seed_user
+old_root
+run --source "$OLD" install --all --yes
+assert_eq "0.9 install exit 0" "$RC" 0
+assert_lacks "0.9 had no sync hook" "$(cat "$T/home/.claude/settings.json")" "agentry-sync"
+old_manifest
+user_edits
+upgrade_checks "0.9"
+done_env
+
+echo "upgrade: a rule that changed between versions"
+new_env x npm realnode git claude copilot
+mf_path
+mkdir -p "$T/home/.copilot"
+old_root
+printf '\nold wording\n' >> "$OLD/rules/context7.md"
+run --source "$OLD" install --only config --yes
+run --source "$REPO" install --only config --yes
+assert_eq "exit 0" "$RC" 0
+assert_lacks "Claude rule updated" "$(cat "$T/home/.claude/rules/context7.md")" "old wording"
+assert_lacks "unedited Copilot copy updated too" "$(cat "$T/home/.copilot/instructions/context7.instructions.md")" "old wording"
+run --source "$REPO" status --only config
+assert_has "status: config installed, not changed" "$OUT" "config: installed"
+assert_has "status: copilot installed, not changed" "$OUT" "copilot: installed"
+run --source "$REPO" uninstall --only config --yes
+assert_eq "updated rules removed" "$(names "$T/home/.claude/rules")$(names "$T/home/.copilot/instructions")" ""
+assert_eq "Copilot files setup created are gone" "$(exists "$T/home/.copilot/settings.json") $(exists "$T/home/.copilot/mcp-config.json")" "no no"
 done_env
 
 echo "---"

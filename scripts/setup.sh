@@ -519,7 +519,8 @@ step_manifest() {
     say "    recorded opencode"; changed=true
   fi
   if [ "$TRAIL_RAN" = true ] && [ -f "$TMP_ROOT/settings.before.json" ]; then
-    mf diff-settings "$TMP_ROOT/settings.before.json" "$HOME/.claude/settings.json" > "$TMP_ROOT/trail-diff.json" || return 1
+    # diff against the copy taken right after trail init: by now the config part may have added its own hooks
+    mf diff-settings "$TMP_ROOT/settings.before.json" "$TMP_ROOT/settings.after.json" > "$TMP_ROOT/trail-diff.json" || return 1
     node -e 'const fs = require("fs"), crypto = require("crypto"); const [diff, sl, out, settings] = process.argv.slice(1);
       const d = JSON.parse(fs.readFileSync(diff, "utf8")); const entry = { settingsFile: settings, hooks: d.hooks, files: [] };
       if (fs.existsSync(sl)) entry.files.push({ path: sl, sha256: crypto.createHash("sha256").update(fs.readFileSync(sl)).digest("hex") });
