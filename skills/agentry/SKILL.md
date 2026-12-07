@@ -18,6 +18,7 @@ The `agentry` CLI reports what a Claude session loads (skills, MCP servers, hook
    - Pass a path as the last argument to inspect another folder.
 
 3. **Read the JSON, do not paste it**
+   - The fields below are the 1.0 JSON contract ("Stability contract (1.0)" in the agentry CLI README, `cli/README.md`). Check `version` first: these notes are for `version: 1`. If it is missing or another number, say the output format is newer than this skill knows, and read the document with care instead of trusting the field names here. Ignore fields not listed here, and treat an unknown `state`, `severity` or `action` value as "other".
    - `status`: `skills.items[]` (`name`, `scope`, `state`, `tokens`), `mcp.servers[]` (`name`, `scope`, `source`), `hooks.items[]`, `plugins.items[]`, `tokens.measured` (skill descriptions only; `tokens.notMeasured` lists what is not counted, such as MCP tool lists).
    - `doctor`: `findings[]` with `id`, `severity`, `message`, `file`, `line`, `fix` (advice text).
    - `scan`: `global` (user-level findings, shown once), `repos[]` (`path`, `counts`, `tokens`, `findings`), `totals`.
