@@ -34,3 +34,15 @@ jobs:
           /bin/bash scripts/test/setup.test.sh
       - run: sh scripts/test/trail-autobuild.test.sh
       - run: sh scripts/test/agentry-sync.test.sh
+
+  # A fresh machine: real npm installs this commit's CLI (npm pack of cli/) plus trail, context-mode and Claude Code,
+  # then setup install --all, agentry status/doctor --json against the phase 1 snapshot keys, uninstall --all, and a
+  # check that nothing setup recorded is left. HOME, the npm prefix and cache live under $RUNNER_TEMP.
+  clean-install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24 # setup's context-mode part needs 24.15+; its prerequisite step fails on anything older
+      - run: bash scripts/test/clean-install.sh "$RUNNER_TEMP/clean-install"
