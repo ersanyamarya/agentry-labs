@@ -1,0 +1,289 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`--json contract shapes (version 1) > doctor --json 1`] = `
+{
+  "errors": [],
+  "findings": [
+    {
+      "file": "string",
+      "fix": "string",
+      "id": "string",
+      "line?": "number",
+      "message": "string",
+      "severity": "string",
+    },
+  ],
+  "project": {
+    "cwd": "string",
+    "root": "string",
+  },
+  "summary": {
+    "error": "number",
+    "info": "number",
+    "warning": "number",
+  },
+  "version": "version 1",
+}
+`;
+
+exports[`--json contract shapes (version 1) > scan --json 1`] = `
+{
+  "cache": {
+    "enabled": "boolean",
+    "hits": "number",
+    "misses": "number",
+  },
+  "depth": "number",
+  "global": {
+    "counts": {
+      "hooks": "number",
+      "mcp": "number",
+      "plugins": "number",
+      "skills": "number",
+    },
+    "errors": [],
+    "findings": [
+      {
+        "file": "string",
+        "fix": "string",
+        "id": "string",
+        "line?": "number",
+        "message": "string",
+        "severity": "string",
+      },
+    ],
+    "summary": {
+      "error": "number",
+      "info": "number",
+      "warning": "number",
+    },
+    "tokens": "number",
+  },
+  "repos": [
+    {
+      "counts": {
+        "hooks": "number",
+        "mcp": "number",
+        "plugins": "number",
+        "skills": "number",
+      },
+      "errors": [],
+      "findings": [],
+      "kind": "string",
+      "path": "string",
+      "root": "string",
+      "summary": {
+        "error": "number",
+        "info": "number",
+        "warning": "number",
+      },
+      "tokens": "number",
+    },
+  ],
+  "roots": [
+    "string",
+  ],
+  "totals": {
+    "error": "number",
+    "info": "number",
+    "repos": "number",
+    "warning": "number",
+  },
+  "version": "version 1",
+}
+`;
+
+exports[`--json contract shapes (version 1) > shelf status --json 1`] = `
+{
+  "global": {
+    "base": "string",
+    "broken": [],
+    "links": [],
+  },
+  "groups": [
+    {
+      "name": "string",
+      "state": "string",
+    },
+  ],
+  "project": {
+    "base": "string",
+    "broken": [],
+    "links": [
+      {
+        "bundle": "string",
+        "group": "string",
+        "kind": "string",
+        "link": "string",
+        "name": "string",
+      },
+    ],
+  },
+  "shelf": "string",
+  "version": "version 1",
+}
+`;
+
+exports[`--json contract shapes (version 1) > status --json 1`] = `
+{
+  "agents": [
+    {
+      "differ": "number",
+      "name": "string",
+    },
+  ],
+  "copilot": {
+    "agents": [
+      {
+        "name": "string",
+        "scope": "string",
+        "source": "string",
+      },
+    ],
+    "home": "string",
+    "hooks": [],
+    "includeCoAuthoredBy": "boolean",
+    "instructions": [],
+    "mcp": [],
+    "present": "boolean",
+    "shared": {
+      "agents": [],
+      "mcp": [],
+      "rules": [],
+      "skills": [],
+    },
+    "signedIn": "boolean",
+    "skills": [
+      {
+        "name": "string",
+        "scope": "string",
+        "shadowed": "boolean",
+        "source": "string",
+        "state": "string",
+        "target": "string",
+      },
+    ],
+    "trusted": "boolean",
+  },
+  "errors": [],
+  "hooks": {
+    "disableAllHooks": "boolean",
+    "items": [
+      {
+        "command": "string",
+        "event": "string",
+        "id": "string",
+        "matcher": "string",
+        "scope": "string",
+        "source": "string",
+        "state": "string",
+        "tokens": "null",
+        "type": "string",
+      },
+    ],
+  },
+  "mcp": {
+    "servers": [
+      {
+        "args": [
+          "string",
+        ],
+        "command": "string",
+        "env": {
+          "TOKEN": "string",
+        },
+        "loadsIn": [
+          "string",
+        ],
+        "name": "string",
+        "scope": "string",
+        "source": "string",
+        "state": "string",
+        "tokens": "null",
+        "transport": "string",
+      },
+    ],
+  },
+  "plugins": {
+    "items": [
+      {
+        "enabledBy": {
+          "scope": "string",
+          "source": "string",
+          "value": "boolean",
+        },
+        "id": "string",
+        "installPath": "string",
+        "installScope": "string",
+        "installs": [
+          {
+            "appliesHere": "boolean",
+            "installPath": "string",
+            "scope": "string",
+            "version": "string",
+          },
+        ],
+        "marketplace": "string",
+        "name": "string",
+        "skillTokens": "number",
+        "state": "string",
+        "version": "string",
+      },
+    ],
+    "marketplaces": [],
+  },
+  "project": {
+    "cwd": "string",
+    "repoKey": "string",
+    "root": "string",
+    "trusted": "boolean",
+  },
+  "skills": {
+    "items": [
+      {
+        "kind": "string",
+        "name": "string",
+        "plugin?": "string",
+        "scope": "string",
+        "shelfGroup?": "string",
+        "source": "string",
+        "state": "string",
+        "target?": "string",
+        "tokens": "number",
+      },
+    ],
+    "skipped": [],
+  },
+  "tokens": {
+    "measured": "number",
+    "notMeasured": [
+      "string",
+    ],
+    "unit": "string",
+  },
+  "version": "version 1",
+}
+`;
+
+exports[`--json contract shapes (version 1) > sync --dry-run --json 1`] = `
+{
+  "dryRun": "boolean",
+  "exitCode": "number",
+  "ok": "boolean",
+  "targets": [
+    {
+      "errors": [],
+      "items": [
+        {
+          "action": "string",
+          "kind": "string",
+          "name": "string",
+        },
+      ],
+      "output": [],
+      "target": "string",
+    },
+  ],
+  "version": "version 1",
+}
+`;
