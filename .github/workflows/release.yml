@@ -10,7 +10,14 @@ on:
       - "v*"
 
 jobs:
+  # Run the full Linux and macOS matrices first; publish only if both pass.
+  cli:
+    uses: ./.github/workflows/cli.yml
+  scripts:
+    uses: ./.github/workflows/scripts.yml
+
   publish:
+    needs: [cli, scripts]
     runs-on: ubuntu-latest
     permissions:
       contents: read

@@ -2,13 +2,19 @@ name: scripts
 
 on:
   push:
+    branches: ["**"] # without this, a tag push also runs the workflow; release.yml calls it instead
     paths: ["scripts/**", "global/**", "rules/**", "skills/**", "agents/**", "claude-md-files/**", "bundles.tsv"]
   pull_request:
     paths: ["scripts/**", "global/**", "rules/**", "skills/**", "agents/**", "claude-md-files/**", "bundles.tsv"]
+  workflow_call: # release.yml runs these checks before it publishes
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -17,7 +23,14 @@ jobs:
       - run: node scripts/check-bundles.mjs
       - run: node --test scripts/test/*.mjs
       - run: node skills/skill-architect/scripts/validate.mjs skills/*/
-      - run: shellcheck scripts/setup.sh scripts/utils.sh scripts/test/*.sh
+      - if: runner.os == 'Linux'
+        run: shellcheck scripts/setup.sh scripts/utils.sh scripts/test/*.sh
       - run: bash scripts/test/setup.test.sh
+      # macOS ships bash 3.2 as /bin/bash; the installer must run there.
+      - if: runner.os == 'macOS'
+        run: |
+          /bin/bash --version
+          /bin/bash -c 'echo "BASH_VERSION=$BASH_VERSION"'
+          /bin/bash scripts/test/setup.test.sh
       - run: sh scripts/test/trail-autobuild.test.sh
       - run: sh scripts/test/agentry-sync.test.sh

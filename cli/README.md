@@ -44,8 +44,10 @@ A release is a version bump, a changelog entry and a tag. `.github/workflows/rel
 2. Add the entry to `cli/CHANGELOG.md`.
 3. Run the checks: `npm run check && npm run typecheck && npm test && npm run pack:check`.
 4. Commit, then tag the commit `v<version>` (annotated, for example `git tag -a v1.0.0 -m "release 1.0.0"`).
-5. Push the tag (`git push origin v1.0.0`). The workflow checks that the tag equals `v` + the package version, runs
-   lint, typecheck, tests and `pack:check`, then runs `npm publish --provenance --access public`.
+5. Push the tag (`git push origin v1.0.0`). The workflow first calls `cli.yml` and `scripts.yml` (the full Linux and
+   macOS matrices, including macOS's bash 3.2); the publish job `needs` both, so a tag never publishes before they
+   pass. It then checks that the tag equals `v` + the package version, runs lint, typecheck, tests and `pack:check`,
+   and runs `npm publish --provenance --access public`.
 6. A version with a prerelease part (`1.0.0-rc.1`) publishes to the npm `next` dist-tag, so `latest` stays on the last
    stable release. Anything else publishes to `latest`.
 
