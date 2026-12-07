@@ -494,7 +494,8 @@ export const createShelf = (
   const status = ({ json = false }: { json?: boolean } = {}): number => {
     const result = getStatus();
     if (json) {
-      out(JSON.stringify(result, null, 2));
+      // version: the 1.0 contract number shared with status, doctor, scan and sync (cli/README.md).
+      out(JSON.stringify({ version: 1, ...result }, null, 2));
       return 0;
     }
     for (const { name, state } of result.groups) {
