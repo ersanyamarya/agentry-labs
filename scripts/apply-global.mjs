@@ -23,7 +23,9 @@
 //        node scripts/apply-global.mjs --copilot [--trust-file <file>] [--write] [--home <dir>] [--report <file>]
 //        node scripts/apply-global.mjs --remove <manifest> --part copilot [--write] [--home <dir>]
 // --copilot adds global/copilot/ (settings keys, MCP servers, hooks/*.json) and rules/*.md as
-// <ch>/instructions/<name>.instructions.md. --part picks the manifest part --remove undoes (default config).
+// <ch>/instructions/<name>.instructions.md; a copy an earlier setup wrote and nobody edited is refreshed after a
+// .bak copy. --part picks the manifest part --remove undoes (default config); it deletes a settings.json or
+// mcp-config.json setup created once it is {} again.
 // --trust-file (one absolute folder per line) appends those folders to trustedFolders in <ch>/config.json, a JSONC
 // file Copilot manages: a text edit that keeps comments, backed up and written atomically; the report lists the
 // folders added and --remove takes them out again.

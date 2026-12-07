@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -86,6 +87,18 @@ test("configStatus reports missing and changed entries", () => {
 	assert.equal(st.total, 5);
 	assert.deepEqual(st.changed.sort(), [file, "statusLine"].sort());
 	assert.deepEqual(st.missing.sort(), [join(dir, "gone"), "Stop hook", "env.A"].sort());
+});
+
+test("configStatus counts a file or key once and accepts any value recorded for it (an upgrade records a second one)", () => {
+	const dir = cfg();
+	const file = join(dir, "rule.md");
+	writeFileSync(file, "new");
+	writeFileSync(join(dir, "settings.json"), JSON.stringify({ statusLine: { type: "new" } }));
+	const sum = (text) => createHash("sha256").update(text).digest("hex");
+	record(dir, "config", { files: [{ path: file, sha256: sum("old") }], settings: [{ key: "statusLine", value: { type: "old" } }], mcp: ["c7"] });
+	record(dir, "config", { files: [{ path: file, sha256: sum("new"), replaced: true }], settings: [{ key: "statusLine", value: { type: "new" } }], mcp: ["c7"] });
+	const st = configStatus(dir, dir);
+	assert.deepEqual(st, { recorded: true, total: 3, present: 2, missing: ["mcp c7"], changed: [] });
 });
 
 test("configStatus reads the copilot part from <home>/.copilot", () => {

@@ -108,24 +108,31 @@ export function configStatus(configDir, home = homedir(), part = "config", root 
 	const missing = [];
 	const changed = [];
 	let total = 0;
-	for (const f of entries.files ?? []) {
+	// One entry per path, key and hook: a reinstall that updated a file or re-added a key records a second value, and
+	// the entry is unchanged when it matches any value recorded for it.
+	const group = (list, keyOf, valueOf) => {
+		const out = new Map();
+		for (const x of list ?? []) out.set(keyOf(x), [...(out.get(keyOf(x)) ?? []), valueOf(x)]);
+		return out;
+	};
+	for (const [path, sums] of group(entries.files, (f) => f.path, (f) => f.sha256)) {
 		total++;
-		if (!existsSync(f.path)) missing.push(f.path);
-		else if (createHash("sha256").update(readFileSync(f.path)).digest("hex") !== f.sha256) changed.push(f.path);
+		if (!existsSync(path)) missing.push(path);
+		else if (!sums.includes(createHash("sha256").update(readFileSync(path)).digest("hex"))) changed.push(path);
 	}
-	for (const h of entries.hooks ?? []) {
+	for (const [id, [h]] of group(entries.hooks, (h) => `${h.event}\n${h.command}`, (h) => h)) {
 		total++;
 		const has = (settings.hooks?.[h.event] ?? []).some((e) => (e.hooks ?? []).some((x) => x.command === h.command));
-		if (!has) missing.push(`${h.event} hook`);
+		if (!has) missing.push(`${id.split("\n")[0]} hook`);
 	}
-	for (const k of entries.settings ?? []) {
+	for (const [key, values] of group(entries.settings, (k) => k.key, (k) => stable(k.value))) {
 		total++;
-		const [head, ...rest] = k.key.split(".");
+		const [head, ...rest] = key.split(".");
 		const value = rest.length ? settings[head]?.[rest.join(".")] : settings[head];
-		if (value === undefined) missing.push(k.key);
-		else if (JSON.stringify(value) !== JSON.stringify(k.value)) changed.push(k.key);
+		if (value === undefined) missing.push(key);
+		else if (!values.includes(stable(value))) changed.push(key);
 	}
-	for (const name of entries.mcp ?? []) {
+	for (const name of new Set(entries.mcp ?? [])) {
 		total++;
 		if (!userConfig.mcpServers?.[name]) missing.push(`mcp ${name}`);
 	}
@@ -143,14 +150,14 @@ function opencodeStatus(entries, home, root) {
 	const missing = [];
 	const changed = [];
 	let total = 0;
-	for (const name of entries.mcp ?? []) {
+	for (const name of new Set(entries.mcp ?? [])) {
 		total++;
 		const found = findEntry(json, name);
 		if (found === undefined) missing.push(`mcp ${name}`);
 		else if (!sources[name]?.entry || stable(found.entry) !== stable(sources[name].entry)) changed.push(`mcp ${name}`);
 	}
 	const listed = Array.isArray(json.instructions) ? json.instructions : [];
-	for (const entry of entries.instructions ?? []) {
+	for (const entry of new Set(entries.instructions ?? [])) {
 		total++;
 		if (!listed.includes(entry)) missing.push(`instructions ${entry}`);
 	}
