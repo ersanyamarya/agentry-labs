@@ -27,6 +27,12 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only config --trust "$HOME/ws/my-repo" --dry-run
 ```
 
+To install a fixed release instead of whatever `main` holds, fetch the script from the tag and pass the same tag as `--ref` (agentry installs at that version; trail and context-mode stay `@latest`):
+
+```bash
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v0.9.0/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0
+```
+
 It installs four parts, each one optional (`--only <part>`):
 
 | Part | What it does |

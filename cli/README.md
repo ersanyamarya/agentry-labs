@@ -36,6 +36,22 @@ Without linking, `npm install -g /path/to/agentry-labs/cli` also works.
 | `npm run check` | `biome check .` |
 | `npm run dev` | `tsc --watch` |
 
+## Releasing
+
+A release is a version bump, a changelog entry and a tag. `.github/workflows/release.yml` does the publishing.
+
+1. Set the new version in `cli/package.json` (and refresh `package-lock.json`: `npm install --package-lock-only`).
+2. Add the entry to `cli/CHANGELOG.md`.
+3. Run the checks: `npm run check && npm run typecheck && npm test && npm run pack:check`.
+4. Commit, then tag the commit `v<version>` (annotated, for example `git tag -a v1.0.0 -m "release 1.0.0"`).
+5. Push the tag (`git push origin v1.0.0`). The workflow checks that the tag equals `v` + the package version, runs
+   lint, typecheck, tests and `pack:check`, then runs `npm publish --provenance --access public`.
+6. A version with a prerelease part (`1.0.0-rc.1`) publishes to the npm `next` dist-tag, so `latest` stays on the last
+   stable release. Anything else publishes to `latest`.
+
+The workflow reads the `NPM_TOKEN` repo secret and needs `id-token: write` for provenance (set in the workflow).
+Users can then pin an install with `setup.sh ... --ref v<version>` (see the root README).
+
 ## Layout
 
 - `src/bin/agentry.ts`: the command router

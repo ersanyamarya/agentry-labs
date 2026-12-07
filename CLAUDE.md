@@ -49,6 +49,9 @@ Remember, before writing any code:
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes
 
+# Pin a release: fetch the script from the tag and pass --ref (v<semver> or main; agentry installs at that version)
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v0.9.0/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0
+
 # Check or remove it
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- status
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- uninstall --all --yes
