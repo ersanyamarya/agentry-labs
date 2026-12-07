@@ -5,7 +5,8 @@ fake_install_tools() {
   local spec name
   for spec in "$@"; do
     spec="${spec#npm:}"
-    name="${spec%@latest}"
+    name="$spec"
+    case "${spec#@}" in *@*) name="${spec%@*}" ;; esac # drop @latest or @<version>
     case "$name" in
       @ersanyamarya/agentry-cli) name=agentry ;;
       @trailhq/trail-code) name=trail ;;

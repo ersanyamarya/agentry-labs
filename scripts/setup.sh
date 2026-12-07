@@ -41,10 +41,12 @@ Options:
   --no-color       plain output (NO_COLOR is honored too)
   --remove-tools   uninstall also removes the CLIs
   --source <dir>   use this checkout instead of cloning (config part)
+  --ref <tag>      install a fixed release: v<semver> (for example v0.9.0) or main. Clones that tag and installs
+                   agentry at that version; trail and context-mode stay @latest. AGENTRY_LABS_REF works too.
   --trust <dir>    config part: add this folder to Copilot trusted folders so its repo hooks run; repeat for several
   -h, --help       this text
 
-With no arguments on a terminal, a menu opens. Tools install at @latest through mise if it is on PATH, else npm.
+With no arguments on a terminal, a menu opens. Tools install at @latest (agentry: the --ref version) through mise if it is on PATH, else npm.
 The context-mode part needs Node 24.15.0 or newer (install fails early when it is older).
 Test hook: SETUP_TTY=<file> answers the menu from a file instead of /dev/tty.
 EOF
@@ -58,6 +60,7 @@ YES=false
 DRY_RUN=false
 REMOVE_TOOLS=false
 SOURCE_DIR=""
+REF="${AGENTRY_LABS_REF:-main}"
 TRUST_DIRS="" # newline separated
 
 die_usage() {
@@ -97,6 +100,9 @@ while [ $# -gt 0 ]; do
     --source)
       [ $# -ge 2 ] || die_usage "--source needs a directory"
       SOURCE_DIR="$2"; shift ;;
+    --ref)
+      [ $# -ge 2 ] || die_usage "--ref needs a tag"
+      REF="$2"; shift ;;
     --trust)
       [ $# -ge 2 ] || die_usage "--trust needs a directory"
       case "$2" in /*) ;; *) die_usage "--trust needs an absolute path" ;; esac
@@ -107,6 +113,29 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+# --ref: main, or a release tag v<semver> (optional -prerelease). AGENTRY_VERSION is the npm version for agentry.
+AGENTRY_VERSION="latest"
+case "$REF" in
+  main) ;;
+  v[0-9]*.[0-9]*.[0-9]* | v[0-9]*.[0-9]*.[0-9]*-*)
+    case "${REF#v}" in
+      *[!0-9A-Za-z.+-]* | *..* | *-) die_usage "invalid --ref '$REF'. Use v<semver> (for example v1.2.3) or main" ;;
+    esac
+    AGENTRY_VERSION="${REF#v}" ;;
+  *) die_usage "invalid --ref '$REF'. Use v<semver> (for example v1.2.3) or main" ;;
+esac
+if [ "$REF" != "main" ]; then
+  UTILS_URL="${AGENTRY_LABS_UTILS_URL:-https://raw.githubusercontent.com/ersanyamarya/agentry-labs/$REF/scripts/utils.sh}"
+  SETUP_URL="https://raw.githubusercontent.com/ersanyamarya/agentry-labs/$REF/scripts/setup.sh"
+fi
+CLONE_REF_ARGS=""
+[ "$REF" = "main" ] || CLONE_REF_ARGS="--branch $REF"
+
+# version spec for a tool: agentry follows --ref, the others stay @latest
+spec_of() {
+  if [ "$1" = "agentry" ]; then echo "$(pkg_of "$1")@$AGENTRY_VERSION"; else echo "$(pkg_of "$1")@latest"; fi
+}
 
 # ---------- scratch space and cleanup ----------
 TMP_ROOT=""
@@ -263,13 +292,13 @@ step_tools() {
   tools="$(selected_tools)"
   if [ -z "$tools" ]; then STEP_REASON="no tools selected"; return 3; fi
   for t in $tools; do
-    specs="$specs $(pkg_of "$t")@latest"
+    specs="$specs $(spec_of "$t")"
     command -v "$(bin_of "$t")" >/dev/null 2>&1 || all_present=false
   done
   if command -v mise >/dev/null 2>&1; then MANAGER="mise"; else MANAGER="npm"; fi
   if [ "$all_present" = true ]; then STEP_REASON="already installed"; return 3; fi
   local pkgs=""
-  for t in $tools; do pkgs="$pkgs npm:$(pkg_of "$t")@latest"; done
+  for t in $tools; do pkgs="$pkgs npm:$(spec_of "$t")"; done
   if [ "$MANAGER" = "mise" ]; then
     # shellcheck disable=SC2086
     exec_cmd mise use -g $pkgs || return 1
@@ -294,14 +323,16 @@ step_tools() {
 ensure_source() {
   [ -z "$SOURCE_DIR" ] || return 0
   make_tmp
-  exec_cmd git clone --depth 1 "$REPO_URL" "$TMP_ROOT/repo" || return 1
+  # shellcheck disable=SC2086
+  exec_cmd git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "$TMP_ROOT/repo" || return 1
   SOURCE_DIR="$TMP_ROOT/repo"
 }
 
 step_fetch_source() {
   if [ -n "$SOURCE_DIR" ]; then STEP_REASON="using --source $SOURCE_DIR"; return 3; fi
   if [ "$DRY_RUN" = true ]; then
-    show_cmd git clone --depth 1 "$REPO_URL" "<temp dir>"
+    # shellcheck disable=SC2086
+    show_cmd git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "<temp dir>"
     STEP_REASON="dry run"; return 3
   fi
   ensure_source

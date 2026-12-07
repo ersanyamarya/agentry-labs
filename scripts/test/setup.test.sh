@@ -132,6 +132,38 @@ assert_eq "no tty no args: exit 2" "$RC" 2
 assert_has "bash -s hint" "$OUT" "bash -s -- install --all --yes"
 done_env
 
+echo "--ref pins agentry and the clone"
+new_env x mise npm realnode git claude
+run install --all --ref v0.9.0
+assert_eq "exit 0" "$RC" 0
+assert_has "git clone at the tag" "$(logged)" "git clone --depth 1 --branch v0.9.0 "
+assert_has "mise pins agentry only" "$(logged)" "mise use -g npm:@ersanyamarya/agentry-cli@0.9.0 npm:@trailhq/trail-code@latest npm:context-mode@latest"
+done_env
+new_env x npm realnode git claude
+run install --all --ref v1.0.0-rc.1
+assert_has "npm pins agentry only" "$(logged)" "npm install -g @ersanyamarya/agentry-cli@1.0.0-rc.1 @trailhq/trail-code@latest context-mode@latest"
+done_env
+new_env x npm realnode git claude
+ENVX="AGENTRY_LABS_REF=v0.9.0" run install --all
+assert_has "AGENTRY_LABS_REF works" "$(logged)" "npm install -g @ersanyamarya/agentry-cli@0.9.0 "
+assert_has "clone at the tag" "$(logged)" "--branch v0.9.0"
+done_env
+new_env x npm realnode git claude
+run install --all --ref main
+assert_has "main stays @latest" "$(logged)" "npm install -g $NPM_PKGS"
+assert_lacks "main has no --branch" "$(logged)" "--branch"
+done_env
+new_env x npm node git
+run install --all --ref feature-x
+assert_eq "bad ref: exit 2" "$RC" 2
+assert_has "bad ref message" "$OUT" "invalid --ref"
+run install --all --ref v1.2
+assert_eq "partial semver: exit 2" "$RC" 2
+run install --all --ref
+assert_eq "missing ref value: exit 2" "$RC" 2
+assert_eq "bad ref installs nothing" "$(logged)" ""
+done_env
+
 echo "menu"
 new_env x mise npm realnode git claude
 printf '1\n' > "$T/ans"
