@@ -134,7 +134,7 @@ Each skill's bundle is set in `bundles.tsv`; the README lists them all. Every bu
 ### Bundles
 Skills that assume gentlemans-stack layers or generators belong in that repo, not here. Every new skill, rule, agent or claude-md file gets exactly one line in `bundles.tsv` with one of six topics: `general`, `web`, `flutter`, `flutter-assets`, `mongodb`, or `video`. `node scripts/check-bundles.mjs` checks it, and CI runs it. A bundle is a topic, never a scope.
 
-**Note on Copilot agent sharing:** Agent sharing with GitHub Copilot is not yet implemented. `agentry sync` applies to OpenCode agents only. See `docs/copilot-agent-sharing.md` for details and workarounds.
+**Note on agent sharing:** `agentry sync` shares Claude user agents with both Copilot (`~/.copilot/agents/<name>.md`) and OpenCode as translated files (`copilot-agents.ts`, `opencode-agents.ts`); see `cli/CLAUDE.md`.
 
 ### README cover
 `.github/assets/cover.jpg` is generated from the repo: the README title and tagline, the skill names in `skills/*/SKILL.md`, and the counts of skills, agents, rules, and guidance files. Regenerate it in the same change whenever you add, remove, or rename anything in `skills/`, `agents/`, `rules/`, or `claude-md-files/`, or edit the README title or tagline:

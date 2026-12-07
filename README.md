@@ -56,7 +56,7 @@ Copilot reads, per repo, the project `CLAUDE.md`, `.claude/rules`, `.claude/skil
 
 Every skill, rule and MCP server change made through agentry also applies to Copilot and OpenCode when their folders exist. Turning a skill on with `agentry shelf on <bundle> --global`, or an MCP server off with `agentry mcp disable <name>`, shows the Copilot and OpenCode steps in its preview ("Copilot: link skill x") and writes them with the same `--yes`.
 
-**Note on agents:** `agentry sync` applies to OpenCode agents only. Copilot agent sharing is not yet implemented; agents stay in Claude's `~/.claude/agents/` and are not mirrored to `~/.copilot/agents/`. See the [Copilot agent sharing documentation](docs/copilot-agent-sharing.md) for more details. Claude stays the source of truth; nothing flows back from Copilot or OpenCode.
+**Note on agents:** `agentry sync` shares Claude user agents with both Copilot and OpenCode. Each is written as a translated file (`~/.copilot/agents/<name>.md`, `<opencode>/agents/<name>.md`): the frontmatter fields the agent supports are kept, the rest are dropped with a warning, and a model alias such as `sonnet` is refused. An agent changed outside agentry is left alone and reported. Skills are linked, not copied. Claude stays the source of truth; nothing flows back from Copilot or OpenCode.
 
 Skills are not added by setup. When it finishes, pick bundles with `agentry tui` (terminal UI) or `agentry ui` (web UI), or use `agentry catalog list`, `agentry catalog add <item>` and `agentry shelf on <bundle> [--global]`.
 

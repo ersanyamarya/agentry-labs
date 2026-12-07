@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Docs: Copilot agent sharing is documented as shipped. `agentry sync` and the enable and disable commands write Claude user agents to `~/.copilot/agents/<name>.md` as translated files (a model alias is refused, fields Copilot lacks are dropped with a warning). The old "not implemented" page `docs/copilot-agent-sharing.md` is removed.
+
 ## 0.9.0
 
 - One action, every agent: every enable and disable through agentry (a skill, agent or rule loaded or unloaded, an MCP server added, set, enabled, disabled or removed, a catalog add, update or remove, a backup restore, a fix or an undo) also applies to every agent present on the machine: Copilot when `~/.copilot` (or `$COPILOT_HOME`) exists, OpenCode when its config folder exists. Claude stays the source of truth. Each preview lists the agent steps ("Copilot: link skill x", "OpenCode: add MCP server y"), and `--yes`, `--dry-run` and the confirm question cover them too. A step an agent refuses (a secret in a command or URL, a model alias, a name clash) is printed as a note and the change still exits 0. Project scope and plugins or hooks do not reach the agents.
