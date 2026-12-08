@@ -35,7 +35,16 @@ Setup adds what is missing, backs up each file before it changes it, and records
 - Stop the automatic sync: delete the `agentry-sync.sh` SessionStart entry from `~/.claude/settings.json`. The hook does nothing when `agentry` is not on PATH.
 - Back to 0.9.0: `npm install -g @ersanyamarya/agentry-cli@0.9.0`. The 0.9.0 `setup.sh` has no `--ref`, so to set up from the 0.9.0 sources, use the current script: `curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0`. It clones `v0.9.0`, but it installs agentry 0.9.0 only when the CLIs are not all on PATH already.
 
-## Unreleased
+## 1.0.0-rc.1 (2026-12-08)
+
+First 1.0 release candidate, published to the npm `next` tag. Upgrading from 0.x: see "Upgrading from 0.x" above.
+
+- Stability contract: the commands, flags, exit codes, `--json` shapes, `bundles.tsv`, the shelf layout and the settings merge that 1.x keeps are written down in "Stability contract (1.0)" in the README, and snapshot tests fail when a covered `--json` shape changes.
+- `shelf status --json` now carries `version: 1`, like `status`, `doctor`, `scan` and `sync`.
+- `agentry status` with a path that is not a folder now exits 2, like `doctor` and `scan` (it exited 1).
+- Install: `setup.sh --ref v<semver>` installs a pinned release.
+- Release: tags `v<semver>` publish through GitHub Actions with npm trusted publishing and provenance, after the Linux and macOS test matrices pass. Prereleases go to the `next` tag.
+- CI: the CLI and script tests also run on macOS (bash 3.2 included).
 
 - Docs: Copilot agent sharing is documented as shipped. `agentry sync` and the enable and disable commands write Claude user agents to `~/.copilot/agents/<name>.md` as translated files (a model alias is refused, fields Copilot lacks are dropped with a warning). The old "not implemented" page `docs/copilot-agent-sharing.md` is removed.
 - Setup: uninstall now deletes a `~/.copilot/settings.json` or `mcp-config.json` that setup created, once it is `{}` again. (One that 0.9 or older created was never recorded, so it stays as `{}`.) On a re-run, an unedited Copilot instructions or hook file that setup wrote is updated to the repo version, with a `.bak-<time>` copy. `setup.sh status` no longer reports `partial … changed since install` after an upgrade has replaced a copied file. The trail part of the manifest no longer lists the config part's hooks.
