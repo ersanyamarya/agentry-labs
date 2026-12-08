@@ -380,3 +380,26 @@ test('missing lockfile tool blocks before any edit', (t) => {
   assert.match(r.stdout, /not on PATH: pnpm/);
   assert.equal(git(d, 'status', '--porcelain'), '');
 });
+
+test('independent versioning: per-package tags and path-limited commits', () => {
+  const d = repo({
+    'package.json': pkg('root', '0.0.0', { private: true, workspaces: ['packages/*'] }),
+    'packages/a/package.json': pkg('a', '1.0.0'),
+    'packages/b/package.json': pkg('b', '2.0.0'),
+    '.release.json': '{"versioning":"independent"}\n',
+  });
+  git(d, 'tag', '-a', 'a@1.0.0', '-m', 'a');
+  git(d, 'tag', '-a', 'b@2.0.0', '-m', 'b');
+  commit(d, 'feat(a): new', { 'packages/a/x.js': '1' });
+  commit(d, 'fix(b): bug', { 'packages/b/x.js': '1' });
+  const p = plan(d);
+  assert.equal(p.versioning.needsDecision, false);
+  const byPkg = Object.fromEntries(p.release.map((r) => [r.package, r.bump.suggested]));
+  assert.deepEqual(byPkg, { 'packages/a': '1.1.0', 'packages/b': '2.0.1' });
+  assert.equal(run(d, 'apply', '--version', '1.1.0', '--write').status, 1);
+  const r = run(d, 'apply', '--version', '1.1.0', '--package', 'packages/a', '--write');
+  assert.equal(r.status, 0, r.out);
+  assert.equal(r.json.tag, 'a@1.1.0');
+  assert.equal(git(d, 'log', '-1', '--format=%s'), 'chore(release): a@1.1.0');
+  assert.match(readFileSync(join(d, 'packages/b/package.json'), 'utf8'), /"version": "2\.0\.0"/);
+});
