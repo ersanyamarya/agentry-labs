@@ -492,6 +492,7 @@ OC="$T/home/.config/opencode/opencode.json"
 assert_has "context7 entry added" "$(cat "$OC")" "mcp.context7.com"
 assert_has "env reference" "$(cat "$OC")" "{env:CONTEXT7_API_KEY}"
 assert_has "oauth key" "$(cat "$OC")" "oauth"
+# shellcheck disable=SC2016 # a literal ${VAR} reference, not an expansion
 assert_lacks "no Claude-style reference" "$(cat "$OC")" '${CONTEXT7_API_KEY}'
 assert_has "restart hint" "$OUT" "opencode service restart"
 run --source "$REPO" install --only config
@@ -643,6 +644,7 @@ for how in "--only config" "--all"; do
   assert_eq "Copilot rule removed" "$(exists "$T/home/.copilot/instructions/context7.instructions.md")" no
   assert_eq "OpenCode file setup created is removed" "$(exists "$T/home/.config/opencode/opencode.json")" no
   assert_eq "manifest forgotten" "$(exists "$MF")" no
+  # shellcheck disable=SC2086 # $how is a word list on purpose
   run --source "$REPO" uninstall $how --yes
   assert_eq "second uninstall exit 0" "$RC" 0
   assert_has "second uninstall: nothing recorded" "$OUT" "nothing recorded by setup"
@@ -660,7 +662,9 @@ assert_eq "exit 0" "$RC" 0
 assert_has "reports the kept entry" "$OUT" "kept: MCP server context7 changed since install"
 assert_has "edited Copilot entry kept" "$(cat "$T/home/.copilot/mcp-config.json")" "mine.invalid"
 assert_has "edited OpenCode entry kept" "$(cat "$T/home/.config/opencode/opencode.json")" "mine.invalid"
+# shellcheck disable=SC2088 # the config stores a literal ~ path
 assert_has "user instructions entry kept" "$(cat "$T/home/.config/opencode/opencode.json")" "~/notes/mine.md"
+# shellcheck disable=SC2088 # the config stores a literal ~ path
 assert_lacks "setup's instructions entries removed" "$(cat "$T/home/.config/opencode/opencode.json")" "~/.claude/rules/"
 assert_eq "Copilot rule removed" "$(exists "$T/home/.copilot/instructions/context7.instructions.md")" no
 assert_eq "manifest forgotten" "$(exists "$MF")" no
