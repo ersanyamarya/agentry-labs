@@ -299,6 +299,15 @@ test('changelog: empty Unreleased refuses without --notes-file; notes file and u
   assert.equal(readFileSync(join(d, 'CHANGELOG.md'), 'utf8'), '# Changelog\n\n## 1.3.0\n\n- New thing.\n\n## 1.2.0\n\n- Old.\n');
 });
 
+test("changelog: with no Unreleased section the entry goes above the newest release, below an upgrade or intro section", () => {
+  const d = npmRepo("# Changelog\n\n## Upgrading from 0.x\n\nRe-run the installer.\n\n## 1.2.0\n\n- Old.\n");
+  const notes = join(base, "notes-upgrade.md");
+  writeFileSync(notes, "- New thing.\n");
+  const r = run(d, "apply", "--version", "1.3.0", "--write", "--notes-file", notes);
+  assert.equal(r.status, 0, r.out);
+  assert.equal(readFileSync(join(d, "CHANGELOG.md"), "utf8"), "# Changelog\n\n## Upgrading from 0.x\n\nRe-run the installer.\n\n## 1.3.0\n\n- New thing.\n\n## 1.2.0\n\n- Old.\n");
+});
+
 test('refuses a dirty tree and an existing tag', () => {
   let d = npmRepo();
   writeFileSync(join(d, 'other.txt'), 'x');
