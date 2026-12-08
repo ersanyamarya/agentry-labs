@@ -1,0 +1,22 @@
+<!--
+Changelog entry body for release.mjs apply --notes-file. The script writes the heading, so do not add one.
+Match the style of the existing entries (bullets or sub-headings, tense, line length) over this template.
+Rules: user-facing changes only; one bullet per change a user would notice; no commit hashes, no
+"various fixes", no internal refactors unless they change behavior. Delete groups with nothing in them.
+Remove this comment.
+-->
+### Breaking
+
+- {What stopped working or changed meaning, and what to do instead.}
+
+### Added
+
+- {New capability, named the way a user would look for it.}
+
+### Changed
+
+- {Behavior that now works differently, without breaking anything.}
+
+### Fixed
+
+- {The symptom the user saw, not the code that changed.}
