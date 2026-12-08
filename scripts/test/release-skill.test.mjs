@@ -273,6 +273,7 @@ test('write: format-preserving bump, lockfile refresh, changelog move, commit an
   const diff = git(d, 'show', '--format=', '--unified=0', 'HEAD', '--', 'package.json');
   assert.deepEqual(diff.split('\n').filter((l) => /^[-+]\s/.test(l)), ['-\t"version": "1.2.0",', '+\t"version": "1.3.0",']);
   assert.match(readFileSync(log, 'utf8'), /npm install --package-lock-only --ignore-scripts/);
+  assert.match(r.json.warnings[0], /package-lock\.json still says "version": "NEW"/);
   assert.match(git(d, 'show', '--stat', '--format=', 'HEAD'), /package-lock\.json/);
   const cl = readFileSync(join(d, 'CHANGELOG.md'), 'utf8');
   assert.equal(cl, '# Changelog\n\n## Unreleased\n\n## 1.3.0 (2026-02-03)\n\n- Added a thing.\n\n## 1.2.0 (2026-01-01)\n\n- Old.\n');

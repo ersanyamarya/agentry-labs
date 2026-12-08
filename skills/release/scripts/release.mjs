@@ -781,7 +781,7 @@ const apply = () => {
   if (!released && !committed && cur && cmpVer(want, cur) <= 0) blockers.push(`${version} is not greater than the last tag's ${current}`);
   if (!selected.length && !changelogPath) blockers.push('nothing to change: no version file and no changelog');
 
-  const edits = released || committed ? [] : selected.map((p) => editFor(g.root, p, opts.version));
+  const edits = released || committed ? [] : selected.map((p) => editFor(g.root, p, p.ecosystem === 'pub' ? opts.version : version));
   for (const e of edits) if (e.error) blockers.push(`${e.file}: ${e.error}`);
   let changelog = null;
   if (!released && !committed && changelogPath) {
@@ -819,6 +819,7 @@ const apply = () => {
   if (blockers.length) fail('refused', { blockers });
 
   const done = [];
+  const warnings = [];
   const stop = (step, message, output) =>
     fail(`${step} failed: ${message}`, {
       done,
@@ -837,6 +838,8 @@ const apply = () => {
     for (const l of lockfiles) {
       const r = spawnSync(l.command, { cwd: path.join(g.root, l.dir), shell: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
       if (r.status !== 0) stop(`lockfile refresh (${l.command})`, `exit ${r.status}`, `${r.stdout}\n${r.stderr}`);
+      const lockVersion = /(package-lock|npm-shrinkwrap)\.json$/.test(l.path) && l.dir === selected[0]?.dir ? topLevelJsonString(read(path.join(g.root, l.path)), 'version')?.value : undefined;
+      if (lockVersion !== undefined && lockVersion !== version) warnings.push(`${l.path} still says "version": "${lockVersion}" after ${l.command}; check it before pushing`);
     }
     if (lockfiles.length) done.push('lockfiles');
     for (const c of checks) {
@@ -871,7 +874,7 @@ const apply = () => {
       fail(`push failed: ${error.message}`, { done, leftState: 'committed and tagged locally; nothing or part pushed', recover: `git push ${remote} ${g.branch} ${tag}` });
     }
   }
-  console.log(JSON.stringify({ ok: true, mode: 'write', ...planOut, blockers: undefined, done, commit: git(['rev-parse', '--short', 'HEAD'], g.root), pushed, next: pushed ? 'tag pushed; CI takes it from here' : `not pushed. To publish: git push ${remote} ${g.branch} ${tag} (ask the user first)` }, null, 2));
+  console.log(JSON.stringify({ ok: true, mode: 'write', ...planOut, blockers: undefined, done, ...(warnings.length ? { warnings } : {}), commit: git(['rev-parse', '--short', 'HEAD'], g.root), pushed, next: pushed ? 'tag pushed; CI takes it from here' : `not pushed. To publish: git push ${remote} ${g.branch} ${tag} (ask the user first)` }, null, 2));
 };
 
 if (command === 'plan') plan();
