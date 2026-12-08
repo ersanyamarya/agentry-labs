@@ -394,6 +394,14 @@ step_wire_trail() {
   return 0
 }
 
+# recorded_only <apply output>: true when a run that wrote nothing still has values to record: entries an earlier
+# setup wrote (0.x recorded only their names) that still equal the repo, printed as "- record: ...".
+recorded_only() {
+  [ "$DRY_RUN" != true ] || return 1
+  case "$1" in *"- record: "*) return 0 ;; esac
+  return 1
+}
+
 step_apply_config() {
   has_part config || { STEP_REASON="not selected"; return 3; }
   if [ -z "$SOURCE_DIR" ]; then STEP_REASON="dry run: repo not cloned"; return 3; fi
@@ -406,7 +414,7 @@ step_apply_config() {
   out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" $flag --report "$TMP_ROOT/apply-report.json" </dev/null 2>&1)" || rc=$?
   printf '%s\n' "$out" | sed 's/^/    /'
   [ "$rc" -eq 0 ] || return 1
-  case "$out" in *"Nothing to add."*) STEP_REASON="already applied"; return 3 ;; esac
+  case "$out" in *"Nothing to add."*) recorded_only "$out" && CONFIG_RAN=true; STEP_REASON="already applied"; return 3 ;; esac
   [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
   CONFIG_RAN=true
   return 0
@@ -433,7 +441,7 @@ step_apply_copilot() {
   out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" --copilot $flag ${trust:+--trust-file "$trust"} --report "$TMP_ROOT/copilot-report.json" </dev/null 2>&1)" || rc=$?
   printf '%s\n' "$out" | sed 's/^/    /'
   [ "$rc" -eq 0 ] || return 1
-  case "$out" in *"Nothing to add."*) STEP_REASON="already applied"; return 3 ;; esac
+  case "$out" in *"Nothing to add."*) recorded_only "$out" && COPILOT_RAN=true; STEP_REASON="already applied"; return 3 ;; esac
   [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
   COPILOT_RAN=true
   return 0
@@ -456,7 +464,7 @@ step_apply_opencode() {
   out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" --opencode $flag --report "$TMP_ROOT/opencode-report.json" </dev/null 2>&1)" || rc=$?
   printf '%s\n' "$out" | sed 's/^/    /'
   [ "$rc" -eq 0 ] || return 1
-  case "$out" in *"Nothing to add."*) STEP_REASON="already applied"; return 3 ;; esac
+  case "$out" in *"Nothing to add."*) recorded_only "$out" && OPENCODE_RAN=true; STEP_REASON="already applied"; return 3 ;; esac
   [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
   OPENCODE_RAN=true
   return 0

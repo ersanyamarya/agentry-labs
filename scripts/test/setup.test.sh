@@ -669,7 +669,7 @@ exists() { test -e "$1" && echo yes || echo no; }
 mf_path() { MF="$T/home/.claude/agentry/install-manifest.json"; }
 # old_root: $OLD, the sources as 0.8 and 0.9 shipped them. global/ had no agentry-sync hook or helper (added after
 # 0.9.0); rules/ and the other global files are unchanged since. The scripts are today's, so old_manifest drops what
-# only today's scripts record (the Copilot files setup created, added in 1.0).
+# only today's scripts record (the Copilot files setup created, and the MCP values, both added in 1.0).
 old_root() {
   OLD="$T/old"
   [ -d "$OLD" ] && return 0
@@ -677,7 +677,14 @@ old_root() {
   rm -f "$OLD/global/helpers/agentry-sync.sh"
   json_edit "$OLD/global/settings.fragment.json" 'o.hooks.SessionStart = o.hooks.SessionStart.filter((e) => !e.hooks.some((h) => h.command.includes("agentry-sync")))'
 }
-old_manifest() { json_edit "$MF" 'if (o.parts.copilot) delete o.parts.copilot.created'; }
+old_manifest() { json_edit "$MF" 'if (o.parts.copilot) delete o.parts.copilot.created; for (const p of Object.values(o.parts)) delete p.mcpValues'; }
+# old_values: $OLD ships other values than today for what setup writes: the autobuild hook command, statusLine and
+# the context7 entry of global/mcp.json and global/copilot/mcp-config.json
+old_values() {
+  json_edit "$OLD/global/settings.fragment.json" 'o.hooks.SessionStart[0].hooks[0].command += " --old"; o.statusLine.command = "node old-status.cjs"'
+  json_edit "$OLD/global/mcp.json" 'o.mcpServers.context7.url = "https://old.invalid/mcp"'
+  json_edit "$OLD/global/copilot/mcp-config.json" 'o.mcpServers.context7.url = "https://old.invalid/mcp"'
+}
 tree() { node "$HERE/lib/tree-check.mjs" "$@"; }
 # names <dir>: the file names in it, .bak-* copies left out, each followed by a space
 names() { local f out=""; for f in "$1"/*; do case "$f" in *.bak-*) ;; *) [ ! -e "$f" ] || out="$out${f##*/} " ;; esac; done; printf '%s' "$out"; }
@@ -800,6 +807,7 @@ upgrade_checks() {
   assert_eq "$l: upgrade exit 0" "$RC" 0
   assert_eq "$l: one config part plus the per-agent parts, nothing stale" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "agentry config context-mode copilot opencode trail"
   assert_eq "$l: no duplicate manifest, hook, instructions or MCP entries" "$(tree dups "$T/home")" ""
+  assert_eq "$l: MCP values recorded for the entries nobody edited (Copilot's was edited)" "$(node -p 'const p = require(process.argv[1]).parts; ["config", "copilot", "opencode"].map((k) => k + ":" + (p[k].mcpValues ?? []).length).join(" ")' "$MF")" "config:1 copilot:0 opencode:1"
   assert_eq "$l: a backup of every changed file" "$(tree backed-up "$T/pre" "$T/home")" ""
   S="$(cat "$T/home/.claude/settings.json")"
   assert_has "$l: new sync hook added" "$S" "agentry-sync.sh"
@@ -868,6 +876,62 @@ assert_has "status: copilot installed, not changed" "$OUT" "copilot: installed"
 run --source "$REPO" uninstall --only config --yes
 assert_eq "updated rules removed" "$(names "$T/home/.claude/rules")$(names "$T/home/.copilot/instructions")" ""
 assert_eq "Copilot files setup created are gone" "$(exists "$T/home/.copilot/settings.json") $(exists "$T/home/.copilot/mcp-config.json")" "no no"
+done_env
+
+# hook_count <settings.json> <text>: how many hook commands contain the text
+hook_count() { node -e 'const s = require(process.argv[1]); console.log(Object.values(s.hooks ?? {}).flat().flatMap((e) => e.hooks).filter((h) => h.command.includes(process.argv[2])).length)' "$1" "$2"; }
+
+echo "upgrade: values setup wrote that changed between versions are replaced, once"
+new_env x npm realnode git claude copilot
+mf_path
+mkdir -p "$T/home/.copilot" "$T/home/.config/opencode"
+old_root
+old_values
+run --source "$OLD" install --only config --yes
+assert_eq "old install exit 0" "$RC" 0
+rm -rf "$T/pre"; cp -R "$T/home" "$T/pre"
+run --source "$REPO" install --only config --yes
+assert_eq "upgrade exit 0" "$RC" 0
+S="$T/home/.claude/settings.json"
+assert_eq "one autobuild hook, today's" "$(hook_count "$S" trail-autobuild) $(hook_count "$S" " --old")" "1 0"
+assert_lacks "statusLine moved to today's" "$(cat "$S")" "old-status"
+assert_lacks "Claude MCP moved to today's" "$(cat "$T/home/.claude/.claude.json")" "old.invalid"
+assert_lacks "Copilot MCP moved to today's" "$(cat "$T/home/.copilot/mcp-config.json")" "old.invalid"
+assert_lacks "OpenCode MCP moved to today's" "$(cat "$T/home/.config/opencode/opencode.json")" "old.invalid"
+assert_eq "no duplicate entries" "$(tree dups "$T/home")" ""
+assert_eq "a backup of every changed file" "$(tree backed-up "$T/pre" "$T/home")" ""
+assert_lacks "the replaced hook is not recorded any more" "$(cat "$MF")" "--old"
+before="$(tree_sums "$T/home")"
+run --source "$REPO" install --only config --yes
+assert_eq "second run applies nothing" "$(printf '%s\n' "$OUT" | grep -c 'already applied')" 3
+assert_eq "second run changes no file" "$(tree_sums "$T/home")" "$before"
+run --source "$REPO" status --only config
+assert_has "status: config installed" "$OUT" "config: installed"
+assert_lacks "status: nothing changed since install" "$OUT" "changed since install"
+run --source "$REPO" uninstall --only config --yes
+assert_eq "uninstall exit 0" "$RC" 0
+assert_lacks "uninstall keeps nothing" "$OUT" "kept:"
+assert_eq "Claude files gone" "$(exists "$S") $(exists "$T/home/.claude/.claude.json")" "no no"
+assert_eq "OpenCode file gone" "$(exists "$T/home/.config/opencode/opencode.json")" no
+done_env
+
+echo "upgrade: changed values over a 0.9 manifest (no MCP values recorded)"
+new_env x npm realnode git claude copilot
+mf_path
+mkdir -p "$T/home/.copilot" "$T/home/.config/opencode"
+old_root
+old_values
+run --source "$OLD" install --only config --yes
+old_manifest
+run --source "$REPO" install --only config --yes
+assert_eq "upgrade exit 0" "$RC" 0
+S="$T/home/.claude/settings.json"
+assert_eq "hooks were recorded: one autobuild hook, today's" "$(hook_count "$S" trail-autobuild) $(hook_count "$S" " --old")" "1 0"
+assert_lacks "settings values were recorded: statusLine moved" "$(cat "$S")" "old-status"
+assert_has "no MCP value recorded: Claude entry left as is" "$(cat "$T/home/.claude/.claude.json")" "old.invalid"
+assert_has "no MCP value recorded: Copilot entry left as is" "$(cat "$T/home/.copilot/mcp-config.json")" "old.invalid"
+assert_has "no MCP value recorded: OpenCode entry left as is" "$(cat "$T/home/.config/opencode/opencode.json")" "old.invalid"
+assert_has "reported as before" "$OUT" "MCP server context7 differs from global/mcp.json; left as is"
 done_env
 
 echo "---"

@@ -3,7 +3,10 @@
 // (agentry, trail, context-mode, config), so uninstall removes exactly that.
 //
 // Shape: { version: 1, updatedAt, parts: { <part>: { tools?: {manager, packages:{name:version}}, hooks?: [{event, command}],
-//   settings?: [{key, value}], mcp?: [name], files?: [{path, sha256}], settingsFile?: <path>, wired?: true } } }
+//   settings?: [{key, value}], mcp?: [name], mcpValues?: [{name, value}], files?: [{path, sha256}], settingsFile?: <path>,
+//   wired?: true } } }
+// mcpValues (from 1.0) is each MCP entry as setup wrote it; older manifests have only the names. Every value recorded
+// for a key or server counts as setup's: install may move it to the repo version, uninstall may remove it.
 //
 // Usage: node scripts/setup-manifest.mjs [--config <dir>] <command>
 //   record <part> <json-file>     merge entries from the JSON file into that part (arrays are unioned, objects merged)
@@ -17,7 +20,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, renameS
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { stable } from "./lib/global-common.mjs";
+import { recordedValues, stable } from "./lib/global-common.mjs";
 import { findEntry, readConfig, recordedConfigFile, translatedServers } from "./lib/opencode-global.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -55,9 +58,17 @@ function merge(current, incoming) {
 	return incoming;
 }
 
+// `dropHooks` in the entries is not stored: it lists recorded hooks ({event, command}) to forget, because an upgrade
+// replaced them.
 export function record(configDir, part, entries) {
 	const manifest = load(configDir);
-	manifest.parts[part] = merge(manifest.parts[part] ?? {}, entries);
+	const { dropHooks, ...rest } = entries;
+	const current = manifest.parts[part] ?? {};
+	if (Array.isArray(dropHooks) && dropHooks.length > 0 && Array.isArray(current.hooks)) {
+		const drop = new Set(dropHooks.map((h) => `${h.event}\n${h.command}`));
+		current.hooks = current.hooks.filter((h) => !drop.has(`${h.event}\n${h.command}`));
+	}
+	manifest.parts[part] = merge(current, rest);
 	save(configDir, manifest);
 	return manifest;
 }
@@ -147,14 +158,16 @@ function opencodeStatus(entries, home, root) {
 	const read = readConfig(recordedConfigFile(opencodeDir, entries));
 	const json = read.error ? {} : read.json;
 	const sources = translatedServers(root);
+	const recorded = recordedValues(entries.mcpValues, "name");
 	const missing = [];
 	const changed = [];
 	let total = 0;
 	for (const name of new Set(entries.mcp ?? [])) {
 		total++;
 		const found = findEntry(json, name);
+		const setups = [...(sources[name]?.entry ? [stable(sources[name].entry)] : []), ...(recorded.get(name) ?? [])];
 		if (found === undefined) missing.push(`mcp ${name}`);
-		else if (!sources[name]?.entry || stable(found.entry) !== stable(sources[name].entry)) changed.push(`mcp ${name}`);
+		else if (!setups.includes(stable(found.entry))) changed.push(`mcp ${name}`);
 	}
 	const listed = Array.isArray(json.instructions) ? json.instructions : [];
 	for (const entry of new Set(entries.instructions ?? [])) {

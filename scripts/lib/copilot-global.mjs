@@ -1,6 +1,7 @@
 // The Copilot target of scripts/apply-global.mjs. <ch> is the Copilot home (COPILOT_HOME, else <home>/.copilot).
 // Apply: adds settings.fragment.json keys to <ch>/settings.json and servers to <ch>/mcp-config.json when absent (an
-// unedited old local context7 entry is replaced by the http one), copies global/copilot/hooks/*.json to <ch>/hooks/ and
+// unedited old local context7 entry is replaced by the http one; a key or server still equal to a value the install
+// manifest recorded moves to the repo version), copies global/copilot/hooks/*.json to <ch>/hooks/ and
 // writes each rules/*.md as <ch>/instructions/<name>.instructions.md. Existing values and files that differ are left
 // as is with a warning, except a file an earlier setup wrote and nobody edited (its sha256 is in the install
 // manifest), which is refreshed after a .bak copy. A settings.json or mcp-config.json setup creates is recorded, and
@@ -10,7 +11,7 @@
 import { spawnSync } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import { loadManifestPart, readJson, sha256, stable, writeBackupSet } from "./global-common.mjs";
+import { loadManifestPart, readJson, recordedPart, recordedValues, sha256, stable, writeBackupSet } from "./global-common.mjs";
 import { addToArray, removeFromArray } from "./jsonc-edit.mjs";
 
 // trustedFolders lives in <ch>/config.json (JSONC, rewritten by Copilot itself), so it is edited as text. Setup never
@@ -126,13 +127,8 @@ export function toInstructions(text) {
 function recordedShas(configDir) {
 	const sums = new Map();
 	if (!configDir) return sums;
-	let part;
-	try {
-		part = JSON.parse(readFileSync(join(configDir, "agentry", "install-manifest.json"), "utf8"))?.parts?.copilot;
-	} catch {
-		return sums;
-	}
-	for (const f of Array.isArray(part?.files) ? part.files : []) {
+	const part = recordedPart(configDir, "copilot");
+	for (const f of Array.isArray(part.files) ? part.files : []) {
 		if (f && typeof f.path === "string" && typeof f.sha256 === "string") sums.set(f.path, [...(sums.get(f.path) ?? []), f.sha256]);
 	}
 	return sums;
@@ -163,7 +159,7 @@ export function applyCopilot({ write, home, copilotDir, configDir, root, reportP
 	}
 	const actions = [];
 	const warnings = [];
-	const report = { copilotDir, settings: [], mcp: [], files: [], trustedFolders: [], created: [] };
+	const report = { copilotDir, settings: [], mcp: [], mcpValues: [], files: [], trustedFolders: [], created: [] };
 
 	// Planned before anything is written, so a config.json that can't be edited refuses the whole run.
 	const configPath = join(copilotDir, "config.json");
@@ -184,27 +180,53 @@ export function applyCopilot({ write, home, copilotDir, configDir, root, reportP
 		}
 	}
 
+	// What an earlier setup recorded: a value still equal to a recorded one is setup's and moves to the repo version.
+	const earlierPart = recordedPart(configDir, "copilot");
+	const earlierSettings = recordedValues(earlierPart.settings, "key");
+	const earlierMcp = recordedValues(earlierPart.mcpValues, "name");
+	const recordedNames = new Set(Array.isArray(earlierPart.mcp) ? earlierPart.mcp : []);
+	const backfill = [];
+
 	for (const [key, value] of Object.entries(fragment)) {
 		if (!(key in settings)) {
 			settings[key] = value;
 			actions.push(`settings.json: add ${key}`);
 			report.settings.push({ key, value });
-		} else if (stable(settings[key]) !== stable(value)) warnings.push(`settings.json: ${key} left as is`);
+		} else if (stable(settings[key]) === stable(value)) continue;
+		else if (earlierSettings.get(key)?.includes(stable(settings[key]))) {
+			settings[key] = value;
+			actions.push(`settings.json: update ${key} to the repo version (setup's earlier value, backup kept)`);
+			report.settings.push({ key, value });
+		} else warnings.push(`settings.json: ${key} ${earlierSettings.has(key) ? "changed since install; kept" : "left as is"}`);
 	}
 
 	for (const [name, server] of Object.entries(servers)) {
 		const current = mcpConfig.mcpServers?.[name];
+		const values = earlierMcp.get(name);
 		if (current === undefined) {
 			mcpConfig.mcpServers ??= {};
 			mcpConfig.mcpServers[name] = server;
 			actions.push(`mcp-config.json: add MCP server ${name}`);
 			report.mcp.push(name);
-		} else if (stable(current) === stable(server)) continue;
-		else if (name === "context7" && isOldContext7(current)) {
+			report.mcpValues.push({ name, value: server });
+		} else if (stable(current) === stable(server)) {
+			// Added by a setup that recorded only the name (0.x) and still the repo entry: record its value now.
+			if (recordedNames.has(name) && !values) {
+				report.mcpValues.push({ name, value: server });
+				backfill.push(`record: MCP server ${name} as setup's (written by an earlier setup)`);
+			}
+		} else if (values?.includes(stable(current))) {
+			mcpConfig.mcpServers[name] = server;
+			actions.push(`mcp-config.json: update MCP server ${name} to the repo version (setup's earlier value, backup kept)`);
+			report.mcp.push(name);
+			report.mcpValues.push({ name, value: server });
+		} else if (name === "context7" && isOldContext7(current)) {
 			mcpConfig.mcpServers[name] = server;
 			actions.push(`mcp-config.json: replace MCP server ${name} (old local entry) with the http entry (backup kept)`);
 			report.mcp.push(name);
-		} else {
+			report.mcpValues.push({ name, value: server });
+		} else if (values) warnings.push(`mcp-config.json: MCP server ${name} changed since install; kept`);
+		else {
 			const literal = hasLiteralSecret(current) ? " (contains a literal key; switch to a ${VAR} reference)" : "";
 			warnings.push(`mcp-config.json: MCP server ${name} differs from global/copilot/mcp-config.json${literal}; left as is`);
 		}
@@ -249,7 +271,7 @@ export function applyCopilot({ write, home, copilotDir, configDir, root, reportP
 
 	console.log(`Target home: ${home}`);
 	console.log(`Copilot dir: ${copilotDir}`);
-	for (const line of [...actions, ...warnings]) console.log(`- ${line}`);
+	for (const line of [...actions, ...warnings, ...backfill]) console.log(`- ${line}`);
 	if (actions.length === 0) console.log("Nothing to add.");
 
 	if (write && actions.length > 0) {
@@ -292,7 +314,7 @@ export function applyCopilot({ write, home, copilotDir, configDir, root, reportP
 		console.log("Dry run. Re-run with --write to apply.");
 	}
 
-	saveReport(write ? report : { ...report, settings: [], mcp: [], files: [], trustedFolders: [], created: [], dryRun: true });
+	saveReport(write ? report : { ...report, settings: [], mcp: [], mcpValues: [], files: [], trustedFolders: [], created: [], dryRun: true });
 	return 0;
 }
 
@@ -334,12 +356,14 @@ export function removeCopilot({ write, home, copilotDir, configDir, root, manife
 		}
 	}
 
-	// MCP servers: removed only when still equal to the entry in global/copilot/mcp-config.json.
+	// MCP servers: removed only when still equal to the entry in global/copilot/mcp-config.json or a recorded value.
+	const recordedMcp = recordedValues(part.mcpValues, "name");
 	for (const name of new Set(part.mcp ?? [])) {
 		const current = mcpConfig.mcpServers?.[name];
 		const source = servers[name];
+		const setups = [...(source ? [stable(source)] : []), ...(recordedMcp.get(name) ?? [])];
 		if (current === undefined) gone.push(`MCP server ${name}`);
-		else if (!source || stable(current) !== stable(source)) kept.push(`MCP server ${name} changed since install`);
+		else if (!setups.includes(stable(current))) kept.push(`MCP server ${name} changed since install`);
 		else {
 			delete mcpConfig.mcpServers[name];
 			mcpChanged = true;

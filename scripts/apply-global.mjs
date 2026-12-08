@@ -4,15 +4,20 @@
 // global/hooks/*.mjs to <config>/hooks/, global/helpers/* to <config>/helpers/ (mode 0755) and rules/*.md (not README.md)
 // to <config>/rules/. <config> is CLAUDE_CONFIG_DIR, else <home>/.claude; with CLAUDE_CONFIG_DIR set, .claude.json lives
 // inside it, else at <home>/.claude.json.
-// Only adds what is missing (hooks, plugins, env, statusLine, MCP servers) and never removes anything; a changed copied
-// file is replaced after a backup. Prints the plan; pass --write to apply it.
+// Adds what is missing (hooks, plugins, env, statusLine, MCP servers); a changed copied file is replaced after a
+// backup. A value the install manifest says an earlier setup wrote, and that nobody edited since (it still equals a
+// recorded value), moves to the repo version; a hook command setup added that the repo no longer has is taken out, so a
+// changed hook replaces the old one. Values the user edited, and anything setup never recorded, are left as is.
+// Prints the plan; pass --write to apply it.
 //
 // Usage: node scripts/apply-global.mjs [--write] [--home <dir>] [--report <file>]
 //        node scripts/apply-global.mjs --remove <manifest> [--write] [--home <dir>]
-// --report writes JSON listing what this run added (hooks, settings keys, MCP servers, copied files with sha256).
+// --report writes JSON listing what this run added (hooks, settings keys, MCP servers and their values (mcpValues),
+// copied files with sha256) and the recorded hooks to forget (dropHooks).
 // --remove undoes the `config` part of an install manifest (scripts/setup-manifest.mjs). It removes only listed entries
 // that still match what was installed: a hook (event + command) still present, a settings key whose value still equals
-// the recorded one, an MCP server still equal to global/mcp.json, a copied file whose sha256 is unchanged. Anything
+// the recorded one, an MCP server still equal to global/mcp.json or a recorded value, a copied file whose sha256 is
+// unchanged. Anything
 // changed since is kept and reported; anything not listed is never touched. A settings.json or .claude.json left as {}
 // and a folder left empty by a removed file are deleted. Before writing, every file it changes is
 // backed up to <config>/backups/agentry-setup/<stamp>/ (manifest.json plus files/<absolute path>). Preview by default;
@@ -48,7 +53,7 @@ import { homedir } from "node:os";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { applyCopilot, copilotDirFor, removeCopilot } from "./lib/copilot-global.mjs";
-import { loadManifestPart, readJson, sha256, stable, writeBackupSet } from "./lib/global-common.mjs";
+import { loadManifestPart, readJson, recordedPart, recordedValues, sha256, stable, writeBackupSet } from "./lib/global-common.mjs";
 import { applyOpenCode, opencodeDirFor, removeOpenCode } from "./lib/opencode-global.mjs";
 
 const args = process.argv.slice(2);
@@ -182,12 +187,14 @@ function removeInstalled(manifestFile) {
 		removed.push(`settings.json: remove ${key}`);
 	}
 
-	// MCP servers: removed only when still equal to the entry in global/mcp.json.
+	// MCP servers: removed only when still equal to the entry in global/mcp.json or to a value setup recorded.
+	const recordedMcp = recordedValues(part.mcpValues, "name");
 	for (const name of new Set(part.mcp ?? [])) {
 		const current = userConfig.mcpServers?.[name];
 		const source = mcp.mcpServers?.[name];
+		const setups = [...(source ? [stable(source)] : []), ...(recordedMcp.get(name) ?? [])];
 		if (current === undefined) gone.push(`MCP server ${name}`);
-		else if (!source || stable(current) !== stable(source)) kept.push(`MCP server ${name} changed since install`);
+		else if (!setups.includes(stable(current))) kept.push(`MCP server ${name} changed since install`);
 		else {
 			delete userConfig.mcpServers[name];
 			mcpChanged = true;
@@ -241,6 +248,42 @@ function removeInstalled(manifestFile) {
 	console.log(`Removed. Backup saved in ${backupDir}`);
 }
 
+// What an earlier setup recorded in the install manifest: a live value equal to a recorded one is setup's and may be
+// moved to the repo version; any other value is the user's and stays. Nothing recorded: add only what is missing.
+const earlier = recordedPart(configDir, "config");
+const earlierSettings = recordedValues(earlier.settings, "key");
+const earlierMcp = recordedValues(earlier.mcpValues, "name");
+const warnings = [];
+let hooksRemoved = false;
+report.dropHooks = [];
+report.mcpValues = [];
+
+// A hook an earlier setup added whose command the fragment no longer has (changed or dropped in the repo) is taken
+// out, so a changed command replaces the old one instead of running beside it. Its record goes too.
+const fragmentCommands = (event) => new Set((fragment.hooks?.[event] ?? []).flatMap((entry) => (entry.hooks ?? []).map((hook) => hook.command)));
+for (const { event, command } of Array.isArray(earlier.hooks) ? earlier.hooks : []) {
+	if (typeof event !== "string" || typeof command !== "string" || fragmentCommands(event).has(command)) continue;
+	report.dropHooks.push({ event, command });
+	const list = settings.hooks?.[event];
+	if (!Array.isArray(list)) continue;
+	const next = [];
+	let hit = false;
+	for (const entry of list) {
+		const hooks = entry.hooks ?? [];
+		const left = hooks.filter((hook) => hook.command !== command);
+		if (left.length === hooks.length) next.push(entry);
+		else {
+			hit = true;
+			if (left.length > 0) next.push({ ...entry, hooks: left });
+		}
+	}
+	if (!hit) continue;
+	if (next.length > 0) settings.hooks[event] = next;
+	else delete settings.hooks[event];
+	hooksRemoved = true;
+	actions.push(`settings.json: remove old ${event} hook ${command.slice(0, 70)} (setup's, no longer in the repo)`);
+}
+
 for (const [event, entries] of Object.entries(fragment.hooks ?? {})) {
 	settings.hooks ??= {};
 	settings.hooks[event] ??= [];
@@ -253,21 +296,32 @@ for (const [event, entries] of Object.entries(fragment.hooks ?? {})) {
 	}
 }
 
+// One settings value: added when missing; when present and different, replaced only while it still equals a value
+// an earlier setup recorded for that key.
+const planSetting = (holder, name, key, value) => {
+	if (!(name in holder)) {
+		holder[name] = value;
+		actions.push(`settings.json: add ${key}`);
+		report.settings.push({ key, value });
+		return;
+	}
+	if (stable(holder[name]) === stable(value)) return;
+	const values = earlierSettings.get(key);
+	if (values?.includes(stable(holder[name]))) {
+		holder[name] = value;
+		actions.push(`settings.json: update ${key} to the repo version (setup's earlier value, backup kept)`);
+		report.settings.push({ key, value });
+	} else if (values) warnings.push(`settings.json: ${key} changed since install; kept`);
+};
 for (const key of ["enabledPlugins", "env", "extraKnownMarketplaces"]) {
 	for (const [name, value] of Object.entries(fragment[key] ?? {})) {
 		settings[key] ??= {};
-		if (name in settings[key]) continue;
-		settings[key][name] = value;
-		actions.push(`settings.json: add ${key}.${name}`);
-		report.settings.push({ key: `${key}.${name}`, value });
+		planSetting(settings[key], name, `${key}.${name}`, value);
 	}
 }
 
 for (const key of ["statusLine", "subagentStatusLine", "attribution"]) {
-	if (!fragment[key] || key in settings) continue;
-	settings[key] = fragment[key];
-	actions.push(`settings.json: add ${key}`);
-	report.settings.push({ key, value: fragment[key] });
+	if (fragment[key]) planSetting(settings, key, key, fragment[key]);
 }
 
 // Copied files: a changed copy replaces the old one after a backup. Hook scripts (not tests), helpers and rules.
@@ -290,15 +344,32 @@ planCopy("hooks", join(root, "global/hooks"), join(configDir, "hooks"), (n) => n
 planCopy("helpers", join(root, "global/helpers"), join(configDir, "helpers"), (n) => !n.includes(".test."), 0o755);
 planCopy("rules", join(root, "rules"), join(configDir, "rules"), (n) => n.endsWith(".md") && n !== "README.md");
 
-const warnings = [];
+// MCP servers: added when missing; a different entry is replaced only while it equals a value an earlier setup
+// recorded. Each value written is recorded (mcpValues). An entry setup added before values were recorded (0.x) that
+// still equals the repo is recorded now ("record:"), so a later repo change can move it.
+const recordedNames = new Set(Array.isArray(earlier.mcp) ? earlier.mcp : []);
+const backfill = [];
 for (const [name, server] of Object.entries(mcp.mcpServers)) {
 	userConfig.mcpServers ??= {};
 	const current = userConfig.mcpServers[name];
+	const values = earlierMcp.get(name);
 	if (!current) {
 		userConfig.mcpServers[name] = server;
 		actions.push(`.claude.json: add MCP server ${name}`);
 		report.mcp.push(name);
-	} else if (stable(current) !== stable(server)) {
+		report.mcpValues.push({ name, value: server });
+	} else if (stable(current) === stable(server)) {
+		if (recordedNames.has(name) && !values) {
+			report.mcpValues.push({ name, value: server });
+			backfill.push(`record: MCP server ${name} as setup's (written by an earlier setup)`);
+		}
+	} else if (values?.includes(stable(current))) {
+		userConfig.mcpServers[name] = server;
+		actions.push(`.claude.json: update MCP server ${name} to the repo version (setup's earlier value, backup kept)`);
+		report.mcp.push(name);
+		report.mcpValues.push({ name, value: server });
+	} else if (values) warnings.push(`.claude.json: MCP server ${name} changed since install; kept`);
+	else {
 		const literalKey = JSON.stringify(current).match(/ctx7sk-|sk-[A-Za-z0-9]/) ? " (contains a literal key; switch to the env var)" : "";
 		warnings.push(`.claude.json: MCP server ${name} differs from global/mcp.json${literalKey}; left as is`);
 	}
@@ -306,12 +377,12 @@ for (const [name, server] of Object.entries(mcp.mcpServers)) {
 
 console.log(`Target home: ${home}`);
 console.log(`Config dir: ${configDir}`);
-for (const line of [...actions, ...warnings]) console.log(`- ${line}`);
+for (const line of [...actions, ...warnings, ...backfill]) console.log(`- ${line}`);
 if (actions.length === 0) console.log("Nothing to add.");
 
 if (write && actions.length > 0) {
 	const stamp = new Date().toISOString().replace(/[:.]/g, "-");
-	const settingsChanged = report.hooks.length + report.settings.length > 0;
+	const settingsChanged = hooksRemoved || report.hooks.length + report.settings.length > 0;
 	const mcpChanged = report.mcp.length > 0;
 	if (settingsChanged) {
 		mkdirSync(dirname(settingsPath), { recursive: true });
@@ -336,5 +407,5 @@ if (write && actions.length > 0) {
 
 if (reportPath) {
 	mkdirSync(dirname(reportPath), { recursive: true });
-	writeFileSync(reportPath, `${JSON.stringify(write ? report : { ...report, hooks: [], settings: [], mcp: [], files: [], dryRun: true }, null, 2)}\n`);
+	writeFileSync(reportPath, `${JSON.stringify(write ? report : { ...report, hooks: [], settings: [], mcp: [], files: [], dropHooks: [], mcpValues: [], dryRun: true }, null, 2)}\n`);
 }

@@ -70,6 +70,7 @@ test("--write on a new file: exact context7 entry, V2 shape, rule entries, repor
 		fileCreated: true,
 		shape: "v2",
 		mcp: ["context7"],
+		mcpValues: [{ name: "context7", value: CONTEXT7 }],
 		instructions: ruleEntries(),
 		created: [["mcp"], ["mcp", "servers"], ["instructions"]],
 	});
