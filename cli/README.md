@@ -136,18 +136,26 @@ types) of the five covered documents, so an accidental change fails CI.
 `CLAUDE_CONFIG_DIR`):
 
 - `hooks`: a fragment entry is appended to its event only when one of its commands is not already in that event. User
-  hooks are never changed or reordered.
-- `env`, `enabledPlugins`, `extraKnownMarketplaces`: each key is added only when the user has no key of that name.
-- `statusLine`, `subagentStatusLine`, `attribution`: set only when the user has none.
-- MCP servers: added only when the name is missing. A server of that name with a different config is left as it is
-  and reported.
-- It never deletes or overwrites a user key. Before it writes `settings.json` or `.claude.json`, it copies the old
-  file to `<file>.bak-<time>`. A second run with nothing missing prints `Nothing to add.` and changes no byte.
+  hooks are never changed or reordered. A hook command an earlier setup added (recorded in the install manifest) that
+  the fragment no longer has is taken out, so a hook the repo changed replaces the old one instead of running beside
+  it.
+- `env`, `enabledPlugins`, `extraKnownMarketplaces`: each key is added when the user has no key of that name.
+- `statusLine`, `subagentStatusLine`, `attribution`: set when the user has none.
+- MCP servers: added when the name is missing.
+- Upgrades: a settings key or MCP server whose value differs from the repo is replaced with the repo value only while
+  it still equals a value the install manifest recorded for it, which means setup wrote it and nobody edited it since.
+  Any other value is the user's: it is left as it is and reported (`changed since install; kept`, or `differs …; left
+  as is` when setup never recorded one). Manifests from 0.9 and older record no MCP values, so those servers stay
+  add-only; a server setup added that still equals the repo gets its value recorded on the next run.
+- It never deletes or overwrites a user key or a value the user edited. Before it writes `settings.json` or
+  `.claude.json`, it copies the old file to `<file>.bak-<time>`. A second run with nothing missing or outdated prints
+  `Nothing to add.` and changes no byte.
 - Copied files (`<config>/helpers/*`, `<config>/hooks/*.mjs`, `<config>/rules/*.md`) are setup's own. A changed copy is
   replaced with the repo version after a `.bak-<time>` copy is kept next to it.
 - Setup records what it added in `<config>/agentry/install-manifest.json`. `setup.sh uninstall` removes only those
   entries, and only while they still equal what was installed: a recorded hook still present, a settings key whose
-  value is unchanged, an MCP server still equal to `global/mcp.json`, a copied file whose sha256 is unchanged. Anything
+  value is unchanged, an MCP server still equal to `global/mcp.json` or to a value it recorded, a copied file whose
+  sha256 is unchanged. Anything
   edited since is kept and reported. The changed files are backed up to `<config>/backups/agentry-setup/<time>/` first.
 
 ### Not covered

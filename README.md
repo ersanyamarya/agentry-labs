@@ -50,7 +50,7 @@ Requirements: Node.js (24.15 or newer when the `context-mode` part is selected),
 
 `--trust <dir>` (repeatable, with the `config` part) adds a folder to Copilot's trusted folders, so the hooks in that repo's `.github/hooks` and `.claude/settings.json` run in Copilot. Setup never sets `COPILOT_ALLOW_ALL`, and adds no folder unless you name it.
 
-The OpenCode step edits the OpenCode config as text, so comments, trailing commas and unknown keys stay. It adds only the servers and `instructions` entries that are missing, and a server you already changed is left as it is with a warning. It refuses to run (nothing written) when a value would be a literal secret, or when the config is a symlink or does not parse. Uninstall removes only the entries it recorded that are still unchanged, and deletes the config file only if setup created it and it is now empty. After install, run `opencode service restart` to apply it.
+The OpenCode step edits the OpenCode config as text, so comments, trailing commas and unknown keys stay. It adds the servers and `instructions` entries that are missing. A server entry setup wrote and you did not change moves to the repo version when the repo changes it; a server you changed is left as it is with a warning. It refuses to run (nothing written) when a value would be a literal secret, or when the config is a symlink or does not parse. Uninstall removes only the entries it recorded that are still unchanged, and deletes the config file only if setup created it and it is now empty. After install, run `opencode service restart` to apply it.
 
 ### GitHub Copilot
 
