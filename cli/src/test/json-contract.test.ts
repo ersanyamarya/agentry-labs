@@ -72,6 +72,9 @@ const shape = (value: unknown, key?: string, depth = 0): Shape => {
   if (typeof value === "object") {
     return Object.fromEntries(
       Object.keys(value as object)
+        // doctor and scan findings carry `line` only when the file text is found: best effort, so it differs by host.
+        // It is optional in the contract, so the snapshot leaves it out.
+        .filter((name) => name !== "line")
         .sort()
         .map((name) => [
           name,

@@ -120,7 +120,7 @@ test("Claude: unedited values move to the changed repo version once, with a back
 	assert.doesNotMatch(again.stdout, /changed since install|record: /);
 	assert.equal(snapshot(s.home), before);
 
-	const st = spawnSync("node", [manifestScript, "--config", s.config, "config-status"], { encoding: "utf8" });
+	const st = spawnSync("node", [manifestScript, "--config", s.config, "config-status"], { encoding: "utf8", env: { ...process.env, HOME: s.home, XDG_CONFIG_HOME: "" } });
 	const status = JSON.parse(st.stdout);
 	assert.deepEqual([status.missing, status.changed], [[], []]);
 
