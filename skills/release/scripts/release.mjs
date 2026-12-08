@@ -512,7 +512,7 @@ const moveChangelog = (text, version, date, notes) => {
     return { text: `${text.slice(0, u.index)}${u[0]}\n\n${heading}\n\n${entry}\n${tailText ? `\n${tailText}` : ''}`, action: notes ? 'notes file became the entry; Unreleased left empty' : 'moved Unreleased; left an empty Unreleased' };
   }
   if (!notes?.trim()) return { error: 'the changelog has no Unreleased section and no --notes-file was given' };
-  const first = text.search(/^##\s/m);
+  const first = text.match(VERSION_HEADING)?.index ?? -1; // above the newest release, below intro or upgrade sections
   const block = `${heading}\n\n${notes.trim()}\n\n`;
   if (first === -1) return { text: `${text.replace(/\s*$/, '\n\n')}${block}`.replace(/\n+$/, '\n'), action: 'appended entry (no version headings yet)' };
   return { text: text.slice(0, first) + block + text.slice(first), action: 'inserted entry above the last release (no Unreleased section, none added)' };
