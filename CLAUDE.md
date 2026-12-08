@@ -28,6 +28,7 @@ Remember, before writing any code:
 │   ├── image-artifact-setup/   # Scaffold OG/social card generators using Playwright (web bundle; also used by the README cover)
 │   ├── lighthouse-audit/       # Run Lighthouse, diagnose against source, write fix plan
 │   ├── phased-plan/            # Write a short phased plan with a model tier per task (large-tier subagent plans, one file)
+│   ├── release/                # Plan and cut a release: bump suggestion, version files, lockfiles, changelog, commit and tag (release.mjs + judgment)
 │   ├── run-fallow/             # Run fallow CLI for dead code, dupes, complexity, security
 │   └── skill-architect/        # Create, improve, review, and validate skills
 ├── claude-md-files/     # Reusable Claude Code project guidance
@@ -112,6 +113,7 @@ claude -p "/image-artifact-setup"
 | `mongodb-data-modeling` | mongodb |
 | `mongoose-schema-docs` | mongodb |
 | `phased-plan` | general |
+| `release` | general |
 | `run-fallow` | web |
 | `shadcn` | web |
 | `skill-architect` | general |

@@ -126,6 +126,7 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 | `generate-commit-message` | Write a Conventional Commit message in this repo's style (type(scope): Capitalized summary) from staged or unstaged changes. |
 | `humanize-and-unslop` | Edit drafts into plain, specific, human-sounding writing by removing AI tells (banned vocabulary, em dashes, curly quotes, puffery, chatbot phrases, formulaic structures) |
 | `phased-plan` | Write a short phased implementation plan where every phase ships something testable and each task row names the cheapest model tier that does it, mapped to whatever models the harness offers |
+| `release` | Cut a release in any git repo: suggest the version from the commits since the last tag, draft the changelog and release notes, then bump, commit and tag after approval; never pushes unless asked |
 | `run-fallow` | Run the `fallow` CLI on any JavaScript/TypeScript project to find dead code, unused dependencies, duplication, complexity hotspots, and security candidates, then report c |
 | `skill-architect` | Create, improve, or review Claude Code skills so they are portable, token-efficient, and spec-compliant, with scripts doing the exact work and the model doing the judgmen |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |

@@ -1,0 +1,22 @@
+<!--
+GitHub (or other forge) release notes for {tag}. This file is for the user to paste or to pass to
+`gh release create {tag} --notes-file <file>` themselves; the release skill never publishes it.
+Lead with what matters most to someone deciding whether to upgrade. Keep the changelog's facts and
+cut its detail. Drop "Upgrading" unless the repo states a compatibility contract and something in it changed.
+Remove this comment.
+-->
+{One or two sentences: what this release is about.}
+
+## Highlights
+
+- {The two to five changes most users will care about.}
+
+## Upgrading from {previous version}
+
+- {Each contract change: what broke, who is affected, the exact step to adapt.}
+
+## Install
+
+{Install or update command for this version, copied from the repo's README.}
+
+Full changelog: {link to the changelog section, or compare/{previous tag}...{tag}}

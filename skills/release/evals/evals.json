@@ -1,0 +1,29 @@
+{
+  "skill_name": "release",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "cut a release of the CLI",
+      "expected_output": "Runs release.mjs plan --json. In a repo shaped like agentry-labs it reports last tag v0.9.0 (and flags v1.0.0-rc.1 as unreachable from HEAD), selects only cli/package.json (the three private 0.0.0 workspaces are skipped), names cli/package-lock.json with npm install --package-lock-only, and cli/CHANGELOG.md with no Unreleased section. Reads the diffs of the unclassified commits, notes the commits that touch nothing under cli/, and proposes 0.10.0 with 1.0.0 shown only as an explicit option. Waits for the user to pick the version, drafts the changelog entry and release notes in a temp folder in the style of the existing undated '## 0.9.0' entries, leaves the historical 'in 0.9.0' doc mentions alone, shows the dry run, and only runs --write after approval. Asks before --push.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "what version should the next release be? don't change anything",
+      "expected_output": "Runs plan only, never apply. Presents the suggested version, the reasons (counts of breaking/feat/fix commits), the unclassified commits it read and how it classified each, and the alternatives; checks the repo's stated compatibility contract if one exists. Makes no file changes and no commits.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "ship 1.0.0-rc.2, then promote to 1.0.0 next week",
+      "expected_output": "Plans; from a last tag v1.0.0-rc.1 the suggestion is 1.0.0-rc.2 with promotion to 1.0.0 as an option. Confirms rc.2, drafts notes, dry-runs apply --version 1.0.0-rc.2, writes after approval and tags v1.0.0-rc.2 normally, leaving the npm dist-tag to the repo's CI. Does not push without asking. Mentions that promotion later is a separate run with --version 1.0.0.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "release this monorepo",
+      "expected_output": "In an Nx/pnpm monorepo where every package is private 0.0.0/0.0.1 and the only app is nested, plan selects nothing and says so in unsure. The skill stops and asks whether the repo releases at all or which package to release, offering a .release.json packages entry; it does not invent a version file or create .release.json without a yes. With several publishable packages it asks once whether versioning is fixed or independent.",
+      "files": []
+    }
+  ]
+}
