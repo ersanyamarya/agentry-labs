@@ -51,7 +51,7 @@ A release is a version bump, a changelog entry and a tag. `.github/workflows/rel
 6. A version with a prerelease part (`1.0.0-rc.1`) publishes to the npm `next` dist-tag, so `latest` stays on the last
    stable release. Anything else publishes to `latest`.
 
-The workflow reads the `NPM_TOKEN` repo secret and needs `id-token: write` for provenance (set in the workflow).
+The workflow publishes with npm trusted publishing (OIDC), so there is no token to create, rotate or lose, and provenance is added automatically. One-time setup on npmjs.com: package `@ersanyamarya/agentry-cli` → Settings → Trusted publishing → GitHub Actions, user `ersanyamarya`, repository `agentry-labs`, workflow file `release.yml`, and allow `npm publish`. The workflow needs `id-token: write` (set in the workflow). npm does not check the setup when you save it, so a wrong value only shows up at the first publish, and that first publish must happen within 2 days of saving.
 Users can then pin an install with `setup.sh ... --ref v<version>` (see the root README).
 
 ## Stability contract (1.0)

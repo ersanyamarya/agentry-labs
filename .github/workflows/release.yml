@@ -2,7 +2,8 @@ name: Release
 
 # Push a tag v<semver> that matches cli/package.json to publish @ersanyamarya/agentry-cli.
 # Prereleases (1.0.0-rc.1) go to the npm "next" dist-tag, everything else to "latest".
-# Needs the NPM_TOKEN repo secret. See "Releasing" in cli/README.md.
+# Publishes with npm trusted publishing (OIDC): no token or secret. The package needs a trusted publisher for this
+# repo and the workflow file release.yml, with "npm publish" allowed. See "Releasing" in cli/README.md.
 
 on:
   push:
@@ -46,9 +47,12 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run pack:check
-      - name: Publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Trusted publishing needs npm 11.5.1 or later
+        run: |
+          have="$(npm --version)"
+          [ "$(printf '%s\n11.5.1\n' "$have" | sort -V | head -1)" = "11.5.1" ] || { echo "npm $have is too old for trusted publishing" >&2; exit 1; }
+          echo "npm $have"
+      - name: Publish (OIDC, no token)
         run: |
           version="$(node -p "require('./package.json').version")"
           case "$version" in
