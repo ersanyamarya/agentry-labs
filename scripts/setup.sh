@@ -324,7 +324,10 @@ ensure_source() {
   [ -z "$SOURCE_DIR" ] || return 0
   make_tmp
   # shellcheck disable=SC2086
-  exec_cmd git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "$TMP_ROOT/repo" || return 1
+  show_cmd git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "$TMP_ROOT/repo"
+  # A dry run clones too: the clone only fills the scratch dir, and the uninstall previews run scripts from it.
+  # shellcheck disable=SC2086
+  git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "$TMP_ROOT/repo" </dev/null || return 1
   SOURCE_DIR="$TMP_ROOT/repo"
 }
 

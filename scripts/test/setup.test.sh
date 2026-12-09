@@ -312,6 +312,16 @@ assert_eq "exit 0" "$RC" 0
 assert_eq "state unchanged" "$(snap)" "$BEFORE"
 assert_lacks "no uninstall commands ran" "$(logged | tail -n +"$(( $(printf '%s\n' "$BEFORE_LOG" | wc -l) + 1 ))")" "uninstall --yes"
 assert_has "preview printed" "$OUT" "would remove"
+
+echo "uninstall: dry run without --source clones the repo for the preview (the curl one-liner has no --source)"
+BEFORE="$(snap)"
+run uninstall --all --dry-run --ref v0.9.0
+assert_eq "exit 0" "$RC" 0
+assert_lacks "no failed step" "$OUT" "failed at step"
+assert_lacks "no failed step (summary)" "$OUT" "0 done, 0 skipped, 1 failed"
+assert_has "cloned the tag for the preview" "$(logged)" "git clone --depth 1 --branch v0.9.0 "
+assert_has "preview printed without --source" "$OUT" "would remove"
+assert_eq "state unchanged" "$(snap)" "$BEFORE"
 done_env
 
 echo "uninstall: not installed"
