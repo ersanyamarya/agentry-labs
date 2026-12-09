@@ -4,7 +4,7 @@
 
 Two steps, then open a new Claude Code session.
 
-1. Update the CLI itself. The installer leaves a CLI that is already on your `PATH` alone, so a re-run does not upgrade it:
+1. Update the CLI itself. The installer leaves a CLI that is already on your `PATH` alone, so an unpinned re-run does not upgrade it (a pinned run does: `--ref v1.0.0` moves an installed agentry to 1.0.0, see "Pin a release" in the README):
 
    ```bash
    npm install -g @ersanyamarya/agentry-cli@latest      # or: mise use -g npm:@ersanyamarya/agentry-cli@latest

@@ -288,13 +288,21 @@ step_prereqs() {
 }
 
 step_tools() {
-  local tools t specs="" all_present=true
+  local tools t have specs="" all_present=true
   tools="$(selected_tools)"
   if [ -z "$tools" ]; then STEP_REASON="no tools selected"; return 3; fi
   for t in $tools; do
     specs="$specs $(spec_of "$t")"
     command -v "$(bin_of "$t")" >/dev/null 2>&1 || all_present=false
   done
+  # A pinned --ref also pins agentry: an installed agentry at another version is moved to the pinned one.
+  if [ "$AGENTRY_VERSION" != "latest" ] && has_part agentry && command -v agentry >/dev/null 2>&1; then
+    have="$(agentry --version </dev/null 2>&1 | head -1)"; have="${have##* }"
+    if [ "$have" != "$AGENTRY_VERSION" ]; then
+      say "    agentry $have is installed; moving it to $AGENTRY_VERSION (--ref $REF)"
+      all_present=false
+    fi
+  fi
   if command -v mise >/dev/null 2>&1; then MANAGER="mise"; else MANAGER="npm"; fi
   if [ "$all_present" = true ]; then STEP_REASON="already installed"; return 3; fi
   local pkgs=""

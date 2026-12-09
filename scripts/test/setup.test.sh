@@ -33,6 +33,15 @@ run() {
   RC=$?
 }
 logged() { cat "$T/log"; }
+# installed_tools <version>: fake agentry, trail and context-mode binaries that are already on PATH and print <version>.
+installed_tools() {
+  local t
+  for t in agentry trail context-mode; do
+    # shellcheck disable=SC2016
+    printf '#!/bin/sh\n[ "$1" = --version ] && echo "%s"\nexit 0\n' "$1" > "$T/bin/$t"
+    chmod +x "$T/bin/$t"
+  done
+}
 done_env() { rm -rf "$T"; }
 run_with_deadline() { # seconds cmd...  (macOS has no timeout)
   perl -e 'alarm shift; exec @ARGV' "$@"
@@ -130,6 +139,24 @@ assert_has "lists valid parts" "$OUT" "agentry trail context-mode config"
 ENVX="SETUP_TTY=$T/none" run
 assert_eq "no tty no args: exit 2" "$RC" 2
 assert_has "bash -s hint" "$OUT" "bash -s -- install --all --yes"
+done_env
+
+echo "--ref moves an installed agentry to the pinned version"
+new_env x npm realnode git claude
+installed_tools "0.9.0"
+run install --only agentry --ref v1.0.0
+assert_has "installed 0.9.0 is moved to the pin" "$(logged)" "npm install -g @ersanyamarya/agentry-cli@1.0.0"
+assert_has "says so" "$OUT" "moving it to 1.0.0"
+done_env
+new_env x npm realnode git claude
+installed_tools "1.0.0"
+run install --only agentry --ref v1.0.0
+assert_lacks "already at the pin: nothing installed" "$(logged)" "npm install -g"
+done_env
+new_env x npm realnode git claude
+installed_tools "0.9.0"
+run install --only agentry
+assert_lacks "no --ref: an installed agentry is left alone" "$(logged)" "npm install -g"
 done_env
 
 echo "--ref pins agentry and the clone"
