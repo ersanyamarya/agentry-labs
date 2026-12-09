@@ -2,11 +2,19 @@
 
 ## Upgrading from 0.x
 
-Re-run the installer, then open a new Claude Code session:
+Two steps, then open a new Claude Code session.
 
-```bash
-curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes
-```
+1. Update the CLI itself. The installer leaves a CLI that is already on your `PATH` alone, so a re-run does not upgrade it:
+
+   ```bash
+   npm install -g @ersanyamarya/agentry-cli@latest      # or: mise use -g npm:@ersanyamarya/agentry-cli@latest
+   ```
+
+2. Re-run the installer, so the config in `~/.claude`, `~/.copilot` and `~/.config/opencode` is brought up to date:
+
+   ```bash
+   curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes
+   ```
 
 ### Removed in 0.9
 

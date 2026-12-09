@@ -33,7 +33,7 @@ To install a fixed release instead of whatever `main` holds, fetch the script fr
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.0.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.0.0
 ```
 
-Upgrading from 0.x: re-run the install. [Upgrading from 0.x](cli/CHANGELOG.md#upgrading-from-0x) lists the commands removed in 0.9, what a re-run changes in `~/.claude`, `~/.copilot` and `~/.config/opencode`, and how to roll back.
+Upgrading from 0.x: update the CLI (`npm install -g @ersanyamarya/agentry-cli@latest`), then re-run the install. [Upgrading from 0.x](cli/CHANGELOG.md#upgrading-from-0x) lists the commands removed in 0.9, what a re-run changes in `~/.claude`, `~/.copilot` and `~/.config/opencode`, and how to roll back.
 
 It installs four parts, each one optional (`--only <part>`):
 
