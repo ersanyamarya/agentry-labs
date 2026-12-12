@@ -11,6 +11,8 @@ npm install -g @ersanyamarya/agentry-cli
 agentry --version
 ```
 
+To update, run `npm install -g @ersanyamarya/agentry-cli@latest`. Every release is listed with its notes on the [GitHub releases page](https://github.com/ersanyamarya/agentry-labs/releases); a release candidate is published to the `next` tag only.
+
 ## Build from source and link
 
 ```bash

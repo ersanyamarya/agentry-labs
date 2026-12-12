@@ -58,16 +58,30 @@ describe("shelve from the Skills tab", () => {
   });
 
   test("n cancels with nothing written, and bad group names are refused before the shelf is asked", async () => {
-    await ui.press("m", KEYS.enter, KEYS.enter);
+    // Each key waits for the screen it needs: keys sent before the UI has drawn the next step are lost on a loaded
+    // runner (this test failed once on a macOS CI job that way).
+    await ui.press("m", KEYS.enter);
+    await ui.until(/choose a bundle/);
+    await ui.press(KEYS.enter);
     await ui.until(/Move to the library: preview/);
     await ui.press("n");
     await ui.until(/Cancelled; nothing changed/);
     assert.ok(existsSync(personal()));
 
-    await ui.press("m", KEYS.enter, "n", ".", "x", KEYS.enter);
+    await ui.press("m", KEYS.enter);
+    await ui.until(/choose a bundle/);
+    await ui.press("n");
+    await ui.until(/Bundle name: _/);
+    await ui.press(".", "x");
+    await ui.until(/Bundle name: \.x_/);
+    await ui.press(KEYS.enter);
     await ui.until(/Not a usable bundle name/);
     assert.ok(existsSync(personal()));
-    await ui.press("m", KEYS.enter, "n", KEYS.enter);
+    await ui.press("m", KEYS.enter);
+    await ui.until(/choose a bundle/);
+    await ui.press("n");
+    await ui.until(/Bundle name: _/);
+    await ui.press(KEYS.enter);
     await ui.until(/Not a usable bundle name: ""/);
   });
 
@@ -79,7 +93,9 @@ describe("shelve from the Skills tab", () => {
     );
     await ui.press("r");
     await ui.until(/Refreshed/);
-    await ui.press("m", KEYS.enter, KEYS.enter);
+    await ui.press("m", KEYS.enter);
+    await ui.until(/choose a bundle/);
+    await ui.press(KEYS.enter);
     await ui.until(/overwriting/);
     assert.match(ui.frame()!, /Nothing can be applied here/);
     await ui.press("y");

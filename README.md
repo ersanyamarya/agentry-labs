@@ -4,13 +4,27 @@
 
 Reusable skills, rules, Claude guidance, and tooling for AI agents
 
+[![npm](https://img.shields.io/npm/v/@ersanyamarya/agentry-cli?label=agentry-cli)](https://www.npmjs.com/package/@ersanyamarya/agentry-cli)
+[![GitHub release](https://img.shields.io/github/v/release/ersanyamarya/agentry-labs)](https://github.com/ersanyamarya/agentry-labs/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/ersanyamarya/agentry-labs)](LICENSE)
+
+**Latest release: [1.0.0](https://github.com/ersanyamarya/agentry-labs/releases/latest)** ([changelog](cli/CHANGELOG.md)). From 1.0 on, the commands, flags, exit codes and `--json` shapes in the [stability contract](cli/README.md#stability-contract-10) only change in a major release.
+
 ## What is Agentry Labs?
 
 A collection of framework-agnostic AI agent components — Claude Code skills and guidance files, GitHub Copilot agents, Cursor rules, and MCP configs. Designed for reuse across projects.
 
 ## Install on any machine
 
-One command installs the tools and wires them for Claude Code:
+Just the CLI (Node.js 22 or newer), then check it and keep it current:
+
+```bash
+npm install -g @ersanyamarya/agentry-cli      # install
+agentry --version                             # should print the latest release, 1.0.0 or newer
+npm install -g @ersanyamarya/agentry-cli@latest   # update later (a prerelease is under @next)
+```
+
+Or one command installs the tools and wires them for Claude Code:
 
 ```bash
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash
