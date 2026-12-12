@@ -1,5 +1,8 @@
 #!/bin/sh
 . "$(dirname "$0")/_common.sh"
 fake_log "git $*"
-[ "$1" = clone ] && { mkdir -p "$5"; cp -R "$FAKE_REPO/scripts" "$FAKE_REPO/global" "$FAKE_REPO/rules" "$5/"; }
+if [ "$1" = clone ]; then
+  for last; do :; done # the target dir is the last argument (--branch shifts the others)
+  mkdir -p "$last"; cp -R "$FAKE_REPO/scripts" "$FAKE_REPO/global" "$FAKE_REPO/rules" "$last/"
+fi
 exit 0

@@ -41,10 +41,12 @@ Options:
   --no-color       plain output (NO_COLOR is honored too)
   --remove-tools   uninstall also removes the CLIs
   --source <dir>   use this checkout instead of cloning (config part)
+  --ref <tag>      install a fixed release: v<semver> (for example v0.9.0) or main. Clones that tag and installs
+                   agentry at that version; trail and context-mode stay @latest. AGENTRY_LABS_REF works too.
   --trust <dir>    config part: add this folder to Copilot trusted folders so its repo hooks run; repeat for several
   -h, --help       this text
 
-With no arguments on a terminal, a menu opens. Tools install at @latest through mise if it is on PATH, else npm.
+With no arguments on a terminal, a menu opens. Tools install at @latest (agentry: the --ref version) through mise if it is on PATH, else npm.
 The context-mode part needs Node 24.15.0 or newer (install fails early when it is older).
 Test hook: SETUP_TTY=<file> answers the menu from a file instead of /dev/tty.
 EOF
@@ -58,6 +60,7 @@ YES=false
 DRY_RUN=false
 REMOVE_TOOLS=false
 SOURCE_DIR=""
+REF="${AGENTRY_LABS_REF:-main}"
 TRUST_DIRS="" # newline separated
 
 die_usage() {
@@ -97,6 +100,9 @@ while [ $# -gt 0 ]; do
     --source)
       [ $# -ge 2 ] || die_usage "--source needs a directory"
       SOURCE_DIR="$2"; shift ;;
+    --ref)
+      [ $# -ge 2 ] || die_usage "--ref needs a tag"
+      REF="$2"; shift ;;
     --trust)
       [ $# -ge 2 ] || die_usage "--trust needs a directory"
       case "$2" in /*) ;; *) die_usage "--trust needs an absolute path" ;; esac
@@ -107,6 +113,29 @@ while [ $# -gt 0 ]; do
   esac
   shift
 done
+
+# --ref: main, or a release tag v<semver> (optional -prerelease). AGENTRY_VERSION is the npm version for agentry.
+AGENTRY_VERSION="latest"
+case "$REF" in
+  main) ;;
+  v[0-9]*.[0-9]*.[0-9]* | v[0-9]*.[0-9]*.[0-9]*-*)
+    case "${REF#v}" in
+      *[!0-9A-Za-z.+-]* | *..* | *-) die_usage "invalid --ref '$REF'. Use v<semver> (for example v1.2.3) or main" ;;
+    esac
+    AGENTRY_VERSION="${REF#v}" ;;
+  *) die_usage "invalid --ref '$REF'. Use v<semver> (for example v1.2.3) or main" ;;
+esac
+if [ "$REF" != "main" ]; then
+  UTILS_URL="${AGENTRY_LABS_UTILS_URL:-https://raw.githubusercontent.com/ersanyamarya/agentry-labs/$REF/scripts/utils.sh}"
+  SETUP_URL="https://raw.githubusercontent.com/ersanyamarya/agentry-labs/$REF/scripts/setup.sh"
+fi
+CLONE_REF_ARGS=""
+[ "$REF" = "main" ] || CLONE_REF_ARGS="--branch $REF"
+
+# version spec for a tool: agentry follows --ref, the others stay @latest
+spec_of() {
+  if [ "$1" = "agentry" ]; then echo "$(pkg_of "$1")@$AGENTRY_VERSION"; else echo "$(pkg_of "$1")@latest"; fi
+}
 
 # ---------- scratch space and cleanup ----------
 TMP_ROOT=""
@@ -259,17 +288,25 @@ step_prereqs() {
 }
 
 step_tools() {
-  local tools t specs="" all_present=true
+  local tools t have specs="" all_present=true
   tools="$(selected_tools)"
   if [ -z "$tools" ]; then STEP_REASON="no tools selected"; return 3; fi
   for t in $tools; do
-    specs="$specs $(pkg_of "$t")@latest"
+    specs="$specs $(spec_of "$t")"
     command -v "$(bin_of "$t")" >/dev/null 2>&1 || all_present=false
   done
+  # A pinned --ref also pins agentry: an installed agentry at another version is moved to the pinned one.
+  if [ "$AGENTRY_VERSION" != "latest" ] && has_part agentry && command -v agentry >/dev/null 2>&1; then
+    have="$(agentry --version </dev/null 2>&1 | head -1)"; have="${have##* }"
+    if [ "$have" != "$AGENTRY_VERSION" ]; then
+      say "    agentry $have is installed; moving it to $AGENTRY_VERSION (--ref $REF)"
+      all_present=false
+    fi
+  fi
   if command -v mise >/dev/null 2>&1; then MANAGER="mise"; else MANAGER="npm"; fi
   if [ "$all_present" = true ]; then STEP_REASON="already installed"; return 3; fi
   local pkgs=""
-  for t in $tools; do pkgs="$pkgs npm:$(pkg_of "$t")@latest"; done
+  for t in $tools; do pkgs="$pkgs npm:$(spec_of "$t")"; done
   if [ "$MANAGER" = "mise" ]; then
     # shellcheck disable=SC2086
     exec_cmd mise use -g $pkgs || return 1
@@ -294,14 +331,19 @@ step_tools() {
 ensure_source() {
   [ -z "$SOURCE_DIR" ] || return 0
   make_tmp
-  exec_cmd git clone --depth 1 "$REPO_URL" "$TMP_ROOT/repo" || return 1
+  # shellcheck disable=SC2086
+  show_cmd git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "$TMP_ROOT/repo"
+  # A dry run clones too: the clone only fills the scratch dir, and the uninstall previews run scripts from it.
+  # shellcheck disable=SC2086
+  git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "$TMP_ROOT/repo" </dev/null || return 1
   SOURCE_DIR="$TMP_ROOT/repo"
 }
 
 step_fetch_source() {
   if [ -n "$SOURCE_DIR" ]; then STEP_REASON="using --source $SOURCE_DIR"; return 3; fi
   if [ "$DRY_RUN" = true ]; then
-    show_cmd git clone --depth 1 "$REPO_URL" "<temp dir>"
+    # shellcheck disable=SC2086
+    show_cmd git clone --depth 1 $CLONE_REF_ARGS "$REPO_URL" "<temp dir>"
     STEP_REASON="dry run"; return 3
   fi
   ensure_source
@@ -363,6 +405,14 @@ step_wire_trail() {
   return 0
 }
 
+# recorded_only <apply output>: true when a run that wrote nothing still has values to record: entries an earlier
+# setup wrote (0.x recorded only their names) that still equal the repo, printed as "- record: ...".
+recorded_only() {
+  [ "$DRY_RUN" != true ] || return 1
+  case "$1" in *"- record: "*) return 0 ;; esac
+  return 1
+}
+
 step_apply_config() {
   has_part config || { STEP_REASON="not selected"; return 3; }
   if [ -z "$SOURCE_DIR" ]; then STEP_REASON="dry run: repo not cloned"; return 3; fi
@@ -375,7 +425,7 @@ step_apply_config() {
   out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" $flag --report "$TMP_ROOT/apply-report.json" </dev/null 2>&1)" || rc=$?
   printf '%s\n' "$out" | sed 's/^/    /'
   [ "$rc" -eq 0 ] || return 1
-  case "$out" in *"Nothing to add."*) STEP_REASON="already applied"; return 3 ;; esac
+  case "$out" in *"Nothing to add."*) recorded_only "$out" && CONFIG_RAN=true; STEP_REASON="already applied"; return 3 ;; esac
   [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
   CONFIG_RAN=true
   return 0
@@ -402,7 +452,7 @@ step_apply_copilot() {
   out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" --copilot $flag ${trust:+--trust-file "$trust"} --report "$TMP_ROOT/copilot-report.json" </dev/null 2>&1)" || rc=$?
   printf '%s\n' "$out" | sed 's/^/    /'
   [ "$rc" -eq 0 ] || return 1
-  case "$out" in *"Nothing to add."*) STEP_REASON="already applied"; return 3 ;; esac
+  case "$out" in *"Nothing to add."*) recorded_only "$out" && COPILOT_RAN=true; STEP_REASON="already applied"; return 3 ;; esac
   [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
   COPILOT_RAN=true
   return 0
@@ -425,7 +475,7 @@ step_apply_opencode() {
   out="$(node "$SOURCE_DIR/scripts/apply-global.mjs" --opencode $flag --report "$TMP_ROOT/opencode-report.json" </dev/null 2>&1)" || rc=$?
   printf '%s\n' "$out" | sed 's/^/    /'
   [ "$rc" -eq 0 ] || return 1
-  case "$out" in *"Nothing to add."*) STEP_REASON="already applied"; return 3 ;; esac
+  case "$out" in *"Nothing to add."*) recorded_only "$out" && OPENCODE_RAN=true; STEP_REASON="already applied"; return 3 ;; esac
   [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
   OPENCODE_RAN=true
   return 0
@@ -488,7 +538,8 @@ step_manifest() {
     say "    recorded opencode"; changed=true
   fi
   if [ "$TRAIL_RAN" = true ] && [ -f "$TMP_ROOT/settings.before.json" ]; then
-    mf diff-settings "$TMP_ROOT/settings.before.json" "$HOME/.claude/settings.json" > "$TMP_ROOT/trail-diff.json" || return 1
+    # diff against the copy taken right after trail init: by now the config part may have added its own hooks
+    mf diff-settings "$TMP_ROOT/settings.before.json" "$TMP_ROOT/settings.after.json" > "$TMP_ROOT/trail-diff.json" || return 1
     node -e 'const fs = require("fs"), crypto = require("crypto"); const [diff, sl, out, settings] = process.argv.slice(1);
       const d = JSON.parse(fs.readFileSync(diff, "utf8")); const entry = { settingsFile: settings, hooks: d.hooks, files: [] };
       if (fs.existsSync(sl)) entry.files.push({ path: sl, sha256: crypto.createHash("sha256").update(fs.readFileSync(sl)).digest("hex") });

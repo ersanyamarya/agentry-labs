@@ -460,7 +460,7 @@ describe("status", () => {
     ]) {
       assert.ok(text.includes(heading), heading);
     }
-    assert.equal(status.run({ path: join(root, "missing") }), 1);
+    assert.equal(status.run({ path: join(root, "missing") }), 2);
     assert.match(errors[0], /Not a folder/);
   });
 
@@ -567,7 +567,7 @@ describe("status", () => {
       );
       assert.equal(
         fixture.run(["status", join(fixture.root, "nope")]).status,
-        1
+        2
       );
     } finally {
       fixture.cleanup();

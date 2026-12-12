@@ -241,6 +241,7 @@ describe("shelf status", () => {
     rmSync(join(fx.configDir, "skill-shelf/video/trim"), { recursive: true });
     const result = JSON.parse(fx.run(["shelf", "status", "--json"]).stdout);
     assert.deepEqual(Object.keys(result), [
+      "version",
       "shelf",
       "groups",
       "project",

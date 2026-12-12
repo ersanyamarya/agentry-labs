@@ -118,6 +118,59 @@ test("--report lists exactly what was added", () => {
 	assert.deepEqual([again.hooks, again.settings, again.mcp, again.files], [[], [], [], []]);
 });
 
+// The 1.0 contract (cli/README.md, "What setup's config part does to settings.json"): user keys and hook entries stay
+// as they are, only missing fragment entries are added, and a second run is a no-op.
+test("contract: the fragment merge keeps user keys and hooks, adds only what is missing, and is idempotent", () => {
+	const { home, run } = sandbox();
+	const userHook = { matcher: "Bash", hooks: [{ type: "command", command: "echo mine" }] };
+	const user = {
+		model: "opus",
+		env: { TRAIL_INVOKED_AS: "custom", MY_VAR: "1" },
+		attribution: { commit: "mine" },
+		hooks: {
+			SessionStart: [{ hooks: [{ type: "command", command: SYNC_HOOK }] }],
+			PreToolUse: [userHook],
+		},
+	};
+	mkdirSync(join(home, ".claude"), { recursive: true });
+	writeFileSync(join(home, ".claude/settings.json"), JSON.stringify(user));
+	writeFileSync(join(home, ".claude.json"), JSON.stringify({ mcpServers: { context7: { command: "mine" } }, numStartups: 3 }));
+
+	const first = run("--write");
+	assert.equal(first.status, 0, first.stderr);
+	const settings = read(join(home, ".claude/settings.json"));
+	// User keys and values are kept, never overwritten.
+	assert.equal(settings.model, "opus");
+	assert.deepEqual(settings.env, { TRAIL_INVOKED_AS: "custom", MY_VAR: "1" });
+	assert.deepEqual(settings.attribution, { commit: "mine" });
+	assert.deepEqual(settings.hooks.PreToolUse, [userHook]);
+	// The existing sync hook is not duplicated; only the missing trail hook is appended after it.
+	assert.deepEqual(
+		settings.hooks.SessionStart.map((e) => e.hooks.map((h) => h.command)),
+		[[SYNC_HOOK], [HOOK]],
+	);
+	// Missing keys are added.
+	assert.equal(settings.statusLine.type, "command");
+	assert.equal(settings.subagentStatusLine.type, "command");
+	// A same-named MCP server with another config is left as is and reported.
+	const userConfig = read(join(home, ".claude.json"));
+	assert.deepEqual(userConfig.mcpServers.context7, { command: "mine" });
+	assert.equal(userConfig.numStartups, 3);
+	assert.match(first.stdout, /MCP server context7 differs from global\/mcp\.json; left as is/);
+	// The changed settings.json was backed up first.
+	assert.ok(readdirSync(join(home, ".claude")).some((n) => n.startsWith("settings.json.bak-")));
+
+	const settingsText = readFileSync(join(home, ".claude/settings.json"), "utf8");
+	const configText = readFileSync(join(home, ".claude.json"), "utf8");
+	const before = tree(home);
+	const second = run("--write");
+	assert.equal(second.status, 0, second.stderr);
+	assert.match(second.stdout, /Nothing to add\./);
+	assert.equal(readFileSync(join(home, ".claude/settings.json"), "utf8"), settingsText);
+	assert.equal(readFileSync(join(home, ".claude.json"), "utf8"), configText);
+	assert.equal(tree(home), before);
+});
+
 test("a dry run writes nothing", () => {
 	const { home, run } = sandbox();
 	const r = run();

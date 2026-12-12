@@ -2,18 +2,21 @@ name: CLI
 
 on:
   push:
+    branches: ["**"] # without this, a tag push also runs the workflow (paths are not checked for tags); release.yml calls it instead
     paths:
       - "cli/**"
   pull_request:
     paths:
       - "cli/**"
+  workflow_call: # release.yml runs the full matrix before it publishes
 
 jobs:
   build-and-test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
+        os: [ubuntu-latest, macos-latest]
         node-version: [22, 26]
     defaults:
       run:

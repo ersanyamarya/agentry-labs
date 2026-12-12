@@ -5,13 +5,15 @@
 // exists, since OpenCode then stops falling back to it). Edits are JSONC text edits (scripts/lib/jsonc-edit.mjs), so
 // comments, trailing commas, unknown keys and the V1/V2 MCP shape stay. A value that would be a literal secret, or a
 // ${...} in command or url (OpenCode expands neither), refuses the whole run: only {env:VAR} references are written.
+// A server entry still equal to a value the install manifest recorded (setup's, unedited) moves to the repo version.
+// Instructions entries are paths and only ever added.
 // Remove (removeOpenCode): takes out only what the manifest's opencode part recorded and is still unchanged, then the
 // containers (and the file) that install created, once empty.
 // The spec is cli/docs/opencode-support.md ("MCP: the real translation", "Security rules").
 
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { loadManifestPart, readJson, stable, writeBackupSet } from "./global-common.mjs";
+import { loadManifestPart, readJson, recordedPart, recordedValues, stable, writeBackupSet } from "./global-common.mjs";
 import { addToArray, deleteObjectPath, parseJsonc, removeFromArray, setObjectPath } from "./jsonc-edit.mjs";
 
 export const opencodeDirFor = (home, homeGiven) => (!homeGiven && process.env.XDG_CONFIG_HOME ? join(resolve(process.env.XDG_CONFIG_HOME), "opencode") : join(home, ".config", "opencode"));
@@ -276,14 +278,33 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 	const actions = [];
 	const warnings = [];
 	const vars = [];
-	const report = { opencodeDir, configFile, fileCreated: !read.exists, shape: detectShape(read.json), mcp: [], instructions: [], created: [] };
+	const report = { opencodeDir, configFile, fileCreated: !read.exists, shape: detectShape(read.json), mcp: [], mcpValues: [], instructions: [], created: [] };
+	// What an earlier setup recorded: an entry still equal to a recorded value is setup's and moves to the repo version.
+	const earlier = recordedPart(configDir, "opencode");
+	const earlierMcp = recordedValues(earlier.mcpValues, "name");
+	const recordedNames = new Set(Array.isArray(earlier.mcp) ? earlier.mcp : []);
+	const backfill = [];
 	let text = read.text;
 	let json = read.json;
 	try {
 		for (const { name, entry, vars: used } of translated) {
 			const found = findEntry(json, name);
 			if (found !== undefined) {
-				if (stable(found.entry) !== stable(entry)) warnings.push(`${label}: MCP server ${name} differs from global/mcp.json; left as is`);
+				const values = earlierMcp.get(name);
+				if (stable(found.entry) === stable(entry)) {
+					// Added by a setup that recorded only the name (0.x) and still the repo entry: record its value now.
+					if (recordedNames.has(name) && !values) {
+						report.mcpValues.push({ name, value: entry });
+						backfill.push(`record: MCP server ${name} as setup's (written by an earlier setup)`);
+					}
+				} else if (values?.includes(stable(found.entry))) {
+					text = setObjectPath(text, entryPath(found.shape, name), entry);
+					json = parseJsonc(text);
+					report.mcp.push(name);
+					report.mcpValues.push({ name, value: entry });
+					vars.push(...used);
+					actions.push(`${label}: update MCP server ${name} to the repo version (setup's earlier value, backup kept)`);
+				} else warnings.push(`${label}: MCP server ${name} ${values ? "changed since install; kept" : "differs from global/mcp.json; left as is"}`);
 				continue;
 			}
 			const path = entryPath(report.shape, name);
@@ -291,6 +312,7 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 			text = setObjectPath(text, path, entry);
 			json = parseJsonc(text);
 			report.mcp.push(name);
+			report.mcpValues.push({ name, value: entry });
 			vars.push(...used);
 			actions.push(`${label}: add MCP server ${name} (${entry.type}${used.length > 0 ? `, ${used.map((v) => `{env:${v}}`).join(", ")}` : ""})`);
 		}
@@ -331,6 +353,7 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 	console.log(`OpenCode dir: ${opencodeDir}`);
 	for (const line of actions) console.log(`- ${line}`);
 	for (const line of warnings) console.log(`- warning: ${line}`);
+	for (const line of backfill) console.log(`- ${line}`);
 	if (actions.length === 0) console.log("Nothing to add.");
 
 	if (write && actions.length > 0) {
@@ -347,7 +370,8 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 		console.log("Dry run. Re-run with --write to apply.");
 	}
 
-	saveReport(write && actions.length > 0 ? report : { ...report, fileCreated: false, mcp: [], instructions: [], created: [], ...(write ? {} : { dryRun: true }) });
+	// With nothing written, only the values recorded for entries an earlier setup wrote (backfill) are kept.
+	saveReport(write && actions.length > 0 ? report : { ...report, fileCreated: false, mcp: [], mcpValues: write ? report.mcpValues : [], instructions: [], created: [], ...(write ? {} : { dryRun: true }) });
 	return 0;
 }
 
@@ -395,14 +419,16 @@ export function removeOpenCode({ write, home, opencodeDir, configDir, root, mani
 	const kept = [];
 	const gone = [];
 	const sources = translatedServers(root);
+	const recordedMcp = recordedValues(part.mcpValues, "name");
 	let text = read.text;
 	let json = read.json;
 	try {
 		for (const name of new Set((part.mcp ?? []).filter((n) => typeof n === "string"))) {
 			const found = read.exists ? findEntry(json, name) : undefined;
 			const source = sources[name];
+			const setups = [...(source?.entry ? [stable(source.entry)] : []), ...(recordedMcp.get(name) ?? [])];
 			if (found === undefined) gone.push(`MCP server ${name}`);
-			else if (!source?.entry || stable(found.entry) !== stable(source.entry)) kept.push(`MCP server ${name} changed since install`);
+			else if (!setups.includes(stable(found.entry))) kept.push(`MCP server ${name} changed since install`);
 			else {
 				text = deleteObjectPath(text, entryPath(found.shape, name));
 				json = parseJsonc(text);

@@ -88,6 +88,23 @@ skill and can shadow the Claude original, which is the opposite of what agentry 
 - `agentry opencode share <skill>` is a no-op with a clear line: nothing to copy, OpenCode already reads it.
 - Offer `--copy` only if someone explicitly wants an OpenCode-owned copy. Do not build that in phase 1.
 
+**Binary check, 2026-12-07, OpenCode 2.4.4** (desktop app CLI, `opencode-cli`; no `opencode` on `PATH`). 2.4.4 has no
+`skill` or `debug skill` subcommand (`debug` offers `agents`, `config`, `heap-dump`, `paths`), so the probes used
+`opencode api skill.list` (the same list the app uses). [probe]
+
+- **Loads, confirmed on the real service.** `opencode api skill.list` against the running background service returned 16
+  skills. The user skills `humanize-and-unslop`, `i-have-adhd`, `phased-plan` and `skill-architect` and the `synced/*`
+  skills carry `path` under `~/.claude/skills/...`, while `~/.config/opencode/skills` was empty. So with nothing in
+  `<oc>/skills`, OpenCode loads skills from `~/.claude/skills`. The three others (`opencode`, `report`, `browser`) are
+  built in (`skill://` paths). This was a read-only request to the machine's real service; nothing was written.
+- **Discovery paths, confirmed on a temp home.** A private server (`api --standalone`, `HOME` and `XDG_*` set to a temp
+  dir, `--print-logs`) subscribed file watchers to `~/.claude/skills`, `~/.agents/skills`, `<oc>/skills`,
+  `<repo>/.claude/skills` and `<repo>/.opencode/skills`, with one skill in each.
+- **Not confirmed on the temp home.** The standalone server's `skill.list` returned `[]`, built-ins included, so it does
+  not prove or disprove loading. Its list looks unpopulated in that mode (its `agent.list` was empty too). No model call
+  was made (it needs auth and network), so "the model sees the skill in its prompt" is not checked.
+- Result: `native` stays. No share is needed for skills.
+
 ### Instructions and rules: one `instructions` entry per rule
 
 OpenCode has no `rules/` directory. It loads `AGENTS.md` files and then the `instructions` array, which accepts files,

@@ -25,7 +25,7 @@ The CLI subprocess tests spawn the built `dist/bin/agentry.js`, which `npm test`
 
 npm workspaces. One published package (`@ersanyamarya/agentry-cli`, this folder). The `packages/*` are private and
 their `exports` point at TypeScript source. They reach the tarball only by being bundled into `dist/bin`, never as
-`node_modules` entries.
+`node_modules` entries. Only `cli/package.json` carries the release version; the workspaces stay `private: true` at `0.0.0` (`pack:check` asserts `private`).
 
 - `src/bin/agentry.ts`: command router; imports `@agentry/core/*` and lazily `@agentry/tui`
 - `packages/core/` (`@agentry/core`, imported per file as `@agentry/core/<file>`): command modules; `types.ts` holds config shapes; `version.ts` finds the CLI's `package.json` by walking up; `renames.json` is imported as JSON (inlined by the bundle); `data.ts` (`createData`) is the facade both UIs call

@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  readlinkSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -81,9 +80,15 @@ const gone = (path: string) => {
   }
 };
 const skill = (dir: string, name: string) =>
-  write(join(dir, name, "SKILL.md"), `---\nname: ${name}\ndescription: A skill\n---\nbody\n`);
+  write(
+    join(dir, name, "SKILL.md"),
+    `---\nname: ${name}\ndescription: A skill\n---\nbody\n`
+  );
 const agent = (dir: string, name: string) =>
-  write(join(dir, `${name}.md`), `---\nname: ${name}\ndescription: An agent\n---\nbody\n`);
+  write(
+    join(dir, `${name}.md`),
+    `---\nname: ${name}\ndescription: An agent\n---\nbody\n`
+  );
 
 describe("skills", () => {
   test("a project skill is refused with the reason", async () => {

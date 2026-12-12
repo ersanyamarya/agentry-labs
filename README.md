@@ -27,6 +27,14 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --only config --trust "$HOME/ws/my-repo" --dry-run
 ```
 
+To install a fixed release instead of whatever `main` holds, fetch the script from the tag and pass the same tag as `--ref` (agentry installs at that version; trail and context-mode stay `@latest`). `--ref` exists from 1.0.0 on; to pin 0.9.0, see the upgrade note below:
+
+```bash
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.0.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.0.0
+```
+
+Upgrading from 0.x: update the CLI (`npm install -g @ersanyamarya/agentry-cli@latest`), then re-run the install. [Upgrading from 0.x](cli/CHANGELOG.md#upgrading-from-0x) lists the commands removed in 0.9, what a re-run changes in `~/.claude`, `~/.copilot` and `~/.config/opencode`, and how to roll back.
+
 It installs four parts, each one optional (`--only <part>`):
 
 | Part | What it does |
@@ -34,7 +42,7 @@ It installs four parts, each one optional (`--only <part>`):
 | `agentry` | The agentry CLI (npm `@ersanyamarya/agentry-cli`) |
 | `trail` | The trail code-map CLI (npm `@trailhq/trail-code`), wired into Claude Code by its own `trail init` |
 | `context-mode` | The context-mode CLI (npm `context-mode`), wired as a Claude Code plugin by its own `setup`. Needs Node 24.15.0 or newer: setup stops early when it is older (fix: `mise use -g node@24` or `nvm install 24`) |
-| `config` | Claude Code and every agent setup detects. Claude: user-level rules, the settings fragment (trail env and hooks, and `attribution` so Claude adds no AI lines to commits or PRs), the trail autobuild hook and status line, and the context7 MCP entry. GitHub Copilot, when `~/.copilot` (or `$COPILOT_HOME`) exists: `includeCoAuthoredBy: false`, the trail autobuild hook, the context7 MCP entry and the rules, and, when the `context-mode` CLI is on PATH, `context-mode setup --yes --no-input --agents copilot-cli` (MCP entry with the absolute path of the node running at that moment, a hook and three `ctx-*` skills); otherwise that sub-step is skipped with a reason. OpenCode, when its config folder exists: the context7 MCP entry and the rules as `instructions` entries |
+| `config` | Claude Code and every agent setup detects. Claude: user-level rules, the settings fragment (trail env and hooks, and `attribution` so Claude adds no AI lines to commits or PRs), the trail autobuild hook and status line, and the context7 MCP entry. GitHub Copilot, when the `copilot` CLI is on PATH and `~/.copilot` (or `$COPILOT_HOME`) exists: `includeCoAuthoredBy: false`, the trail autobuild hook, the context7 MCP entry and the rules, and, when the `context-mode` CLI is on PATH, `context-mode setup --yes --no-input --agents copilot-cli` (MCP entry with the absolute path of the node running at that moment, a hook and three `ctx-*` skills); otherwise that sub-step is skipped with a reason. OpenCode, when its config folder exists: the context7 MCP entry and the rules as `instructions` entries |
 
 The old `copilot` and `opencode` parts are gone as separate parts. Passing either one still works: setup prints a one-line notice and runs `config`.
 
@@ -42,7 +50,7 @@ Requirements: Node.js (24.15 or newer when the `context-mode` part is selected),
 
 `--trust <dir>` (repeatable, with the `config` part) adds a folder to Copilot's trusted folders, so the hooks in that repo's `.github/hooks` and `.claude/settings.json` run in Copilot. Setup never sets `COPILOT_ALLOW_ALL`, and adds no folder unless you name it.
 
-The OpenCode step edits the OpenCode config as text, so comments, trailing commas and unknown keys stay. It adds only the servers and `instructions` entries that are missing, and a server you already changed is left as it is with a warning. It refuses to run (nothing written) when a value would be a literal secret, or when the config is a symlink or does not parse. Uninstall removes only the entries it recorded that are still unchanged, and deletes the config file only if setup created it and it is now empty. After install, run `opencode service restart` to apply it.
+The OpenCode step edits the OpenCode config as text, so comments, trailing commas and unknown keys stay. It adds the servers and `instructions` entries that are missing. A server entry setup wrote and you did not change moves to the repo version when the repo changes it; a server you changed is left as it is with a warning. It refuses to run (nothing written) when a value would be a literal secret, or when the config is a symlink or does not parse. Uninstall removes only the entries it recorded that are still unchanged, and deletes the config file only if setup created it and it is now empty. After install, run `opencode service restart` to apply it.
 
 ### GitHub Copilot
 
@@ -50,7 +58,7 @@ Copilot reads, per repo, the project `CLAUDE.md`, `.claude/rules`, `.claude/skil
 
 Every skill, rule and MCP server change made through agentry also applies to Copilot and OpenCode when their folders exist. Turning a skill on with `agentry shelf on <bundle> --global`, or an MCP server off with `agentry mcp disable <name>`, shows the Copilot and OpenCode steps in its preview ("Copilot: link skill x") and writes them with the same `--yes`.
 
-**Note on agents:** `agentry sync` applies to OpenCode agents only. Copilot agent sharing is not yet implemented; agents stay in Claude's `~/.claude/agents/` and are not mirrored to `~/.copilot/agents/`. See the [Copilot agent sharing documentation](docs/copilot-agent-sharing.md) for more details. Claude stays the source of truth; nothing flows back from Copilot or OpenCode.
+**Note on agents:** `agentry sync` shares Claude user agents with both Copilot and OpenCode. Each is written as a translated file (`~/.copilot/agents/<name>.md`, `<opencode>/agents/<name>.md`): the frontmatter fields the agent supports are kept, the rest are dropped with a warning, and a model alias such as `sonnet` is refused. An agent changed outside agentry is left alone and reported. Skills are linked, not copied. Claude stays the source of truth; nothing flows back from Copilot or OpenCode.
 
 Skills are not added by setup. When it finishes, pick bundles with `agentry tui` (terminal UI) or `agentry ui` (web UI), or use `agentry catalog list`, `agentry catalog add <item>` and `agentry shelf on <bundle> [--global]`.
 

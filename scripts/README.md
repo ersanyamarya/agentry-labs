@@ -11,4 +11,4 @@ Repository maintenance and installation scripts.
 | [`skill-drift.mjs`](skill-drift.mjs) | Compare every skill across repos after normalising project names. | `node scripts/skill-drift.mjs` |
 | [`utils.sh`](utils.sh) | Shared colorized logging helpers sourced by executable scripts. | Source from another script; do not run directly. |
 
-Tests: `node --test scripts/test/*.mjs` and `bash scripts/test/setup.test.sh` (also run it with `/bin/bash`, which is 3.2 on macOS, `sh scripts/test/trail-autobuild.test.sh` and `sh scripts/test/agentry-sync.test.sh`.
+Tests: `node --test scripts/test/*.mjs` and `bash scripts/test/setup.test.sh` (also run it with `/bin/bash`, which is 3.2 on macOS, `sh scripts/test/trail-autobuild.test.sh` and `sh scripts/test/agentry-sync.test.sh`. `setup.test.sh` includes the upgrade cases (a 0.8 or 0.9 install upgraded, then uninstalled), checked with `scripts/test/lib/tree-check.mjs`. `bash scripts/test/clean-install.sh <empty dir>` is the clean-machine check that the `clean-install` CI job runs: real npm and network, with HOME, the npm prefix and the cache under that folder.

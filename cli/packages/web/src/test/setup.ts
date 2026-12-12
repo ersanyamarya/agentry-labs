@@ -19,6 +19,8 @@ const matchMedia = (query: string): MediaQueryList => ({
 if (typeof window !== "undefined") {
   vi.stubGlobal("matchMedia", matchMedia);
   window.matchMedia = matchMedia;
+  // jsdom prints "Not implemented: Window's scrollTo()" on every call; the tests do not check scrolling.
+  window.scrollTo = vi.fn();
   vi.stubGlobal(
     "ResizeObserver",
     vi.fn(function observer() {

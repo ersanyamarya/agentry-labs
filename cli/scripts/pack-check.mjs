@@ -2,7 +2,13 @@
 // It checks the packed size against a budget, runs the CLI, then starts `agentry ui` from the installed copy and loads a
 // page and one rpc read through the token and cookie. Run: npm run pack:check (builds first)
 import { execFileSync, spawn } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
@@ -75,7 +81,24 @@ const smokeUi = async (bin, env) => {
   }
 };
 
+// The workspace packages only reach users bundled into dist/bin, so none may become publishable by accident.
+const assertWorkspacesPrivate = () => {
+  const packagesDir = join(root, "packages");
+  for (const name of readdirSync(packagesDir)) {
+    const pkg = JSON.parse(
+      readFileSync(join(packagesDir, name, "package.json"), "utf8")
+    );
+    if (pkg.private !== true) {
+      throw new Error(
+        `packages/${name}/package.json must stay "private": true`
+      );
+    }
+  }
+  console.log("ok: every packages/* workspace is private");
+};
+
 try {
+  assertWorkspacesPrivate();
   run("npm", ["run", "build"], { stdio: "inherit" });
   const packed = JSON.parse(
     run("npm", ["pack", "--json", "--pack-destination", tmp])

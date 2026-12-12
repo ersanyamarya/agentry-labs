@@ -30,6 +30,7 @@ import {
   statSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { translateCopilotAgent } from "./copilot-agents.js";
 import {
   addEntryText,
   type CopilotMcpEntry,
@@ -42,7 +43,6 @@ import {
   translateMcp,
 } from "./copilot-mcp.js";
 import { toInstructions } from "./copilot-rules.js";
-import { translateCopilotAgent } from "./copilot-agents.js";
 import { createFix, pathSnapshot } from "./fix.js";
 import { isObject, list } from "./inventory/common.js";
 import { createCopilotReader } from "./inventory/copilot.js";

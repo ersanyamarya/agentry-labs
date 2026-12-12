@@ -50,6 +50,10 @@ Remember, before writing any code:
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes
 
+# Pin a release: fetch the script from the tag and pass --ref (v<semver> or main; agentry installs at that version).
+# --ref exists from v1.0.0 on; for 0.9.0 use the main script with --ref v0.9.0 (cli/CHANGELOG.md "Upgrading from 0.x")
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.0.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.0.0
+
 # Check or remove it
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- status
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- uninstall --all --yes
@@ -64,6 +68,7 @@ node scripts/check-bundles.mjs && node --test scripts/test/*.mjs
 bash scripts/test/setup.test.sh
 sh scripts/test/trail-autobuild.test.sh
 sh scripts/test/agentry-sync.test.sh
+bash scripts/test/clean-install.sh "$(mktemp -d)"   # clean-machine install and uninstall with real npm (network; the CI clean-install job)
 
 # Manual local install
 mkdir -p .claude/skills
@@ -133,7 +138,7 @@ Each skill's bundle is set in `bundles.tsv`; the README lists them all. Every bu
 ### Bundles
 Skills that assume gentlemans-stack layers or generators belong in that repo, not here. Every new skill, rule, agent or claude-md file gets exactly one line in `bundles.tsv` with one of six topics: `general`, `web`, `flutter`, `flutter-assets`, `mongodb`, or `video`. `node scripts/check-bundles.mjs` checks it, and CI runs it. A bundle is a topic, never a scope.
 
-**Note on Copilot agent sharing:** Agent sharing with GitHub Copilot is not yet implemented. `agentry sync` applies to OpenCode agents only. See `docs/copilot-agent-sharing.md` for details and workarounds.
+**Note on agent sharing:** `agentry sync` shares Claude user agents with both Copilot (`~/.copilot/agents/<name>.md`) and OpenCode as translated files (`copilot-agents.ts`, `opencode-agents.ts`); see `cli/CLAUDE.md`.
 
 ### README cover
 `.github/assets/cover.jpg` is generated from the repo: the README title and tagline, the skill names in `skills/*/SKILL.md`, and the counts of skills, agents, rules, and guidance files. Regenerate it in the same change whenever you add, remove, or rename anything in `skills/`, `agents/`, `rules/`, or `claude-md-files/`, or edit the README title or tagline:
@@ -176,12 +181,19 @@ repo's tracked `.mcp.json`, started with `npx -y <pkg>@latest` so they work with
 
 ## Testing Skills Locally
 
-Before submitting a skill, test it by copying it to `~/.claude/skills/` and invoking it via Claude Code:
+Before submitting a skill, commit your edit on a branch, then pull it into the skill library from this checkout. The catalog is a shallow git clone of `AGENTRY_CATALOG_REPO`, so only committed edits are seen, never uncommitted ones:
 
 ```bash
-cp -r skills/my-new-skill ~/.claude/skills/
-claude -p "/my-new-skill"
+git commit -am "wip: my-skill"                        # commit the edit to skills/<name>
+export AGENTRY_CATALOG_REPO=$PWD                      # use this checkout as the catalog
+agentry catalog refresh                               # re-clone the committed state
+agentry catalog add my-skill --yes                    # first time only: puts it in the library (not loaded)
+agentry catalog update my-skill --dry-run             # shows "overwrite SKILL.md ..." when the library copy differs
+agentry catalog update my-skill --yes                 # replaces the library copy (the old one is backed up)
+agentry shelf on <bundle> --global                    # load it, then: claude -p "/my-skill"
 ```
+
+To test against a throwaway home instead, also set `AGENTRY_HOME` and `CLAUDE_CONFIG_DIR` to a temp folder.
 
 ## License
 
