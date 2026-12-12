@@ -1,6 +1,6 @@
 {
   "name": "@ersanyamarya/agentry-cli",
-  "version": "1.0.0-rc.1",
+  "version": "1.0.0",
   "description": "agentry: inspect and manage what a Claude Code session loads (skills, MCP servers, hooks, plugins, CLAUDE.md), with a terminal UI",
   "keywords": [
     "claude-code",

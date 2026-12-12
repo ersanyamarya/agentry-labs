@@ -43,6 +43,19 @@ Setup adds what is missing, backs up each file before it changes it, and records
 - Stop the automatic sync: delete the `agentry-sync.sh` SessionStart entry from `~/.claude/settings.json`. The hook does nothing when `agentry` is not on PATH.
 - Back to 0.9.0: `npm install -g @ersanyamarya/agentry-cli@0.9.0`. The 0.9.0 `setup.sh` has no `--ref`, so to set up from the 0.9.0 sources, use the current script: `curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0`. It clones `v0.9.0`, but it installs agentry 0.9.0 only when the CLIs are not all on PATH already.
 
+## 1.0.0 (2026-12-12)
+
+First stable release. 1.x keeps the commands, flags, exit codes and `--json` shapes written down in "Stability contract (1.0)" in the README. Coming from 0.x: see "Upgrading from 0.x" above (update the CLI first, then re-run the installer).
+
+- Stability contract: stable commands and flags, exit codes 0/1/2, the `version: 1` `--json` documents (`status`, `doctor`, `scan`, `sync`, `shelf status`), `bundles.tsv`, the shelf layout and the settings merge. Snapshot tests fail when a covered `--json` shape changes. `shelf status --json` now carries `version: 1`.
+- `agentry status` with a path that is not a folder exits 2, like `doctor` and `scan` (it exited 1).
+- Pinned installs: `setup.sh install --ref v<semver>` clones that tag and installs that agentry version. An installed agentry at another version is moved to the pin; without `--ref` an installed CLI is left alone.
+- Upgrades: on a re-run, a value setup wrote and you did not edit moves to the repo version (hooks are replaced, not duplicated); a value you edited stays and is reported. Uninstall removes Copilot files setup created once they are empty again, and `setup.sh status` no longer reports a false change after an upgrade.
+- `setup.sh uninstall --dry-run` works through the `curl | bash` one-liner (it failed on the preview step before).
+- Copilot agent sharing is documented as shipped: agents are written to `~/.copilot/agents/<name>.md` as translated files.
+- Releases: tags `v<semver>` publish through GitHub Actions with npm trusted publishing and provenance, after the Linux and macOS test matrices pass. Prereleases go to the `next` tag.
+- CI and tests: the CLI and script tests run on Linux and macOS (bash 3.2 included), a `clean-install` job installs, checks and uninstalls with real npm on a fresh home, and the web tests no longer print jsdom warnings.
+
 ## 1.0.0-rc.1 (2026-12-08)
 
 First 1.0 release candidate, published to the npm `next` tag. Upgrading from 0.x: see "Upgrading from 0.x" above.
