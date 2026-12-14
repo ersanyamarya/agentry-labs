@@ -78,7 +78,7 @@ Skills are not added by setup. When it finishes, pick bundles with `agentry tui`
 
 ### Bundles
 
-`bundles.tsv` tags each component with one topic bundle: `general`, `web`, `flutter`, `flutter-assets`, `mongodb` or `video`. A bundle is a topic, never a scope: pick all projects or this project when you load it (`agentry shelf on <bundle> [--global]`, or the scope in the UI). `node scripts/check-bundles.mjs` checks the file, and CI runs it.
+`bundles.tsv` tags each component with one topic bundle: `general`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video` or `linkedin`. A bundle is a topic, never a scope: pick all projects or this project when you load it (`agentry shelf on <bundle> [--global]`, or the scope in the UI). `node scripts/check-bundles.mjs` checks the file, and CI runs it.
 
 ### Manual copy
 
@@ -144,8 +144,14 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 | `run-fallow` | Run the `fallow` CLI on any JavaScript/TypeScript project to find dead code, unused dependencies, duplication, complexity hotspots, and security candidates, then report c |
 | `skill-architect` | Create, improve, or review Claude Code skills so they are portable, token-efficient, and spec-compliant, with scripts doing the exact work and the model doing the judgmen |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |
-| `write-linkedin-post` | Write one concise LinkedIn post about anything (launch, article, lesson, milestone, opinion) with a bold opener, three bullets, inline hashtags, and a script-checked format. |
 | `write-project-readme` | Draft or refresh a project README from Product.md, Brand.md, and the repository structure. |
+
+**`linkedin`** (LinkedIn profile and posts; needs `humanize-and-unslop` from `general`):
+
+| Skill | Description |
+|-------|-------------|
+| `optimize-linkedin-profile` | Audit a LinkedIn profile against a nine-section scorecard (photo, banner, headline, About, Featured, Experience, Skills, custom URL, recommendations) and rewrite the weak sections, with every rewrite run through `humanize-and-unslop`. |
+| `write-linkedin-post` | Write one concise LinkedIn post about anything (launch, article, lesson, milestone, opinion) with a bold opener, three bullets, inline hashtags, and a script-checked format. |
 
 **`flutter`** (Flutter and Dart projects):
 

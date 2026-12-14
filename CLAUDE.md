@@ -36,7 +36,7 @@ Remember, before writing any code:
 ├── rules/               # context7, trail (setup installs each as a user-level rule, and mirrors it to ~/.copilot/instructions)
 ├── global/              # settings.fragment.json (env, hooks, status line, attribution), mcp.json and helpers/ (trail-autobuild.sh, agentry-sync.sh: a SessionStart hook that runs `agentry sync --quiet` in the background under a lock), applied by the `config` part of setup.sh through scripts/apply-global.mjs (trail and context-mode wire themselves); global/copilot/ holds the Copilot settings fragment, MCP entry and trail hook; OpenCode uses global/mcp.json and rules/, with no global/opencode/ folder
 ├── docs/decisions.md    # One decision log kept from implemented plans (the plans themselves are deleted; see git history)
-├── bundles.tsv          # tags each component with one of five topic bundles: general, web, flutter, flutter-assets, mongodb
+├── bundles.tsv          # tags each component with one of seven topic bundles: general, web, flutter, flutter-assets, mongodb, video, linkedin
 ├── scripts/             # setup.sh (parts: agentry, trail, context-mode, config; config wires Claude plus each detected agent, Copilot and OpenCode, and context-mode for copilot-cli when both CLIs exist; context-mode needs Node 24.15+), setup-manifest.mjs, check-bundles.mjs, utils.sh, apply-global.mjs, lib/opencode-global.mjs (the OpenCode step, behind apply-global.mjs --opencode), skill-drift.mjs, test/, image-gen-tools/ (README cover generator)
 ├── cli/                 # agentry CLI and Ink terminal UI, in TypeScript (src/bin; npm workspaces packages/core, packages/tui and packages/web; design docs in cli/docs; every enable and disable also updates Copilot and OpenCode). See cli/README.md and cli/CLAUDE.md
 ├── .github/             # CI (validates every skill) and assets/cover.jpg
@@ -112,6 +112,7 @@ claude -p "/image-artifact-setup"
 | `lighthouse-audit` | web |
 | `mongodb-data-modeling` | mongodb |
 | `mongoose-schema-docs` | mongodb |
+| `optimize-linkedin-profile` | linkedin |
 | `phased-plan` | general |
 | `release` | general |
 | `run-fallow` | web |
@@ -119,7 +120,7 @@ claude -p "/image-artifact-setup"
 | `skill-architect` | general |
 | `sync-docs-from-diff` | general |
 | `theme-hardcoding-audit` | flutter |
-| `write-linkedin-post` | general |
+| `write-linkedin-post` | linkedin |
 | `write-project-readme` | general |
 
 Each skill's bundle is set in `bundles.tsv`; the README lists them all. Every bundle is a library bundle in `~/.claude/skill-shelf/<bundle>/`, linked in with `agentry shelf on <bundle> [--global]`.
@@ -136,7 +137,7 @@ Each skill's bundle is set in `bundles.tsv`; the README lists them all. Every bu
 
 
 ### Bundles
-Skills that assume gentlemans-stack layers or generators belong in that repo, not here. Every new skill, rule, agent or claude-md file gets exactly one line in `bundles.tsv` with one of six topics: `general`, `web`, `flutter`, `flutter-assets`, `mongodb`, or `video`. `node scripts/check-bundles.mjs` checks it, and CI runs it. A bundle is a topic, never a scope.
+Skills that assume gentlemans-stack layers or generators belong in that repo, not here. Every new skill, rule, agent or claude-md file gets exactly one line in `bundles.tsv` with one of seven topics: `general`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video`, or `linkedin`. `node scripts/check-bundles.mjs` checks it, and CI runs it. A bundle is a topic, never a scope.
 
 **Note on agent sharing:** `agentry sync` shares Claude user agents with both Copilot (`~/.copilot/agents/<name>.md`) and OpenCode as translated files (`copilot-agents.ts`, `opencode-agents.ts`); see `cli/CLAUDE.md`.
 

@@ -1,0 +1,25 @@
+{
+  "skill_name": "optimize-linkedin-profile",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "optimize my LinkedIn profile",
+      "expected_output": "Returns a scorecard with all 9 components rated PASS/NEEDS_WORK, optimized headline following the formula, rewritten About section with 7-step structure, and improved experience bullets with action+verb+metric pattern. Total word count under limits. All text cleaned by humanize-and-unslop."
+    },
+    {
+      "id": 2,
+      "prompt": "audit my headline",
+      "expected_output": "Analyzes current headline against formula, scores it PASS/NEEDS_WORK, shows character count vs 220 limit, and provides optimized rewrite."
+    },
+    {
+      "id": 3,
+      "prompt": "rewrite my About section",
+      "expected_output": "Puts About text into 7-step structure with 265-char mobile hook, runs through humanize-and-unslop, and provides word count."
+    },
+    {
+      "id": 4,
+      "prompt": "LinkedIn profile review",
+      "expected_output": "Full 9-component scorecard with detailed feedback, gap analysis, and prioritized improvement recommendations."
+    }
+  ]
+}
