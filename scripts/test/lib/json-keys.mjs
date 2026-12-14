@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Checks a real `agentry <cmd> --json` output against the shape committed in cli/src/test/__snapshots__/
-// json-contract.test.ts.snap (phase 1 of docs/release-1.0-plan.md). Prints one line per problem, nothing when it holds.
+// json-contract.test.ts.snap. Prints one line per problem, nothing when it holds.
 //
 // Usage: node scripts/test/lib/json-keys.mjs <snap file> "<snapshot title>" <json file>
 //   e.g. ... json-contract.test.ts.snap "status --json" status.json
