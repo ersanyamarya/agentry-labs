@@ -30,6 +30,12 @@
       "prompt": "Also make the App Store 1024 and Play 512 listing icons.",
       "expected_output": "Does not generate listing icons itself. Says image-gen-tools owns them and points to `pnpm nx run image-gen-tools:store -- --app=<name>` (flutter-store-assets skill), which renders them from assets/icon/.",
       "files": []
+    },
+    {
+      "id": "stack-project-brand-tool",
+      "prompt": "Regenerate the Flutter launcher icons for this project. It has tools/image-gen-tools and docs/brand/mark.svg.",
+      "expected_output": "Runs inspect-project, then notices tools/image-gen-tools/brand.ts and uses stack mode. Does not copy or run the skill's generator. Checks docs/brand/mark.svg with check-svg, writes only brand-icons.config.json next to the app's brand.config.json (themeSource is ui-libs/design-tokens/src/tokens.json, recolor maps #000000 to mark and #FF0000 to accent), passes check-config, runs pnpm brand from the repo root, passes check-config --outputs, and reports that nothing was committed.",
+      "files": []
     }
   ]
 }
