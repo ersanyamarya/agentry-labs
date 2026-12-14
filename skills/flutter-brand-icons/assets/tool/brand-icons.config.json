@@ -12,6 +12,7 @@
   "tinted": "#999898",
   "background": { "light": "#RRGGBB", "dark": "#RRGGBB" },
   "platforms": { "android": true, "ios": true, "web": true, "macos": false, "windows": false },
+  "desktopTile": false,
   "androidAdaptiveInset": 16,
   "splash": { "fullscreen": false, "brandingBottomPadding": 24 }
 }

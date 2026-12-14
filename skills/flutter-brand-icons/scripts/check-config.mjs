@@ -76,6 +76,7 @@ if (errors.length === 0) {
 for (const [p, on] of Object.entries(config.platforms ?? {})) {
   if (on && !fs.existsSync(path.join(root, p))) warnings.push(`platforms.${p} is on but ${p}/ does not exist.`);
 }
+if (config.desktopTile && !['web', 'windows', 'macos'].some((p) => config.platforms?.[p])) warnings.push('desktopTile is on but web, windows and macos are all off, so no desktop.png is made.');
 if (config.platforms?.linux) warnings.push('flutter_launcher_icons does not generate Linux icons.');
 
 // PNG IHDR: width/height at 16/20, color type at 25 (4 and 6 carry alpha; 3 may via tRNS).
@@ -100,6 +101,7 @@ if (values.outputs && errors.length === 0) {
   for (const f of ['light', 'dark', 'tinted', 'ios_splash_light', 'ios_splash_dark', 'android12_light', 'android12_dark']) {
     expect(`${out}/${f}.png`, { width: 1152, height: 1152, alpha: true });
   }
+  if (config.desktopTile && ['web', 'windows', 'macos'].some((p) => config.platforms[p])) expect(`${out}/desktop.png`, { width: 1024, height: 1024, alpha: true });
   if (config.wordmark) for (const f of ['branding_light', 'branding_dark']) expect(`${out}/${f}.png`, { width: 800, height: 320 });
   if (config.platforms.ios) {
     const set = path.join(root, 'ios/Runner/Assets.xcassets/AppIcon.appiconset');

@@ -43,6 +43,7 @@ Turns one logo SVG into the Android, iOS, web, macOS, and Windows launcher icons
      - `projectRoot` is relative to the tool folder.
      - `themeSource` lists the files from step 3.
      - Set `platforms` from the report.
+     - Set `desktopTile` to `true` when `web`, `windows` or `macos` is on: those platforms draw the icon as given, with no background or mask, so the generator makes `desktop.png`, a rounded tile in `background.light` with the mark in it. Without it they get the transparent icon. When an existing YAML points those platforms at its own tile image, say that `desktopTile` replaces it and ask first.
      - Set `wordmark` when one was saved. With no wordmark SVG but existing branding PNGs in `existingIconAssets`, set `brandingImages` to `{ "light": ..., "dark": ... }` so the splash keeps them.
      - Carry over `androidAdaptiveInset`, `fullscreen`, and `brandingBottomPadding` from any existing YAML.
    - Ask once, listing everything that changes, before:
