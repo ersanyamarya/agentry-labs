@@ -7,13 +7,15 @@
 // ${...} in command or url (OpenCode expands neither), refuses the whole run: only {env:VAR} references are written.
 // A server entry still equal to a value the install manifest recorded (setup's, unedited) moves to the repo version.
 // Instructions entries are paths and only ever added.
+// Plugins: each global/opencode/plugins/*.mjs is copied to <oc>/plugins/. A new file, or one an earlier setup wrote and nobody
+// edited since (its sha256 is in the manifest), is written (the old one kept as .bak); any other file there is left with a warning.
 // Remove (removeOpenCode): takes out only what the manifest's opencode part recorded and is still unchanged, then the
 // containers (and the file) that install created, once empty.
 // The spec is cli/docs/opencode-support.md ("MCP: the real translation", "Security rules").
 
-import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, join, resolve } from "node:path";
-import { loadManifestPart, readJson, recordedPart, recordedValues, stable, writeBackupSet } from "./global-common.mjs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, renameSync, rmdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { basename, dirname, join, resolve, sep } from "node:path";
+import { loadManifestPart, readJson, recordedPart, recordedValues, sha256, stable, writeBackupSet } from "./global-common.mjs";
 import { addToArray, deleteObjectPath, parseJsonc, removeFromArray, setObjectPath } from "./jsonc-edit.mjs";
 
 export const opencodeDirFor = (home, homeGiven) => (!homeGiven && process.env.XDG_CONFIG_HOME ? join(resolve(process.env.XDG_CONFIG_HOME), "opencode") : join(home, ".config", "opencode"));
@@ -237,7 +239,7 @@ function writeAtomic(path, text) {
 	renameSync(tmp, path);
 }
 
-const EMPTY_REPORT = { opencodeDir: null, configFile: null, fileCreated: false, shape: null, mcp: [], instructions: [], created: [] };
+const EMPTY_REPORT = { opencodeDir: null, configFile: null, fileCreated: false, shape: null, mcp: [], instructions: [], created: [], files: [] };
 
 export function applyOpenCode({ write, home, opencodeDir, configDir, root, reportPath }) {
 	const saveReport = (value) => {
@@ -278,7 +280,7 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 	const actions = [];
 	const warnings = [];
 	const vars = [];
-	const report = { opencodeDir, configFile, fileCreated: !read.exists, shape: detectShape(read.json), mcp: [], mcpValues: [], instructions: [], created: [] };
+	const report = { opencodeDir, configFile, fileCreated: !read.exists, shape: detectShape(read.json), mcp: [], mcpValues: [], instructions: [], created: [], files: [] };
 	// What an earlier setup recorded: an entry still equal to a recorded value is setup's and moves to the repo version.
 	const earlier = recordedPart(configDir, "opencode");
 	const earlierMcp = recordedValues(earlier.mcpValues, "name");
@@ -349,6 +351,32 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 		return fail(`cannot edit ${configFile}: ${error.message}. Nothing was written.`);
 	}
 
+	const earlierShas = new Map();
+	for (const f of Array.isArray(earlier.files) ? earlier.files : []) {
+		if (f && typeof f.path === "string" && typeof f.sha256 === "string") earlierShas.set(f.path, [...(earlierShas.get(f.path) ?? []), f.sha256]);
+	}
+	const pluginsDir = join(root, "global", "opencode", "plugins");
+	const newFiles = [];
+	for (const name of existsSync(pluginsDir) ? readdirSync(pluginsDir).sort() : []) {
+		const source = join(pluginsDir, name);
+		if (!name.endsWith(".mjs") || !statSync(source).isFile()) continue;
+		const target = join(opencodeDir, "plugins", name);
+		const content = readFileSync(source);
+		if (existsSync(target)) {
+			const current = statSync(target).isFile() ? readFileSync(target) : null;
+			if (current?.equals(content)) continue;
+			if (current && (earlierShas.get(target) ?? []).includes(sha256(current))) {
+				newFiles.push({ target, content, replace: true });
+				actions.push(`plugins/${name}: update to the repo version (backup kept)`);
+				report.files.push({ path: target, sha256: sha256(content), replaced: true });
+			} else warnings.push(`plugins/${name}: differs from the setup copy; left as is`);
+			continue;
+		}
+		newFiles.push({ target, content });
+		actions.push(`plugins/${name}: add`);
+		report.files.push({ path: target, sha256: sha256(content) });
+	}
+
 	console.log(`Target home: ${home}`);
 	console.log(`OpenCode dir: ${opencodeDir}`);
 	for (const line of actions) console.log(`- ${line}`);
@@ -361,9 +389,17 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 		const now = readConfig(configFile);
 		if (now.error) return fail(now.error);
 		if (now.text !== read.text || now.exists !== read.exists) return fail(`${configFile} changed while setup was planning; re-run. Nothing was written.`);
-		const backupDir = read.exists ? writeBackupSet(configDir, [configFile]) : undefined;
-		writeAtomic(configFile, text);
-		console.log(backupDir ? `Written. Backup saved in ${backupDir}` : `Written. Created ${configFile}`);
+		const configChanged = text !== read.text || !read.exists;
+		const backupDir = read.exists && configChanged ? writeBackupSet(configDir, [configFile]) : undefined;
+		if (configChanged) writeAtomic(configFile, text);
+		const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+		for (const { target, content, replace } of newFiles) {
+			mkdirSync(dirname(target), { recursive: true });
+			if (replace) copyFileSync(target, `${target}.bak-${stamp}`);
+			writeFileSync(target, content);
+		}
+		if (configChanged) console.log(backupDir ? `Written. Backup saved in ${backupDir}` : `Written. Created ${configFile}`);
+		else console.log("Written.");
 		console.log("restart the OpenCode service to apply: opencode service restart");
 		for (const name of [...new Set(vars)]) console.log(`export ${name}=...`);
 	} else if (!write && actions.length > 0) {
@@ -371,7 +407,7 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 	}
 
 	// With nothing written, only the values recorded for entries an earlier setup wrote (backfill) are kept.
-	saveReport(write && actions.length > 0 ? report : { ...report, fileCreated: false, mcp: [], mcpValues: write ? report.mcpValues : [], instructions: [], created: [], ...(write ? {} : { dryRun: true }) });
+	saveReport(write && actions.length > 0 ? report : { ...report, fileCreated: false, mcp: [], mcpValues: write ? report.mcpValues : [], instructions: [], created: [], files: [], ...(write ? {} : { dryRun: true }) });
 	return 0;
 }
 
@@ -462,6 +498,24 @@ export function removeOpenCode({ write, home, opencodeDir, configDir, root, mani
 	} catch (error) {
 		return fail(`cannot edit ${configFile}: ${error.message}. Nothing was written.`);
 	}
+
+	// Plugin files: removed only inside <oc> and while the content still matches a recorded sha256. Never a .bak-* file.
+	const filesToDelete = [];
+	const recordedShas = new Map();
+	for (const f of Array.isArray(part.files) ? part.files : []) {
+		if (f && typeof f.path === "string" && typeof f.sha256 === "string") recordedShas.set(f.path, [...(recordedShas.get(f.path) ?? []), f.sha256]);
+	}
+	for (const [path, sums] of recordedShas) {
+		if (/\.bak-/.test(path)) kept.push(`${path} is a backup file`);
+		else if (!resolve(path).startsWith(opencodeDir + sep)) kept.push(`${path} is outside ${opencodeDir}`);
+		else if (!existsSync(path)) gone.push(path);
+		else if (!statSync(path).isFile()) kept.push(`${path} is not a file`);
+		else if (!sums.includes(sha256(readFileSync(path)))) kept.push(`${path} was edited`);
+		else {
+			filesToDelete.push(path);
+			removed.push(`remove ${path}`);
+		}
+	}
 	const deleteFile = part.fileCreated === true && read.exists && removed.length > 0 && isObject(json) && Object.keys(json).length === 0;
 	if (deleteFile) removed.push(`remove ${configFile} (setup created it and it is now empty)`);
 
@@ -483,9 +537,16 @@ export function removeOpenCode({ write, home, opencodeDir, configDir, root, mani
 	const now = readConfig(configFile);
 	if (now.error) return fail(now.error);
 	if (now.text !== read.text) return fail(`${configFile} changed while setup was planning; re-run. Nothing was written.`);
-	const backupDir = writeBackupSet(configDir, [configFile]);
+	const backupDir = writeBackupSet(configDir, [...(read.exists ? [configFile] : []), ...filesToDelete]);
 	if (deleteFile) unlinkSync(configFile);
-	else writeAtomic(configFile, text);
+	else if (read.exists && text !== read.text) writeAtomic(configFile, text);
+	for (const path of filesToDelete) unlinkSync(path);
+	for (const dir of new Set(filesToDelete.map((p) => dirname(resolve(p))))) {
+		if (dir === opencodeDir) continue;
+		try {
+			rmdirSync(dir);
+		} catch {}
+	}
 	console.log(`Removed. Backup saved in ${backupDir}`);
 	console.log("restart the OpenCode service to apply: opencode service restart");
 	return 0;
