@@ -43,7 +43,7 @@ afterEach(() => ui?.stop());
 
 describe("Catalog tab", () => {
   test("says it is not fetched, then f fetches and lists the skills by bundle", async () => {
-    await ui.press("7");
+    await ui.press("6");
     await ui.until(/catalog not fetched/);
     assert.match(ui.frame()!, /f fetch\b/);
     await ui.press("f");
@@ -53,7 +53,7 @@ describe("Catalog tab", () => {
   });
 
   test("a previews and y adds the skill to the library, not loaded; it then shows where it is", async () => {
-    await ui.press("7", "f");
+    await ui.press("6", "f");
     await ui.until(/web bundle/);
     await ui.moveTo(/^>\s+\S\s+alpha/);
     await ui.press("a");
@@ -71,8 +71,8 @@ describe("Catalog tab", () => {
     await ui.until(/alpha\s+~\d+\s+● library\/web/);
   });
 
-  test("the retired keys i and o show one notice naming a, and the footer offers a", async () => {
-    await ui.press("7", "f");
+  test("the retired i shows one notice naming a, and the footer offers a", async () => {
+    await ui.press("6", "f");
     await ui.until(/web bundle/);
     await ui.moveTo(/^>\s+\S\s+alpha/);
     await ui.until(/\ba add/);
@@ -84,7 +84,7 @@ describe("Catalog tab", () => {
   });
 
   test("x on an installed skill previews, y deletes it and keeps a copy", async () => {
-    await ui.press("7", "f");
+    await ui.press("6", "f");
     await ui.until(/web bundle/);
     await ui.moveTo(/^>\s+\S\s+alpha/);
     await ui.press("a");

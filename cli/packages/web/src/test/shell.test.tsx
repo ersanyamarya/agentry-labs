@@ -62,7 +62,6 @@ describe("the sidebar", () => {
       "Skills",
       "MCP",
       "Hooks",
-      "Plugins",
       "Rules",
       "Discover",
       "Catalog",

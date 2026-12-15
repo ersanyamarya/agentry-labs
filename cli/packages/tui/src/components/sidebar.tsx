@@ -15,7 +15,7 @@ const { sidebar: T } = messages();
 export const SIDEBAR_GROUPS = [
   {
     label: T.groups.library,
-    items: ["Skills", "MCP", "Hooks", "Plugins", "Rules", "Agents"],
+    items: ["Skills", "MCP", "Hooks", "Rules", "Agents"],
   },
   { label: T.groups.discover, items: ["Catalog"] },
   { label: T.groups.health, items: ["Doctor", "Backups"] },

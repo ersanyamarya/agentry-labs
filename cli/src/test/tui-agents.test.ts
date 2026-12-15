@@ -34,7 +34,7 @@ describe("Agents tab", () => {
     );
     await ui.ready();
     assert.match(stripAnsi(ui.rail()), /Agents\s+2/);
-    await ui.press("6");
+    await ui.press("5");
     await ui.until(/reviewer\s+~\d+\s+sonnet/);
     const frame = stripAnsi(ui.frame()!);
     assert.match(frame, /All projects/);
@@ -52,7 +52,7 @@ describe("Agents tab", () => {
   test("with no agents it says where to add one", async () => {
     ui = createUi();
     await ui.ready();
-    await ui.press("6");
+    await ui.press("5");
     await ui.until(/\(no agents\)/);
   });
 });

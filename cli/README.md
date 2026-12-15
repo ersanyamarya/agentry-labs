@@ -315,7 +315,7 @@ with `--dry-run`, `--json` without `--yes` or `--dry-run`, `--quiet` with `--jso
 
 ### agentry ui
 
-`agentry ui` serves a local web UI for the same things the terminal UI does: Skills, MCP, Hooks, Plugins, Rules, Agents, Catalog, Doctor and Backups, in a sidebar with the same three sections. Run it from the project folder:
+`agentry ui` serves a local web UI for the same things the terminal UI does: Skills, MCP, Hooks, Rules, Agents, Catalog, Doctor and Backups, in a sidebar with the same three sections. Run it from the project folder:
 
 ```bash
 agentry ui                       # picks a free port, prints a URL with a one-time token, opens your browser
@@ -332,13 +332,12 @@ Every change goes through the same backup-first functions as the terminal UI. A 
 
 Start it from the project folder with `agentry tui`, or type a bare `agentry` in a terminal. It needs a terminal: without one it prints a message and exits `2`. The `p` picker switches to another repo (current repo, recent repos, then repos under the scan roots).
 
-- **Sidebar:** a left rail with three sections: Setup (Skills, MCP, Hooks, Plugins, Rules, Agents), Discover (Catalog) and Health (Doctor, Backups), each with its count. The rail also holds the project path, the skill-description tokens every session pays, and the problems found. It is 22 columns wide from 90 columns, 16 from 70, and below that a one-line section header replaces it. `tab` moves the keys between the rail and the list: on the rail, `↑`/`↓` pick a section and `enter` goes back to the list. A details pane beside the list shows the selected row; the footer lists only the keys that work on the selected row, then `tab sidebar` and `? help` on the right; every other key is in help.
+- **Sidebar:** a left rail with three sections: Setup (Skills, MCP, Hooks, Rules, Agents), Discover (Catalog) and Health (Doctor, Backups), each with its count. The rail also holds the project path, the skill-description tokens every session pays, and the problems found. It is 22 columns wide from 90 columns, 16 from 70, and below that a one-line section header replaces it. `tab` moves the keys between the rail and the list: on the rail, `↑`/`↓` pick a section and `enter` goes back to the list. A details pane beside the list shows the selected row; the footer lists only the keys that work on the selected row, then `tab sidebar` and `? help` on the right; every other key is in help.
 - **Copying:** on any preview or result, `c` copies its text (refusals and errors included) to the system clipboard (`pbcopy`, `clip`, `wl-copy` or `xclip`; otherwise the terminal's OSC 52 escape).
 - **Changes it can make** (all except loading and unloading a skill are previewed first and wait for `y`):
   - **Skills, loading:** each Skills row has two state columns, **This project** and **All projects**, each `● loaded`, `○ not loaded` or `◐ partial`. `space` loads or unloads the selected skill for this project, `g` for all projects. Same as `agentry shelf on|off [--global]`.
   - **Skills, moving:** `m` opens a short menu for the row: All projects (`~/.claude/skills`), This project only, or the Library. Moving into the Library asks for a bundle (`↑/↓` and `enter`, or `n` to type a new name); the skill then sits there, not loaded, until `space`. `y` runs the move; both refuse to overwrite and refuse a skill that is still linked. Same as `agentry shelf shelve|unshelve|promote|demote`. The retired `s`, `a`, `o` and `u` keys show a notice that names `m`.
-  - **Plugins, add:** `a` on the Plugins tab asks for `name@marketplace` (the marketplace must already be added to claude), then a scope, and previews the `claude plugin install` command and the settings file it backs up; `x` previews `claude plugin uninstall` (a scope pick when it is installed at several). Same as `agentry plugin install|uninstall`. `fix --undo` restores the settings file only; the cache and `installed_plugins.json` stay as claude left them.
-  - **Plugins:** `space` on a plugin row (Plugins tab) or a `plugin:*` row (Skills tab) previews the `enabledPlugins` edit as a diff; `y` writes it with a backup. Same as `agentry plugin enable|disable`, and `agentry fix --undo` restores it. It applies to new sessions only.
+  - **Plugins:** `space` on a `plugin:*` row (Skills tab) previews the `enabledPlugins` edit as a diff; `y` writes it with a backup. Same as `agentry plugin enable|disable`, and `agentry fix --undo` restores it. It applies to new sessions only. Installing and uninstalling plugins is a CLI command (`agentry plugin install|uninstall`), not a TUI key.
   - **Doctor:** `enter` previews a fix as a diff. `y` applies it through the same engine as the CLI, with a backup first. `u` previews undoing the last fix set, and `y` restores it.
   - **MCP:** `space` on a server for all projects previews turning it off (its config is saved, then `claude mcp remove --scope user` runs, with a backup of `~/.claude.json`); turned-off servers stay in the list as `○ off`, and `space` adds them back with `claude mcp add-json`. Same as `agentry mcp disable|enable <name>`, `agentry mcp list-parked`. The saved configs live in `~/.claude/agentry/parked-mcp.json` (mode 0600), with their secrets, exactly as exposed as `~/.claude.json`. Plugin, project `.mcp.json` and desktop servers say who manages them instead.
   - **MCP, add and edit:** `a` opens an add form (name, command or url, env or headers, all projects or this project) ending in a masked preview; `y` runs `claude mcp add-json` (all projects) or edits `.mcp.json` (this project). Typed env and header values show as `****`. `s` on a server for all projects edits its env (`KEY=VALUE` sets, `-KEY` removes) and args (replaces them), as a text edit of `~/.claude.json`. Same as `agentry mcp add|set`; the form splits on spaces, so arguments with spaces need the CLI.
@@ -377,7 +376,6 @@ Per tab (the footer shows the keys that apply to the selected row):
 | Skills | `space` load or unload here · `g` load or unload for all projects · `m` move (all projects, this project only, or the Library) · `x` remove (copy kept) · `X` delete (no copy) · `enter` expand a bundle, show details |
 | MCP | `a` add a server (all projects or this project) · `space` turn off (saved) or add back · `s` edit env and args of a server for all projects · `x` remove (undo: `agentry fix --undo`) |
 | Hooks | `space` turn off (saved) or on again · `x` remove (undo: `agentry fix --undo`) |
-| Plugins | `a` install · `space` on or off (new sessions) · `x` uninstall |
 | Rules | `e` open · `x` remove the file (copy kept) · `X` delete (no copy) |
 | Agents | `e` open the file (read only) |
 | Catalog | `f` fetch the catalog · `a` add (agents and MCP servers ask all projects or this project) · `u` update an outdated item · `x` remove an added item (copy kept) · `X` delete (no copy) |
@@ -399,7 +397,6 @@ SETUP                │ ▸ flutter-assets                                     
 › Skills          24 │ ▸ general                                                   0 skills      ~0          ○             ○
   MCP              4 │ ▸ video                                                     28 skills  ~3001          ○             ○
   Hooks            0 │ ▸ web-audit                                                 1 skills    ~135          ○             ○
-  Plugins          5 │
   Rules            6 │All projects skills
   Agents           2 │
                      │   humanize-and-unslop                                                    ~44                       ●

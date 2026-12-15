@@ -19,7 +19,6 @@ describe("navigation", () => {
       "Skills",
       "MCP",
       "Hooks",
-      "Plugins",
       "Rules",
       "Agents",
       "Catalog",
@@ -32,7 +31,7 @@ describe("navigation", () => {
     await ui.until(/server: demo/);
     await ui.press(KEYS.left);
     await ui.until(/Library\s+Skills/);
-    await ui.press("8");
+    await ui.press("7");
     await ui.until(/warnings?, \d+ info|errors, \d+ warnings/);
     assert.match(ui.frame()!, /\[fake-bad\]/);
   });
@@ -174,7 +173,7 @@ describe("doctor tab: fix and undo", () => {
   beforeEach(async () => {
     ui = createUi();
     await ui.ready();
-    await ui.press("8");
+    await ui.press("7");
     await ui.until(/\[fake-bad\]/);
   });
 
@@ -257,14 +256,14 @@ describe("help per tab", () => {
   test("Catalog and Backups help list their own keys and no Skills-only ones", async () => {
     ui = createUi();
     await ui.ready();
-    await ui.press("7");
+    await ui.press("6");
     await ui.press("?");
     await ui.until(/Keys \(\? or esc to close\)/);
     assert.match(ui.frame()!, /f {12}fetch the latest catalog/);
     assert.doesNotMatch(ui.frame()!, /move: all projects/);
     assert.doesNotMatch(ui.frame()!, /delete the backups 30\+ days old/);
     await ui.press("?");
-    await ui.press("9");
+    await ui.press("8");
     await ui.press("?");
     await ui.until(/d {12}delete the backups 30\+ days old/);
     assert.doesNotMatch(ui.frame()!, /fetch the latest catalog/);

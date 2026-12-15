@@ -220,25 +220,6 @@ export const createStatus = (
       out(`    ${tilde(hook.source)}`);
     }
 
-    out(`\nPlugins: ${plugins.items.length}`);
-    for (const plugin of plugins.items) {
-      const where = plugin.installs
-        .map(
-          (install) =>
-            `${install.scope}${install.projectPath ? ` ${tilde(install.projectPath)}` : ""}${install.appliesHere ? "" : " (other project)"}`
-        )
-        .join(", ");
-      out(
-        `  ${plugin.id}  ${plugin.version ?? ""}  [${plugin.state}]  ${where || "not installed"}`
-      );
-      out(`    ${tilde(plugin.installPath ?? plugin.enabledBy.source)}`);
-    }
-    if (plugins.marketplaces.length > 0) {
-      out(
-        `  Marketplaces: ${plugins.marketplaces.map((market) => `${market.name} (${market.source})`).join(", ")}`
-      );
-    }
-
     const { copilot } = data;
     if (copilot) {
       const names = (items: { name: string }[]): string =>

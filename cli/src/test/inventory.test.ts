@@ -441,7 +441,7 @@ describe("status", () => {
     assert.ok(!lines.join("\n").includes("supersecretvalue"));
   });
 
-  test("human output groups Skills, MCP servers, Hooks and Plugins and says what is not measured; errors for a missing folder", () => {
+  test("human output groups Skills, MCP servers, Hooks and says what is not measured; errors for a missing folder", () => {
     const lines: string[] = [];
     const errors: string[] = [];
     const status = createStatus(paths(), {
@@ -455,7 +455,6 @@ describe("status", () => {
       "Skills:",
       "MCP servers:",
       "Hooks:",
-      "Plugins:",
       "Not measured: MCP tool lists, hook output",
     ]) {
       assert.ok(text.includes(heading), heading);

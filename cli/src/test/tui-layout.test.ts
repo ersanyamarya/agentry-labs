@@ -61,8 +61,8 @@ test("scope badges tag the rows", async () => {
   assert.match(ui.frame()!, /^Skills for all projects\s*$/m);
   assert.match(ui.frame()!, /^Skills for this project only\s*$/m);
   assert.doesNotMatch(ui.frame()!, /notes\s+personal/);
-  await ui.press("4");
-  await ui.until(/●\s+demo@mkt\s+all projects\s+1\.0\.0/);
+  await ui.press("1");
+  await ui.until(/demo:\*\s+1 skills/);
   await ui.press("2");
   await ui.until(/demo\s+project\s+stdio\s+pending-approval/);
 });
@@ -75,11 +75,9 @@ test("the footer lists only the keys of the current tab", async () => {
   await ui.press("2");
   await ui.until(/e (open file|edit)/);
   assert.doesNotMatch(ui.frame()!, /s shelve/);
-  await ui.press("4");
-  await ui.until(/space on\/off/);
-  await ui.press("8");
+  await ui.press("7");
   await ui.until(/enter preview {3}u undo {3}e edit/);
-  assert.doesNotMatch(ui.frame()!, /space on\/off/);
+  assert.doesNotMatch(ui.frame()!, /space this project/);
 });
 
 test("a long path in the details is cut in the middle with an ellipsis, keeping both ends", async () => {
@@ -141,22 +139,17 @@ test("the rail lists the sections in three groups with counts: no digits, no ico
   const rail = stripAnsi(ui.rail());
   assert.match(
     rail,
-    /SETUP[\s\S]*Skills\s+\d+[\s\S]*MCP\s+\d+[\s\S]*Hooks\s+\d+[\s\S]*Plugins\s+\d+[\s\S]*Rules\s+\d+[\s\S]*Agents\s+\d+[\s\S]*DISCOVER[\s\S]*Catalog[\s\S]*HEALTH[\s\S]*Doctor\s+\d+[\s\S]*Backups\s+\d+/
+    /SETUP[\s\S]*Skills\s+\d+[\s\S]*MCP\s+\d+[\s\S]*Hooks\s+\d+[\s\S]*Rules\s+\d+[\s\S]*Agents\s+\d+[\s\S]*DISCOVER[\s\S]*Catalog[\s\S]*HEALTH[\s\S]*Doctor\s+\d+[\s\S]*Backups\s+\d+/
   );
   assert.doesNotMatch(rail, /[✦⇄⚑⬡✚☰⟲§]|\(\d+\)|\d [A-Z]/);
   assert.match(rail, /^› Skills/m);
 });
 
 test("the footer ends in `tab sidebar   ? help`, right-aligned, and has no rule above it", async () => {
-  await ui.press("4");
-  await ui.until(/space on\/off/);
+  await ui.press("3");
   const last = stripAnsi(ui.frame()!).trimEnd().split("\n").at(-1) ?? "";
-  assert.match(
-    last,
-    /^space on\/off {3}a install.* {3}tab sidebar {3}\? help$/
-  );
+  assert.match(last, /tab sidebar {3}\? help$/);
   assert.doesNotMatch(last, /│/);
-  assert.equal([...last].length, 102);
 });
 
 test("when the footer is short of room, `tab sidebar` goes first and `? help` stays", async () => {

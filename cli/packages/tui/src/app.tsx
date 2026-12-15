@@ -31,19 +31,27 @@ import { iconMode, iconsFor } from "./icons.js";
 import { layoutFor, STACKED_DETAILS_LINES } from "./layout.js";
 import type { createRecents } from "./recents.js";
 import {
+  BACKUPS_KEYS,
   DOCTOR_KEYS,
   hookKeys,
   hookRows,
   mcpKeys,
   mcpRows,
-  pluginKeys,
-  pluginRows,
 } from "./rows.js";
 import { colorEnabled, ThemeContext } from "./theme.js";
 import type { Api, Data, KeyHint, Lock } from "./types.js";
 
 // Skills and MCP report the keys of their selected row (setKeys); the others use a fixed list.
-const TAB_KEYS: KeyHint[][] = [[], [], [], [], [], [], [], DOCTOR_KEYS, []];
+const TAB_KEYS: KeyHint[][] = [
+  [],
+  [],
+  [],
+  [],
+  [],
+  [],
+  DOCTOR_KEYS,
+  BACKUPS_KEYS,
+];
 
 // `size` ({ cols, rows }) overrides the terminal size, for tests.
 export interface AppProps {
@@ -208,7 +216,6 @@ export const App = ({
         Skills: data.status.skills.items.length,
         MCP: data.status.mcp.servers.length,
         Hooks: data.status.hooks.items.length,
-        Plugins: data.status.plugins.items.length,
         Rules: data.rules.length,
         Agents: data.agents.length,
         ...(data.catalog.fetched && { Catalog: data.catalog.entries.length }),
@@ -259,24 +266,15 @@ export const App = ({
           setKeys={keysFor(2)}
         />,
         // biome-ignore lint/correctness/useJsxKeyInIterable: fixed-length tuple of tabs, not a dynamic list
-        <InventoryTab
-          {...shared}
-          active={isActive(3)}
-          canInstall={true}
-          makeRows={pluginRows}
-          rowKeys={pluginKeys}
-          setKeys={keysFor(3)}
-        />,
+        <RulesTab {...shared} active={isActive(3)} setKeys={keysFor(3)} />,
         // biome-ignore lint/correctness/useJsxKeyInIterable: fixed-length tuple of tabs, not a dynamic list
-        <RulesTab {...shared} active={isActive(4)} setKeys={keysFor(4)} />,
+        <AgentsTab {...shared} active={isActive(4)} setKeys={keysFor(4)} />,
         // biome-ignore lint/correctness/useJsxKeyInIterable: fixed-length tuple of tabs, not a dynamic list
-        <AgentsTab {...shared} active={isActive(5)} setKeys={keysFor(5)} />,
+        <CatalogTab {...shared} active={isActive(5)} setKeys={keysFor(5)} />,
         // biome-ignore lint/correctness/useJsxKeyInIterable: fixed-length tuple of tabs, not a dynamic list
-        <CatalogTab {...shared} active={isActive(6)} setKeys={keysFor(6)} />,
+        <DoctorTab {...shared} active={isActive(6)} />,
         // biome-ignore lint/correctness/useJsxKeyInIterable: fixed-length tuple of tabs, not a dynamic list
-        <DoctorTab {...shared} active={isActive(7)} />,
-        // biome-ignore lint/correctness/useJsxKeyInIterable: fixed-length tuple of tabs, not a dynamic list
-        <BackupsTab {...shared} active={isActive(8)} setKeys={keysFor(8)} />,
+        <BackupsTab {...shared} active={isActive(7)} setKeys={keysFor(7)} />,
       ]
     : [];
 

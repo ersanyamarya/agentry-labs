@@ -19,7 +19,6 @@ import { CatalogScreen } from "../components/catalog-screen.js";
 import { DoctorScreen } from "../components/doctor-screen.js";
 import { HooksScreen } from "../components/hooks-screen.js";
 import { McpScreen } from "../components/mcp-screen.js";
-import { PluginsScreen } from "../components/plugins-screen.js";
 import { RulesScreen } from "../components/rules-screen.js";
 import { ScopeProvider } from "../lib/scope.js";
 import { loadFixture } from "./fixtures.js";
@@ -119,55 +118,6 @@ describe("Hooks", () => {
       scope: "user",
     });
     expect(mockClient.hooks.applyHook).not.toHaveBeenCalled();
-  });
-});
-
-describe("Plugins", () => {
-  test("turning a plugin off previews and shows the new-sessions note", async () => {
-    mount(<PluginsScreen />);
-    await inTable().findByText("demo");
-    await userEvent.click(
-      screen.getByRole("switch", { name: "Turn demo@mkt off" })
-    );
-    const box = await dialog();
-    expect(within(box).getByText(/apply to new sessions/)).toBeTruthy();
-    expect(mockClient.plugins.previewPlugin).toHaveBeenCalledWith({
-      dir: "/work/app",
-      id: "demo@mkt",
-      enable: false,
-    });
-    expect(mockClient.plugins.applyPlugin).not.toHaveBeenCalled();
-  });
-
-  test("install previews name@marketplace", async () => {
-    mount(<PluginsScreen />);
-    await inTable().findByText("demo");
-    await userEvent.click(
-      screen.getByRole("button", { name: /Install plugin/ })
-    );
-    await userEvent.type(screen.getByLabelText("Plugin"), "tool@market");
-    await userEvent.click(screen.getByRole("button", { name: "Preview" }));
-    await waitFor(() =>
-      expect(mockClient.plugins.previewPluginInstall).toHaveBeenCalledWith({
-        dir: "/work/app",
-        action: "install",
-        name: "tool@market",
-      })
-    );
-  });
-});
-
-describe("Plugins keys", () => {
-  test("a opens the install dialog; the retired i only says to press a", async () => {
-    mount(<PluginsScreen />);
-    await inTable().findByText("demo");
-    await userEvent.keyboard("i");
-    expect(toast.message).toHaveBeenCalledWith(
-      "Installing a plugin now uses a: press a to install one."
-    );
-    expect(screen.queryByLabelText("Plugin")).toBeNull();
-    await userEvent.keyboard("a");
-    expect(await screen.findByLabelText("Plugin")).toBeTruthy();
   });
 });
 

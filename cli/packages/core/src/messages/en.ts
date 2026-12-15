@@ -352,7 +352,6 @@ const web = {
       skills: "Skills",
       mcp: "MCP",
       hooks: "Hooks",
-      plugins: "Plugins",
       rules: "Rules",
       agents: "Agents",
       catalog: "Catalog",
@@ -553,11 +552,6 @@ export const en = {
       Hooks: [
         ["space", `turn a hook ${off} (saved) or ${on} again`],
         ["x", "remove a hook (undo: agentry fix --undo)"],
-      ],
-      Plugins: [
-        ["space", `${on}/${off} (applies to new sessions)`],
-        ["a", "install a plugin"],
-        ["x", "uninstall the plugin"],
       ],
       Rules: [
         ["x", "remove the file (a copy is kept in the backups)"],

@@ -16,7 +16,6 @@ import { Route as CatalogRouteImport } from './routes/catalog'
 import { Route as DoctorRouteImport } from './routes/doctor'
 import { Route as HooksRouteImport } from './routes/hooks'
 import { Route as McpRouteImport } from './routes/mcp'
-import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as RulesRouteImport } from './routes/rules'
 import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as RpcSplatRouteImport } from './routes/rpc.$'
@@ -56,11 +55,6 @@ const McpRoute = McpRouteImport.update({
   path: '/mcp',
   getParentRoute: () => rootRouteImport,
 } as any)
-const PluginsRoute = PluginsRouteImport.update({
-  id: '/plugins',
-  path: '/plugins',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const RulesRoute = RulesRouteImport.update({
   id: '/rules',
   path: '/rules',
@@ -85,7 +79,6 @@ export interface FileRoutesByFullPath {
   '/doctor': typeof DoctorRoute
   '/hooks': typeof HooksRoute
   '/mcp': typeof McpRoute
-  '/plugins': typeof PluginsRoute
   '/rules': typeof RulesRoute
   '/skills': typeof SkillsRoute
   '/rpc/$': typeof RpcSplatRoute
@@ -98,7 +91,6 @@ export interface FileRoutesByTo {
   '/doctor': typeof DoctorRoute
   '/hooks': typeof HooksRoute
   '/mcp': typeof McpRoute
-  '/plugins': typeof PluginsRoute
   '/rules': typeof RulesRoute
   '/skills': typeof SkillsRoute
   '/rpc/$': typeof RpcSplatRoute
@@ -112,7 +104,6 @@ export interface FileRoutesById {
   '/doctor': typeof DoctorRoute
   '/hooks': typeof HooksRoute
   '/mcp': typeof McpRoute
-  '/plugins': typeof PluginsRoute
   '/rules': typeof RulesRoute
   '/skills': typeof SkillsRoute
   '/rpc/$': typeof RpcSplatRoute
@@ -127,7 +118,6 @@ export interface FileRouteTypes {
     | '/doctor'
     | '/hooks'
     | '/mcp'
-    | '/plugins'
     | '/rules'
     | '/skills'
     | '/rpc/$'
@@ -140,7 +130,6 @@ export interface FileRouteTypes {
     | '/doctor'
     | '/hooks'
     | '/mcp'
-    | '/plugins'
     | '/rules'
     | '/skills'
     | '/rpc/$'
@@ -153,7 +142,6 @@ export interface FileRouteTypes {
     | '/doctor'
     | '/hooks'
     | '/mcp'
-    | '/plugins'
     | '/rules'
     | '/skills'
     | '/rpc/$'
@@ -167,7 +155,6 @@ export interface RootRouteChildren {
   DoctorRoute: typeof DoctorRoute
   HooksRoute: typeof HooksRoute
   McpRoute: typeof McpRoute
-  PluginsRoute: typeof PluginsRoute
   RulesRoute: typeof RulesRoute
   SkillsRoute: typeof SkillsRoute
   RpcSplatRoute: typeof RpcSplatRoute
@@ -224,13 +211,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof McpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/plugins': {
-      id: '/plugins'
-      path: '/plugins'
-      fullPath: '/plugins'
-      preLoaderRoute: typeof PluginsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/rules': {
       id: '/rules'
       path: '/rules'
@@ -263,7 +243,6 @@ const rootRouteChildren: RootRouteChildren = {
   DoctorRoute: DoctorRoute,
   HooksRoute: HooksRoute,
   McpRoute: McpRoute,
-  PluginsRoute: PluginsRoute,
   RulesRoute: RulesRoute,
   SkillsRoute: SkillsRoute,
   RpcSplatRoute: RpcSplatRoute,

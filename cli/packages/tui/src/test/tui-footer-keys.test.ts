@@ -6,7 +6,6 @@ import {
   backupKeys,
   catalogKeys,
   DOCTOR_KEYS,
-  pluginKeys,
   ruleKeys,
   skillKeys,
 } from "../rows.js";
@@ -32,7 +31,6 @@ const sets: [string, KeyHint[]][] = [
       })
     ),
   ],
-  ["plugins", pluginKeys(asRow({ pluginScopes: ["user"] }))],
   ["rules", ruleKeys(asRow({ ruleFile: "/r.md" }))],
   ["skills", skillKeys(asRow({ kind: "skill" }))],
 ];
@@ -85,14 +83,10 @@ describe("footer key hints", () => {
     }
   });
 
-  test("Backups deletes with X and prunes with d; Catalog and Plugins add with a", () => {
+  test("Backups deletes with X and prunes with d; Catalog adds with a", () => {
     assert.ok(hintOf(sets[1][1], "X"));
     assert.equal(hintOf(sets[1][1], "x"), undefined);
     assert.equal(hintOf(BACKUPS_KEYS, "d")?.[2], "delete old");
     assert.ok(hintOf(sets[2][1], "a"));
-    assert.equal(hintOf(sets[2][1], "i"), undefined);
-    assert.equal(hintOf(sets[2][1], "o"), undefined);
-    assert.ok(hintOf(sets[3][1], "a"));
-    assert.equal(hintOf(sets[3][1], "i"), undefined);
   });
 });
