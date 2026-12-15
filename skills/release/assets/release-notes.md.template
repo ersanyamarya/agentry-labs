@@ -1,6 +1,8 @@
 <!--
-GitHub (or other forge) release notes for {tag}. This file is for the user to paste or to pass to
-`gh release create {tag} --notes-file <file>` themselves; the release skill never publishes it.
+GitHub (or other forge) release notes for {tag}. When the repo's tag CI builds the release page from the
+changelog entry, this file is optional: write it only if the page should read better than the changelog.
+Otherwise the user publishes it with `gh release create {tag} --notes-file <file>`; the release skill
+never publishes it itself.
 Lead with what matters most to someone deciding whether to upgrade. Keep the changelog's facts and
 cut its detail. Drop "Upgrading" unless the repo states a compatibility contract and something in it changed.
 Remove this comment.

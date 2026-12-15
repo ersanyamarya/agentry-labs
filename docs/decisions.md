@@ -203,3 +203,9 @@ Superseded parts of `cli/docs/opencode-support.md` (the per-agent commands, keys
 | 2026-12-15 | The Plugins tab is gone from `agentry status`, the TUI and the web UI, because it repeated what the Skills tab's `plugin:*` rows already show. Plugin data is still read for provenance (badges, `plugin:*` skills, `[plugin]` notes on hooks); on and off stays on those Skills rows and in `agentry plugin enable` and `disable`, install and uninstall are the CLI commands only, and the web stays read-only for plugins. |
 | 2026-12-15 | `o` sorts every TUI list: name ascending, name descending, largest cost first, smallest cost first, then the tab's own order. The cost steps are skipped on a tab with no cost (MCP, Hooks, Doctor). Sorting is per section, so a header and its token total stay where they are and an expanded shelf group keeps its children; a row with no cost sorts last in both directions, and a dim line under the list names the order that is on. |
 | 2026-12-15 | Web tables sort from the column header: ascending, descending, then the screen's own order, with `aria-sort` and an arrow. A column is sortable only when it carries a `sortValue`, so the six list screens opt in one column at a time. `o` is no longer a retired key on Skills or Catalog. |
+
+## agentry: tag CI publishes npm, then creates the GitHub release
+
+| Date | Decision |
+|---|---|
+| 2026-12-15 | A tag release ends with a published npm version and a GitHub release page, both from CI. `publish` stays on `contents: read` with the npm OIDC token, and a separate `github-release` job that `needs` it holds `contents: write` and runs `gh release create` from the `## <version>` section of `cli/CHANGELOG.md` plus a `compare/<previous>...<tag>` link. A prerelease part makes the page a prerelease, and an existing page is refreshed with `gh release edit` instead of failing. `publish` also refuses to run without that changelog section, so a tag cannot ship a package that no page describes. |

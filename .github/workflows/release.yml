@@ -2,6 +2,7 @@ name: Release
 
 # Push a tag v<semver> that matches cli/package.json to publish @ersanyamarya/agentry-cli.
 # Prereleases (1.0.0-rc.1) go to the npm "next" dist-tag, everything else to "latest".
+# After npm has the version, the GitHub release page is created from the changelog entry, so the two never drift.
 # Publishes with npm trusted publishing (OIDC): no token or secret. The package needs a trusted publisher for this
 # repo and the workflow file release.yml, with "npm publish" allowed. See "Releasing" in cli/README.md.
 
@@ -42,6 +43,15 @@ jobs:
             echo "Tag $TAG does not match cli/package.json version $version" >&2
             exit 1
           fi
+      - name: Changelog must have a section for this version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          if ! awk -v heading="## $version " 'index($0, heading) == 1 { found = 1 } END { exit !found }' CHANGELOG.md; then
+            echo "No '## $version' entry in cli/CHANGELOG.md" >&2
+            exit 1
+          fi
       - run: npm ci
       - run: npm run lint
       - run: npm run typecheck
@@ -59,3 +69,47 @@ jobs:
             *-*) npm publish --provenance --access public --tag next ;;
             *) npm publish --provenance --access public ;;
           esac
+
+  # Separate from publish so the job holding the npm OIDC token keeps contents: read. Runs only after npm has the
+  # version: a release page for a package nobody can install would be a lie.
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # create and edit the release
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0 # the previous tag, for the compare link
+      - name: Write the notes from the changelog
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          notes="$RUNNER_TEMP/release-notes.md"
+          awk -v heading="## $version " '
+            index($0, heading) == 1 { in_section = 1; next }
+            in_section && /^## /    { exit }
+            in_section              { print }
+          ' cli/CHANGELOG.md > "$notes"
+          if ! grep -q '[^[:space:]]' "$notes"; then
+            echo "No '## $version' entry in cli/CHANGELOG.md" >&2
+            exit 1
+          fi
+          previous="$(git describe --tags --abbrev=0 "${TAG}^" 2>/dev/null || true)"
+          if [ -n "$previous" ]; then
+            printf '\nFull changelog: https://github.com/%s/compare/%s...%s\n' "$GITHUB_REPOSITORY" "$previous" "$TAG" >> "$notes"
+          fi
+      - name: Create the release, or refresh it if it already exists
+        env:
+          TAG: ${{ github.ref_name }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes="$RUNNER_TEMP/release-notes.md"
+          prerelease=()
+          case "$TAG" in *-*) prerelease=(--prerelease) ;; esac
+          if gh release view "$TAG" > /dev/null 2>&1; then
+            gh release edit "$TAG" --notes-file "$notes" "${prerelease[@]}"
+          else
+            gh release create "$TAG" --verify-tag --notes-file "$notes" "${prerelease[@]}"
+          fi

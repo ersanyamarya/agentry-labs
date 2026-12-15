@@ -40,7 +40,8 @@ Without linking, `npm install -g /path/to/agentry-labs/cli` also works.
 
 ## Releasing
 
-A release is a version bump, a changelog entry and a tag. `.github/workflows/release.yml` does the publishing.
+A release is a version bump, a changelog entry and a tag. `.github/workflows/release.yml` publishes the package and
+then creates the GitHub release from the changelog entry, so the two never drift.
 
 1. Set the new version in `cli/package.json` (and refresh `package-lock.json`: `npm install --package-lock-only`).
 2. Add the entry to `cli/CHANGELOG.md`.
@@ -48,9 +49,13 @@ A release is a version bump, a changelog entry and a tag. `.github/workflows/rel
 4. Commit, then tag the commit `v<version>` (annotated, for example `git tag -a v1.0.0 -m "release 1.0.0"`).
 5. Push the tag (`git push origin v1.0.0`). The workflow first calls `cli.yml` and `scripts.yml` (the full Linux and
    macOS matrices, including macOS's bash 3.2); the publish job `needs` both, so a tag never publishes before they
-   pass. It then checks that the tag equals `v` + the package version, runs lint, typecheck, tests and `pack:check`,
-   and runs `npm publish --provenance --access public`.
-6. A version with a prerelease part (`1.0.0-rc.1`) publishes to the npm `next` dist-tag, so `latest` stays on the last
+   pass. It then checks that the tag equals `v` + the package version and that `cli/CHANGELOG.md` has a `## <version>`
+   entry, runs lint, typecheck, tests and `pack:check`, and runs `npm publish --provenance --access public`.
+6. After `publish` succeeds, the `github-release` job takes that changelog section, adds a
+   `compare/<previous tag>...<tag>` link, and runs `gh release create`. A prerelease part makes the page a
+   prerelease; an existing page is refreshed rather than duplicated. The job keeps `contents: write` out of the
+   publish job, which keeps the npm OIDC token on `contents: read`.
+7. A version with a prerelease part (`1.0.0-rc.1`) publishes to the npm `next` dist-tag, so `latest` stays on the last
    stable release. Anything else publishes to `latest`.
 
 The workflow publishes with npm trusted publishing (OIDC), so there is no token to create, rotate or lose, and provenance is added automatically. One-time setup on npmjs.com: package `@ersanyamarya/agentry-cli` → Settings → Trusted publishing → GitHub Actions, user `ersanyamarya`, repository `agentry-labs`, workflow file `release.yml`, and allow `npm publish`. The workflow needs `id-token: write` (set in the workflow). npm does not check the setup when you save it, so a wrong value only shows up at the first publish, and that first publish must happen within 2 days of saving.

@@ -8,7 +8,7 @@ argument-hint: "[version | patch | minor | major] [--pre rc]"
 
 Plan, draft and cut one release. `scripts/release.mjs` does the exact work: tags, commits, version files, lockfiles, changelog moves, the commit and the tag. The model judges the version, writes the notes and decides which hard-coded mentions change. The user approves before anything is written, and again before anything leaves the machine.
 
-Run this skill on a developer machine only, never in CI. Tag-triggered CI (build, publish) is separate and stays as plain workflow steps. This skill never publishes a package or creates a forge release: it stops at the commit and the tag, and the user decides what leaves the machine.
+Run this skill on a developer machine only, never in CI. Pushing the tag is what leaves the machine: when the repo has a tag-triggered workflow, that workflow builds, publishes and creates the forge release from the changelog entry. This skill never publishes a package or creates a release itself: it stops at the commit and the tag.
 
 1. **Plan (read-only)**
    - Execute `node ${CLAUDE_SKILL_DIR}/scripts/release.mjs plan --json` from inside the repo. Add `--pre <id>` when the user asks for a prerelease line (rc, beta).
@@ -26,7 +26,7 @@ Run this skill on a developer machine only, never in CI. Tag-triggered CI (build
 3. **Draft the notes**
    - Follow the humanize-and-unslop skill's style when it is installed. Otherwise write plain, specific sentences.
    - Changelog entry: start from `assets/changelog-entry.md.template` and match the style of the existing entries in `changelog.path`. Write user-facing changes grouped by kind, with no commit-hash dumps and no internal-only refactors. Merge an existing `Unreleased` body into the draft rather than dropping it.
-   - Release notes: start from `assets/release-notes.md.template`. Add an "Upgrading from X" section only when the repo states a compatibility contract and something in it changed.
+   - Release notes: start from `assets/release-notes.md.template`. Add an "Upgrading from X" section only when the repo states a compatibility contract and something in it changed. When the repo's tag CI builds the release page from the changelog entry, the notes file is only worth writing if the page should read better than the changelog.
    - Write both drafts to a temp folder (`mktemp -d`), never inside the repo.
    - Hard-coded candidates (`hardcodedCandidates.shown`, `total` counts all): open each file and edit only the mentions that should name the new release, such as pinned install snippets, image tags and "current version" lines. Leave history alone: past changelog entries, "added in 0.9.0" notes, decision logs, test fixtures and dependency ranges of other packages. Note each edited file for `--include`.
 
@@ -41,5 +41,5 @@ Run this skill on a developer machine only, never in CI. Tag-triggered CI (build
    - On failure, read `error`, `leftState` and `recover`. Fix the cause and re-run the same command: it resumes from where it stopped. Never reset or delete anything without asking.
 
 6. **Report and stop before pushing**
-   - Report the commit, the tag, the files changed, the checks that ran, every entry in `warnings` (for example a lockfile that did not pick up the new version), and the release notes file path for the user to publish.
-   - Ask whether to push. Only after a clear yes, run `apply` again with the same version plus `--write --push`. That pushes the branch and the tag, nothing else. Never create the GitHub release, publish a package, or push without that yes.
+   - Report the commit, the tag, the files changed, the checks that ran, every entry in `warnings` (for example a lockfile that did not pick up the new version), and the release notes file path (for a repo whose tag CI does not create the release page, or to paste into it by hand).
+   - Ask whether to push. Only after a clear yes, run `apply` again with the same version plus `--write --push`. That pushes the branch and the tag, nothing else; if the repo publishes from a tag, that push is what starts it, release page included. Never publish or create a release by hand, and never push without that yes.
