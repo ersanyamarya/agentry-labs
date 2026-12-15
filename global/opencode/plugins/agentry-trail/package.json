@@ -1,0 +1,8 @@
+{
+	"name": "agentry-trail",
+	"version": "1.0.0",
+	"private": true,
+	"description": "OpenCode V2 plugin: gives OpenCode trail's session and prompt guidance and runs trail's autobuild helper (agentry-labs)",
+	"type": "module",
+	"main": "index.js"
+}

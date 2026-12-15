@@ -13,8 +13,16 @@ const script = join(repo, "scripts", "apply-global.mjs");
 const rulesInRepo = readdirSync(join(repo, "rules"))
 	.filter((n) => n.endsWith(".md") && n !== "README.md")
 	.sort();
-const PLUGIN_SRC = join(repo, "global", "opencode", "plugins", "agentry-trail.mjs");
-const pluginSha = createHash("sha256").update(readFileSync(PLUGIN_SRC)).digest("hex");
+const PLUGIN_DIR = join(repo, "global", "opencode", "plugins", "agentry-trail");
+const PLUGIN_SRC = join(PLUGIN_DIR, "index.js");
+const shaOf = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
+const pluginSha = shaOf(PLUGIN_SRC);
+const packageSha = shaOf(join(PLUGIN_DIR, "package.json"));
+// Puts the plugin's files where setup would, so a run has nothing to add for them.
+const installPlugin = (oc) => {
+	mkdirSync(join(oc, "plugins", "agentry-trail"), { recursive: true });
+	for (const name of ["index.js", "package.json"]) writeFileSync(join(oc, "plugins", "agentry-trail", name), readFileSync(join(PLUGIN_DIR, name)));
+};
 const CONTEXT7 = { type: "remote", url: "https://mcp.context7.com/mcp", oauth: false, headers: { CONTEXT7_API_KEY: "{env:CONTEXT7_API_KEY}" } };
 
 // A temp home with <home>/.config/opencode and the repo rules installed in <home>/.claude/rules. XDG_CONFIG_HOME,
@@ -76,9 +84,12 @@ test("--write on a new file: exact context7 entry, V2 shape, rule entries, repor
 		mcpValues: [{ name: "context7", value: CONTEXT7 }],
 		instructions: ruleEntries(),
 		created: [["mcp"], ["mcp", "servers"], ["instructions"]],
-		files: [{ path: join(s.oc, "plugins", "agentry-trail.mjs"), sha256: pluginSha }],
+		files: [
+			{ path: join(s.oc, "plugins", "agentry-trail", "index.js"), sha256: pluginSha },
+			{ path: join(s.oc, "plugins", "agentry-trail", "package.json"), sha256: packageSha },
+		],
 	});
-	assert.equal(readFileSync(join(s.oc, "plugins", "agentry-trail.mjs"), "utf8"), readFileSync(PLUGIN_SRC, "utf8"));
+	assert.equal(readFileSync(join(s.oc, "plugins", "agentry-trail", "index.js"), "utf8"), readFileSync(PLUGIN_SRC, "utf8"));
 
 	const again = s.run("--write", "--report", s.report);
 	assert.equal(again.status, 0, again.stderr);
@@ -145,8 +156,7 @@ test("an equal existing context7 and listed rules are skipped and not recorded",
 	const s = sandbox();
 	const before = `${JSON.stringify({ mcp: { servers: { context7: CONTEXT7 } }, instructions: ["~/.claude/rules/*.md"] }, null, 2)}\n`;
 	writeFileSync(s.file, before);
-	mkdirSync(join(s.oc, "plugins"));
-	writeFileSync(join(s.oc, "plugins", "agentry-trail.mjs"), readFileSync(PLUGIN_SRC));
+	installPlugin(s.oc);
 	const r = s.run("--write", "--report", s.report);
 	assert.equal(r.status, 0, r.stderr);
 	assert.match(r.stdout, /Nothing to add\./);
@@ -408,48 +418,51 @@ test("remove refuses a config that no longer parses, writing nothing", () => {
 
 test("plugin: a copy that differs and was not written by setup is left with a warning and not recorded", () => {
 	const s = sandbox();
-	mkdirSync(join(s.oc, "plugins"));
-	writeFileSync(join(s.oc, "plugins", "agentry-trail.mjs"), "// mine\n");
+	mkdirSync(join(s.oc, "plugins", "agentry-trail"), { recursive: true });
+	writeFileSync(join(s.oc, "plugins", "agentry-trail", "index.js"), "// mine\n");
 	const r = s.run("--write", "--report", s.report);
 	assert.equal(r.status, 0, r.stderr);
-	assert.match(r.stdout, /warning: plugins\/agentry-trail\.mjs: differs from the setup copy; left as is/);
-	assert.equal(readFileSync(join(s.oc, "plugins", "agentry-trail.mjs"), "utf8"), "// mine\n");
-	assert.deepEqual(readReport(s).files, []);
+	assert.match(r.stdout, /warning: plugins\/agentry-trail\/index\.js: differs from the setup copy; left as is/);
+	assert.equal(readFileSync(join(s.oc, "plugins", "agentry-trail", "index.js"), "utf8"), "// mine\n");
+	assert.deepEqual(readReport(s).files.map((f) => f.path.split("/").pop()), ["package.json"]); // the edited index.js is not recorded
 });
 
 test("plugin: a copy an earlier setup wrote and nobody edited is updated, the old one kept as .bak", () => {
 	const s = sandbox();
-	const target = join(s.oc, "plugins", "agentry-trail.mjs");
-	mkdirSync(join(s.oc, "plugins"));
+	const target = join(s.oc, "plugins", "agentry-trail", "index.js");
+	mkdirSync(join(s.oc, "plugins", "agentry-trail"), { recursive: true });
 	writeFileSync(target, "// old setup copy\n");
 	const sha = createHash("sha256").update("// old setup copy\n").digest("hex");
 	mkdirSync(join(s.config, "agentry"), { recursive: true });
 	writeFileSync(join(s.config, "agentry", "install-manifest.json"), JSON.stringify({ version: 1, parts: { opencode: { files: [{ path: target, sha256: sha }] } } }));
 	const r = s.run("--write", "--report", s.report);
 	assert.equal(r.status, 0, r.stderr);
-	assert.match(r.stdout, /plugins\/agentry-trail\.mjs: update to the repo version/);
+	assert.match(r.stdout, /plugins\/agentry-trail\/index\.js: update to the repo version/);
 	assert.equal(readFileSync(target, "utf8"), readFileSync(PLUGIN_SRC, "utf8"));
-	assert.ok(readdirSync(join(s.oc, "plugins")).some((n) => n.startsWith("agentry-trail.mjs.bak-")));
-	assert.deepEqual(readReport(s).files, [{ path: target, sha256: pluginSha, replaced: true }]);
+	assert.ok(readdirSync(join(s.oc, "plugins", "agentry-trail")).some((n) => n.startsWith("index.js.bak-")));
+	assert.deepEqual(readReport(s).files, [
+		{ path: target, sha256: pluginSha, replaced: true },
+		{ path: join(s.oc, "plugins", "agentry-trail", "package.json"), sha256: packageSha },
+	]);
 });
 
 test("remove: the plugin file setup wrote is deleted with its empty folder; an edited one is kept", () => {
 	const s = sandbox();
 	const manifest = install(s);
-	const target = join(s.oc, "plugins", "agentry-trail.mjs");
+	const target = join(s.oc, "plugins", "agentry-trail", "index.js");
 	assert.ok(existsSync(target));
 	const r = remove(s, manifest, "--write");
 	assert.equal(r.status, 0, r.stderr);
-	assert.match(r.stdout, /remove .*agentry-trail\.mjs/);
+	assert.match(r.stdout, /remove .*agentry-trail\/index\.js/);
 	assert.ok(!existsSync(target));
 	assert.ok(!existsSync(join(s.oc, "plugins")));
 
 	const t = sandbox();
 	const manifest2 = install(t);
-	const target2 = join(t.oc, "plugins", "agentry-trail.mjs");
+	const target2 = join(t.oc, "plugins", "agentry-trail", "index.js");
 	writeFileSync(target2, "// edited by me\n");
 	const k = remove(t, manifest2, "--write");
 	assert.equal(k.status, 0, k.stderr);
-	assert.match(k.stdout, /kept: .*agentry-trail\.mjs was edited/);
+	assert.match(k.stdout, /kept: .*agentry-trail\/index\.js was edited/);
 	assert.equal(readFileSync(target2, "utf8"), "// edited by me\n");
 });

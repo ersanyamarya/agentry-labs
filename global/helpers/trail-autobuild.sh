@@ -1,6 +1,6 @@
 #!/bin/sh
-# SessionStart (Claude Code) and sessionStart (Copilot): keep trail's index fresh. Runs in the background; never blocks
-# or fails the session.
+# SessionStart (Claude Code, Copilot) and the first prompt of an OpenCode session (agentry-trail plugin): keep trail's
+# index fresh. Runs in the background; never blocks or fails the session.
 # - repo already indexed (.trail/cache): rebuild incrementally (about 1s)
 # - git repo root with no index: create .trail/cache first (otherwise trail 0.29 writes the old graft/ folder), then build
 # - git repo root with trail's old, untracked graft/ index (graft/INDEX.md): delete it, then as above

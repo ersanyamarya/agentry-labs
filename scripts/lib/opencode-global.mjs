@@ -7,7 +7,7 @@
 // ${...} in command or url (OpenCode expands neither), refuses the whole run: only {env:VAR} references are written.
 // A server entry still equal to a value the install manifest recorded (setup's, unedited) moves to the repo version.
 // Instructions entries are paths and only ever added.
-// Plugins: each global/opencode/plugins/*.mjs is copied to <oc>/plugins/. A new file, or one an earlier setup wrote and nobody
+// Plugins: every file under global/opencode/plugins/<name>/ is copied to <oc>/plugins/<name>/ (OpenCode V2 discovers one folder per plugin). A new file, or one an earlier setup wrote and nobody
 // edited since (its sha256 is in the manifest), is written (the old one kept as .bak); any other file there is left with a warning.
 // Remove (removeOpenCode): takes out only what the manifest's opencode part recorded and is still unchanged, then the
 // containers (and the file) that install created, once empty.
@@ -233,6 +233,13 @@ export const instructionLoads = (home, entry, file) => {
 };
 
 // Same-folder temp file, then rename, so OpenCode never reads half a file. An existing file keeps its mode.
+// Every file under dir as a path relative to dir, sorted, folders walked.
+function filesUnder(dir, base = "") {
+	return readdirSync(join(dir, base), { withFileTypes: true })
+		.sort((a, b) => a.name.localeCompare(b.name))
+		.flatMap((e) => (e.isDirectory() ? filesUnder(dir, join(base, e.name)) : e.isFile() ? [join(base, e.name)] : []));
+}
+
 function writeAtomic(path, text) {
 	const tmp = `${path}.agentry-${process.pid}.tmp`;
 	writeFileSync(tmp, text, existsSync(path) ? { mode: statSync(path).mode & 0o777 } : {});
@@ -357,9 +364,8 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 	}
 	const pluginsDir = join(root, "global", "opencode", "plugins");
 	const newFiles = [];
-	for (const name of existsSync(pluginsDir) ? readdirSync(pluginsDir).sort() : []) {
+	for (const name of existsSync(pluginsDir) ? filesUnder(pluginsDir) : []) {
 		const source = join(pluginsDir, name);
-		if (!name.endsWith(".mjs") || !statSync(source).isFile()) continue;
 		const target = join(opencodeDir, "plugins", name);
 		const content = readFileSync(source);
 		if (existsSync(target)) {
@@ -541,11 +547,15 @@ export function removeOpenCode({ write, home, opencodeDir, configDir, root, mani
 	if (deleteFile) unlinkSync(configFile);
 	else if (read.exists && text !== read.text) writeAtomic(configFile, text);
 	for (const path of filesToDelete) unlinkSync(path);
-	for (const dir of new Set(filesToDelete.map((p) => dirname(resolve(p))))) {
-		if (dir === opencodeDir) continue;
-		try {
-			rmdirSync(dir);
-		} catch {}
+	for (const start of new Set(filesToDelete.map((p) => dirname(resolve(p))))) {
+		// Empty folders up to <oc>, never <oc> itself.
+		for (let dir = start; dir !== opencodeDir && dir.startsWith(opencodeDir + sep); dir = dirname(dir)) {
+			try {
+				rmdirSync(dir);
+			} catch {
+				break;
+			}
+		}
 	}
 	console.log(`Removed. Backup saved in ${backupDir}`);
 	console.log("restart the OpenCode service to apply: opencode service restart");
