@@ -43,6 +43,15 @@ Setup adds what is missing, backs up each file before it changes it, and records
 - Stop the automatic sync: delete the `agentry-sync.sh` SessionStart entry from `~/.claude/settings.json`. The hook does nothing when `agentry` is not on PATH.
 - Back to 0.9.0: `npm install -g @ersanyamarya/agentry-cli@0.9.0`. The 0.9.0 `setup.sh` has no `--ref`, so to set up from the 0.9.0 sources, use the current script: `curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0`. It clones `v0.9.0`, but it installs agentry 0.9.0 only when the CLIs are not all on PATH already.
 
+## 1.1.0 (2026-12-15)
+
+- Plugins no longer have a tab of their own: `agentry status`, the terminal UI and the web UI drop the Plugins screen, because the Skills tab already lists each plugin as a `plugin:*` row. Turning a plugin on or off stays on those rows and in `agentry plugin enable` and `disable`; install and uninstall stay `agentry plugin install` and `uninstall`, and the web UI is read-only for plugins.
+- Sorting in the terminal UI: `o` cycles every list through name, reversed name, largest cost, smallest cost, then the tab's own order. It sorts inside each section, so a header and its token total stay put and an expanded bundle keeps its skills; rows without a cost sort last, tabs without one skip those steps, and a dim line under the list names the order that is on.
+- Sorting in the web UI: click a column header to sort ascending, again for descending, again for the screen's own order. The header sets `aria-sort` and shows an arrow, and all six list screens sort every column.
+- New `linkedin` bundle, with `optimize-linkedin-profile` for a profile audit and `write-linkedin-post` moved into it from `general`.
+- `flutter-brand-icons`: `desktopTile` draws the web, Windows and macOS icons as a rounded tile in the background colour instead of the bare mark. When the project has the stack's `tools/image-gen-tools/brand.ts`, the skill writes only the config and leaves generation to `pnpm brand`.
+- The release skill now says tag CI builds and publishes, and that the skill itself never publishes a package or creates a forge release.
+
 ## 1.0.0 (2026-12-12)
 
 First stable release. 1.x keeps the commands, flags, exit codes and `--json` shapes written down in "Stability contract (1.0)" in the README. Coming from 0.x: see "Upgrading from 0.x" above (update the CLI first, then re-run the installer).
