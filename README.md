@@ -49,7 +49,7 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.1.0/scr
 
 Upgrading from 0.x: update the CLI (`npm install -g @ersanyamarya/agentry-cli@latest`), then re-run the install. [Upgrading from 0.x](cli/CHANGELOG.md#upgrading-from-0x) lists the commands removed in 0.9, what a re-run changes in `~/.claude`, `~/.copilot` and `~/.config/opencode`, and how to roll back.
 
-It installs four parts, each one optional (`--only <part>`):
+It installs five parts, each one optional (`--only <part>`):
 
 | Part | What it does |
 |---|---|
@@ -57,6 +57,7 @@ It installs four parts, each one optional (`--only <part>`):
 | `trail` | The trail code-map CLI (npm `@trailhq/trail-code`), wired into Claude Code by its own `trail init` |
 | `context-mode` | The context-mode CLI (npm `context-mode`), wired as a Claude Code plugin by its own `setup`. Needs Node 24.15.0 or newer: setup stops early when it is older (fix: `mise use -g node@24` or `nvm install 24`) |
 | `config` | Claude Code and every agent setup detects. Claude: user-level rules, the settings fragment (trail env and hooks, and `attribution` so Claude adds no AI lines to commits or PRs), the trail autobuild hook and status line, and the context7 MCP entry. GitHub Copilot, when the `copilot` CLI is on PATH and `~/.copilot` (or `$COPILOT_HOME`) exists: `includeCoAuthoredBy: false`, the trail autobuild hook, the context7 MCP entry and the rules, and, when the `context-mode` CLI is on PATH, `context-mode setup --yes --no-input --agents copilot-cli` (MCP entry with the absolute path of the node running at that moment, a hook and three `ctx-*` skills); otherwise that sub-step is skipped with a reason. OpenCode, when its config folder exists: the context7 MCP entry and the rules as `instructions` entries |
+| `i-have-adhd` | The third-party [i-have-adhd](https://github.com/ayghri/i-have-adhd) plugin, installed with each agent's own plugin command (`claude plugin`, `copilot plugin`, `opencode plugin`) for whichever of the three are present, plus its always-on flag (`.i-have-adhd-always`) in each agent's config folder. Uninstall removes the plugin and the flags for the agents setup recorded |
 
 The old `copilot` and `opencode` parts are gone as separate parts. Passing either one still works: setup prints a one-line notice and runs `config`.
 
@@ -65,6 +66,19 @@ Requirements: Node.js (24.15 or newer when the `context-mode` part is selected),
 `--trust <dir>` (repeatable, with the `config` part) adds a folder to Copilot's trusted folders, so the hooks in that repo's `.github/hooks` and `.claude/settings.json` run in Copilot. Setup never sets `COPILOT_ALLOW_ALL`, and adds no folder unless you name it.
 
 The OpenCode step edits the OpenCode config as text, so comments, trailing commas and unknown keys stay. It adds the servers and `instructions` entries that are missing. A server entry setup wrote and you did not change moves to the repo version when the repo changes it; a server you changed is left as it is with a warning. It refuses to run (nothing written) when a value would be a literal secret, or when the config is a symlink or does not parse. Uninstall removes only the entries it recorded that are still unchanged, and deletes the config file only if setup created it and it is now empty. After install, run `opencode service restart` to apply it.
+
+### Third-party components setup installs or wires
+
+Everything else in this repo is agentry-labs' own: the skills, rules, guidance files, the `agentry` CLI and the config fragments in `global/`. These four are made by others. Setup installs or wires them, records each in `<config>/agentry/install-manifest.json`, and removes only what it recorded on `uninstall`:
+
+| Component | Made by | What setup does | Version |
+|---|---|---|---|
+| `trail` | [trailhq](https://www.npmjs.com/package/@trailhq/trail-code) (npm `@trailhq/trail-code`) | Installs the CLI, runs its own `trail init` (hooks, skill and status line in the Claude config), adds the autobuild hook for Claude and Copilot | `@latest` |
+| `context-mode` | [mksglu](https://github.com/mksglu/context-mode) (npm `context-mode`) | Installs the CLI, runs its own `context-mode setup` for Claude Code and, when both CLIs exist, Copilot CLI (MCP entry, hook, `ctx-*` skills) | `@latest` |
+| context7 MCP | [Upstash](https://context7.com) (`https://mcp.context7.com/mcp`) | The `config` part writes its MCP entry for Claude, Copilot and OpenCode; the key comes from `CONTEXT7_API_KEY` in your environment | hosted service |
+| `i-have-adhd` | [ayghri](https://github.com/ayghri/i-have-adhd) | Installs the plugin with `claude plugin`, `copilot plugin` and `opencode plugin` for the agents present, and creates the always-on flag in each agent's config folder | `main` of the upstream repo |
+
+All four follow the upstream's own releases, so a change there reaches you the next time you run setup. `--ref` pins only agentry. To keep one out, leave its part out of `--only`.
 
 ### GitHub Copilot
 

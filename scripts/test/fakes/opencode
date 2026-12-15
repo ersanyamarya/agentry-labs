@@ -1,0 +1,11 @@
+#!/bin/sh
+# Fake agent CLI: remembers `plugin install` / `plugin add` so `plugin list` can report it.
+. "$(dirname "$0")/_common.sh"
+name="$(basename "$0")"
+fake_log "$name $*"
+case "$1 $2" in
+  "plugin install" | "plugin add") : > "$FAKE_BIN/.plugin-$name" ;;
+  "plugin uninstall" | "plugin remove") rm -f "$FAKE_BIN/.plugin-$name" ;;
+  "plugin list") [ -f "$FAKE_BIN/.plugin-$name" ] && echo "i-have-adhd@i-have-adhd" ;;
+esac
+exit 0

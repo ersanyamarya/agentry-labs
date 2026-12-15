@@ -29,7 +29,7 @@ new_env() {
 run() {
   # shellcheck disable=SC2086
   OUT="$(env -i HOME="$T/home" CLAUDE_CONFIG_DIR="$T/home/.claude" PATH="$T/bin:/usr/bin:/bin" TMPDIR="$T/tmp" \
-    FAKE_LOG="$T/log" FAKE_BIN="$T/bin" FAKE_REPO="$REPO" LANG=C ${ENVX:-} "$BASH" "$REPO/scripts/setup.sh" "$@" </dev/null 2>&1)"
+    FAKE_LOG="$T/log" FAKE_BIN="$T/bin" FAKE_REPO="$REPO" OPENCODE_APP_CLI= LANG=C ${ENVX:-} "$BASH" "$REPO/scripts/setup.sh" "$@" </dev/null 2>&1)"
   RC=$?
 }
 logged() { cat "$T/log"; }
@@ -842,7 +842,7 @@ upgrade_checks() {
   rm -rf "$T/pre"; cp -R "$T/home" "$T/pre"
   run --source "$REPO" install --all --yes
   assert_eq "$l: upgrade exit 0" "$RC" 0
-  assert_eq "$l: one config part plus the per-agent parts, nothing stale" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "agentry config context-mode copilot opencode trail"
+  assert_eq "$l: one config part plus the per-agent parts, nothing stale" "$(node -p 'Object.keys(require(process.argv[1]).parts).sort().join(" ")' "$MF")" "agentry config context-mode copilot i-have-adhd opencode trail"
   assert_eq "$l: no duplicate manifest, hook, instructions or MCP entries" "$(tree dups "$T/home")" ""
   assert_eq "$l: MCP values recorded for the entries nobody edited (Copilot's was edited)" "$(node -p 'const p = require(process.argv[1]).parts; ["config", "copilot", "opencode"].map((k) => k + ":" + (p[k].mcpValues ?? []).length).join(" ")' "$MF")" "config:1 copilot:0 opencode:1"
   assert_eq "$l: a backup of every changed file" "$(tree backed-up "$T/pre" "$T/home")" ""
@@ -873,6 +873,48 @@ upgrade_checks() {
   assert_eq "$l: second uninstall exit 0" "$RC" 0
   assert_eq "$l: second uninstall changes no file" "$(tree_sums "$T/home")" "$before"
 }
+
+echo "i-have-adhd part"
+new_env x npm realnode git claude copilot opencode
+mkdir -p "$T/home/.copilot" "$T/home/.config/opencode"
+run --source "$REPO" install --only i-have-adhd
+assert_eq "exit 0" "$RC" 0
+assert_has "claude marketplace added" "$(logged)" "claude plugin marketplace add ayghri/i-have-adhd"
+assert_has "claude plugin installed" "$(logged)" "claude plugin install i-have-adhd@i-have-adhd"
+assert_has "copilot plugin installed" "$(logged)" "copilot plugin install i-have-adhd@i-have-adhd"
+assert_has "opencode plugin added" "$(logged)" "opencode plugin add github:ayghri/i-have-adhd"
+assert_eq "claude always-on flag" "$(test -f "$T/home/.claude/.i-have-adhd-always" && echo yes)" yes
+assert_eq "copilot always-on flag" "$(test -f "$T/home/.copilot/.i-have-adhd-always" && echo yes)" yes
+assert_eq "opencode always-on flag" "$(test -f "$T/home/.config/opencode/.i-have-adhd-always" && echo yes)" yes
+assert_eq "manifest records the three agents" "$(node -p 'require(process.argv[1]).parts["i-have-adhd"].agents.join(" ")' "$T/home/.claude/agentry/install-manifest.json")" "claude copilot opencode"
+run --source "$REPO" status --only i-have-adhd
+assert_has "status installed" "$OUT" "i-have-adhd: installed"
+: > "$T/log"
+run --source "$REPO" install --only i-have-adhd
+assert_eq "second run exit 0" "$RC" 0
+assert_has "second run says already installed" "$OUT" "plugin already installed"
+assert_lacks "second run installs nothing" "$(logged)" "plugin install"
+run --source "$REPO" uninstall --only i-have-adhd --yes
+assert_eq "uninstall exit 0" "$RC" 0
+assert_has "claude plugin removed" "$(logged)" "claude plugin uninstall i-have-adhd"
+assert_has "opencode plugin removed" "$(logged)" "opencode plugin remove github:ayghri/i-have-adhd"
+assert_eq "claude flag removed" "$(test -f "$T/home/.claude/.i-have-adhd-always" && echo yes)" ""
+assert_eq "manifest forgets the part" "$(node -p 'Object.keys(require(process.argv[1]).parts).join(" ")' "$T/home/.claude/agentry/install-manifest.json")" ""
+done_env
+echo "i-have-adhd part: no agent found"
+new_env x npm realnode git
+run --source "$REPO" install --only i-have-adhd
+assert_eq "exit 0" "$RC" 0
+assert_has "skip reason" "$OUT" "none of claude, copilot or opencode found"
+done_env
+echo "i-have-adhd part: an install setup did not make is left alone"
+new_env x npm realnode git claude
+: > "$T/bin/.plugin-claude"
+run --source "$REPO" install --only i-have-adhd
+assert_has "reports already installed" "$OUT" "claude: plugin already installed"
+run --source "$REPO" uninstall --only i-have-adhd --yes
+assert_lacks "does not uninstall it" "$(logged)" "plugin uninstall"
+done_env
 
 echo "upgrade: 0.8 install (three parts, no tools recorded) to today's"
 new_env x npm realnode git claude copilot

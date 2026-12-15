@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_URL="${AGENTRY_LABS_REPO_URL:-https://github.com/ersanyamarya/agentry-labs.git}"
 UTILS_URL="${AGENTRY_LABS_UTILS_URL:-https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/utils.sh}"
 SETUP_URL="https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh"
-ALL_PARTS="agentry trail context-mode config"
+ALL_PARTS="agentry trail context-mode config i-have-adhd"
 MIN_NODE="24.15.0"
 
 usage() {
@@ -32,6 +32,8 @@ Parts (--only, repeatable):
                  detected agent: GitHub Copilot (~/.copilot: settings, trail hook, context7 entry, rules, plus
                  context-mode for copilot-cli when both CLIs are on PATH) and OpenCode (~/.config/opencode:
                  context7 entry and the rules as instructions; skills need nothing, it reads ~/.claude/skills)
+  i-have-adhd    the i-have-adhd plugin (github: ayghri/i-have-adhd) for Claude Code, Copilot CLI and OpenCode, whichever
+                 are present, plus its always-on flag file in each agent's config folder
 
 Options:
   --all            all parts
@@ -46,6 +48,9 @@ Options:
   --trust <dir>    config part: add this folder to Copilot trusted folders so its repo hooks run; repeat for several
   -h, --help       this text
 
+Third-party components (made by others, installed or wired by these parts, recorded in the install manifest):
+  trail (npm @trailhq/trail-code), context-mode (npm context-mode), the context7 MCP server (https://mcp.context7.com/mcp,
+  key from CONTEXT7_API_KEY) and the i-have-adhd plugin (github ayghri/i-have-adhd). All follow upstream (@latest or main).
 With no arguments on a terminal, a menu opens. Tools install at @latest (agentry: the --ref version) through mise if it is on PATH, else npm.
 The context-mode part needs Node 24.15.0 or newer (install fails early when it is older).
 Test hook: SETUP_TTY=<file> answers the menu from a file instead of /dev/tty.
@@ -501,6 +506,72 @@ step_wire_context_mode_copilot() {
   return 0
 }
 
+# ---------- i-have-adhd (third-party plugin, installed by each agent's own plugin command) ----------
+ADHD_REPO="ayghri/i-have-adhd"
+ADHD_AGENTS_RAN="" # installed by this run: recorded in the manifest, so uninstall removes only these
+ADHD_AGENTS_SEEN="" # present after this run, installed by us or not: checked by verify
+opencode_bin() { # the opencode CLI, or the one inside the desktop app
+  if command -v opencode >/dev/null 2>&1; then command -v opencode; return 0; fi
+  local app="${OPENCODE_APP_CLI-/Applications/OpenCode.app/Contents/Resources/opencode-cli}" # empty turns the fallback off (tests)
+  [ -n "$app" ] && [ -x "$app" ] && echo "$app"
+  return 0
+}
+# OpenCode may be the desktop app, so its config folder is the signal, as in step_apply_opencode
+adhd_cli() { case "$1" in claude | copilot) command -v "$1" 2>/dev/null ;; opencode) [ -d "$(opencode_dir)" ] && opencode_bin ;; esac; }
+adhd_dir() { case "$1" in claude) config_dir ;; copilot) copilot_dir ;; opencode) opencode_dir ;; esac; }
+adhd_has() { # <agent> <cli>: the plugin is installed for that agent
+  "$2" plugin list </dev/null 2>/dev/null | grep -q 'i-have-adhd'
+}
+step_install_adhd() {
+  has_part i-have-adhd || { STEP_REASON="not selected"; return 3; }
+  local a cli dir found=false
+  for a in claude copilot opencode; do
+    cli="$(adhd_cli "$a")"
+    [ -n "$cli" ] || { say "    $a: not found, skipped"; continue; }
+    found=true
+    dir="$(adhd_dir "$a")"
+    if [ "$DRY_RUN" != true ] && adhd_has "$a" "$cli"; then
+      say "    $a: plugin already installed"
+      ADHD_AGENTS_SEEN="$ADHD_AGENTS_SEEN $a"
+    else
+      case "$a" in
+        claude | copilot)
+          exec_cmd "$cli" plugin marketplace add "$ADHD_REPO" || true
+          exec_cmd "$cli" plugin install i-have-adhd@i-have-adhd || return 1 ;;
+        opencode) exec_cmd "$cli" plugin add "github:$ADHD_REPO" || return 1 ;;
+      esac
+      ADHD_AGENTS_RAN="$ADHD_AGENTS_RAN $a"
+      ADHD_AGENTS_SEEN="$ADHD_AGENTS_SEEN $a"
+    fi
+    if [ ! -f "$dir/.i-have-adhd-always" ]; then
+      exec_cmd mkdir -p "$dir" || return 1
+      exec_cmd touch "$dir/.i-have-adhd-always" || return 1
+    fi
+  done
+  [ "$found" = true ] || { STEP_REASON="none of claude, copilot or opencode found"; return 3; }
+  [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
+  return 0
+}
+step_remove_adhd() {
+  has_part i-have-adhd || { STEP_REASON="not selected"; return 3; }
+  local a cli recorded
+  recorded="$(manifest_get i-have-adhd agents)"
+  [ -n "$recorded" ] || { STEP_REASON="nothing recorded as installed by setup"; return 3; }
+  for a in $(node -e 'for (const a of JSON.parse(process.argv[1])) console.log(a)' "$recorded"); do
+    cli="$(adhd_cli "$a")"
+    [ -f "$(adhd_dir "$a")/.i-have-adhd-always" ] && exec_cmd rm -f "$(adhd_dir "$a")/.i-have-adhd-always"
+    [ -n "$cli" ] || { say "    $a: CLI not found, plugin left in place"; continue; }
+    case "$a" in
+      claude | copilot)
+        exec_cmd "$cli" plugin uninstall i-have-adhd || return 1
+        exec_cmd "$cli" plugin marketplace remove i-have-adhd || true ;;
+      opencode) exec_cmd "$cli" plugin remove "github:$ADHD_REPO" || return 1 ;;
+    esac
+  done
+  [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
+  ensure_source && mf forget i-have-adhd
+  return 0
+}
 # ---------- manifest ----------
 mf() { node "$SOURCE_DIR/scripts/setup-manifest.mjs" --config "$(config_dir)" "$@"; }
 manifest_file() { echo "$(config_dir)/agentry/install-manifest.json"; }
@@ -557,6 +628,11 @@ step_manifest() {
     mf record context-mode "$f" || return 1
     say "    recorded context-mode Copilot wiring"; changed=true
   fi
+  if [ -n "$ADHD_AGENTS_RAN" ]; then
+    node -e 'console.log(JSON.stringify({ agents: process.argv.slice(1) }))' $ADHD_AGENTS_RAN > "$f"
+    mf record i-have-adhd "$f" || return 1
+    say "    recorded i-have-adhd"; changed=true
+  fi
   if [ "$changed" = false ]; then STEP_REASON="nothing new"; return 3; fi
   return 0
 }
@@ -584,6 +660,10 @@ step_verify() {
   if has_part context-mode; then rc=0; cm_wired || rc=$?; check_line "context-mode doctor (claude-code PASS)" "$rc"; fi
   if has_part config && [ -d "$(copilot_dir)" ] && [ -z "$(cm_copilot_blocker)" ]; then rc=0; cm_copilot_wired || rc=$?; check_line "context-mode doctor (copilot-cli PASS)" "$rc"; fi
   if has_part trail; then rc=0; command -v trail >/dev/null 2>&1 || rc=$?; check_line "trail on PATH" "$rc"; fi
+  if has_part i-have-adhd; then
+    local a
+    for a in $ADHD_AGENTS_SEEN; do rc=0; adhd_has "$a" "$(adhd_cli "$a")" || rc=$?; check_line "i-have-adhd plugin ($a)" "$rc"; done
+  fi
   if [ -n "$VERIFY_FAILED" ]; then
     say "    ${RED}Failed checks:${NC}$VERIFY_FAILED"
     return 1
@@ -601,6 +681,7 @@ build_install_steps() {
   add_step "Apply Copilot config" "<copilot>/ settings, hook, MCP entry, instructions" step_apply_copilot
   add_step "Wire context-mode for Copilot" "<copilot>/ MCP entry, hook and ctx-* skills (context-mode setup)" step_wire_context_mode_copilot
   add_step "Apply OpenCode config" "<opencode>/opencode.json(c) context7 entry and instructions" step_apply_opencode
+  add_step "Install i-have-adhd" "plugin and always-on flag for each present agent (claude, copilot, opencode)" step_install_adhd
   add_step "Write manifest" "<config>/agentry/install-manifest.json" step_manifest
   add_step "Verify" "nothing" step_verify
 }
@@ -712,6 +793,17 @@ part_status() {
       else
         status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "OpenCode not found"
       fi ;;
+    i-have-adhd)
+      local a cli have="" miss=""
+      for a in claude copilot opencode; do
+        cli="$(adhd_cli "$a")"
+        [ -n "$cli" ] || continue
+        if adhd_has "$a" "$cli"; then have="$have $a"; else miss="$miss $a"; fi
+      done
+      if [ -n "$have" ] && [ -z "$miss" ]; then status_line "${GREEN}${G_OK}${NC}" i-have-adhd installed "plugin in:$have"
+      elif [ -n "$have" ]; then status_line "${YELLOW}~${NC}" i-have-adhd partial "plugin in:$have; missing in:$miss"
+      elif [ -n "$miss" ]; then status_line "${YELLOW}${G_SKIP}${NC}" i-have-adhd missing "not installed in:$miss"
+      else status_line "${YELLOW}${G_SKIP}${NC}" i-have-adhd missing "no agent CLI found"; fi ;;
     config)
       local js
       if [ -n "$SOURCE_DIR" ] && js="$(mf config-status 2>/dev/null)" && [ -n "$js" ]; then
@@ -933,6 +1025,7 @@ do_uninstall() {
   add_step "Remove OpenCode config" "only what the manifest lists and that still matches" step_remove_opencode
   add_step "Remove trail wiring" "<config>/ hooks and skill of trail" step_remove_trail
   add_step "Remove context-mode wiring" "plugin registration" step_remove_context_mode
+  add_step "Remove i-have-adhd" "plugin and always-on flag for each agent recorded" step_remove_adhd
   add_step "Remove tools" "global CLIs, only with --remove-tools or a yes" step_remove_tools
   print_plan
   run_steps
