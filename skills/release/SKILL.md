@@ -8,7 +8,7 @@ argument-hint: "[version | patch | minor | major] [--pre rc]"
 
 Plan, draft and cut one release. `scripts/release.mjs` does the exact work: tags, commits, version files, lockfiles, changelog moves, the commit and the tag. The model judges the version, writes the notes and decides which hard-coded mentions change. The user approves before anything is written, and again before anything leaves the machine.
 
-Run this skill on a developer machine only, never in CI. Tag-triggered CI (build, publish, the GitHub release) is separate and stays as plain workflow steps.
+Run this skill on a developer machine only, never in CI. Tag-triggered CI (build, publish) is separate and stays as plain workflow steps. This skill never publishes a package or creates a forge release: it stops at the commit and the tag, and the user decides what leaves the machine.
 
 1. **Plan (read-only)**
    - Execute `node ${CLAUDE_SKILL_DIR}/scripts/release.mjs plan --json` from inside the repo. Add `--pre <id>` when the user asks for a prerelease line (rc, beta).
