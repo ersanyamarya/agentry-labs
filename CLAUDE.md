@@ -54,6 +54,10 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 # --ref exists from v1.0.0 on; for 0.9.0 use the main script with --ref v0.9.0 (cli/CHANGELOG.md "Upgrading from 0.x")
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.1.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.1.0
 
+# Reinstall the published CLI on this machine with mise, never a bare `npm install -g`. Unlink the dev link
+# first: its bin sits in mise's node prefix and shadows the mise tool
+cd cli && npm unlink -g @ersanyamarya/agentry-cli && mise use -g npm:@ersanyamarya/agentry-cli@latest
+
 # Check or remove it
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- status
 curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- uninstall --all --yes
