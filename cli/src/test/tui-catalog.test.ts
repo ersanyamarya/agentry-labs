@@ -78,8 +78,6 @@ describe("Catalog tab", () => {
     await ui.until(/\ba add/);
     await ui.press("i");
     await ui.until(/Adding now uses a/);
-    await ui.press("o");
-    await ui.until(/Adding now uses a/);
     assert.ok(!existsSync(join(ui.fx.configDir, "skill-shelf/web")));
   });
 

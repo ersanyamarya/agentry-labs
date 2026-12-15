@@ -4,7 +4,7 @@
 
 import { messages } from "@agentry/core/messages";
 import { SearchIcon } from "lucide-react";
-import type { ReactNode, RefObject } from "react";
+import { type ReactNode, type RefObject, useMemo, useState } from "react";
 import { useMediaQuery } from "../hooks/use-media-query.js";
 import { useAppData } from "../lib/app-data.js";
 import { whileLoading } from "../lib/format.js";
@@ -33,6 +33,8 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   className?: string;
   header: string;
+  // Clicking the header sorts the rows by this value; a column without one is not sortable.
+  sortValue?: (row: T) => number | string;
 }
 
 export interface Selection {
@@ -96,6 +98,37 @@ export const ListScreen = <T,>({
   toolbar,
 }: ListScreenProps<T>) => {
   const wide = useMediaQuery("(min-width: 1100px)");
+  const [sort, setSort] = useState<{
+    desc: boolean;
+    header: string;
+  } | null>(null);
+  // One click sorts ascending, the second descending, the third returns to the screen's own order.
+  const ordered = useMemo(() => {
+    const column = sort
+      ? columns.find((one) => one.header === sort.header)
+      : undefined;
+    const value = column?.sortValue;
+    if (!(sort && value)) {
+      return rows;
+    }
+    return [...rows].sort((a, b) => {
+      const left = value(a);
+      const right = value(b);
+      const result =
+        typeof left === "number" && typeof right === "number"
+          ? left - right
+          : String(left).localeCompare(String(right));
+      return sort.desc ? -result : result;
+    });
+  }, [rows, columns, sort]);
+  const cycle = (header: string) =>
+    setSort((old) =>
+      old?.header === header
+        ? old.desc
+          ? null
+          : { header, desc: true }
+        : { header, desc: false }
+    );
   // Until `load` answers every list would read "0 rows"; say it is loading instead.
   const { loading } = useAppData();
   return (
@@ -161,14 +194,42 @@ export const ListScreen = <T,>({
                     />
                   </TableHead>
                 ) : null}
-                {columns.map((column) => (
-                  <TableHead
-                    className={`text-muted-foreground text-[12px] tracking-[0.06em] uppercase ${column.className ?? ""}`}
-                    key={column.header}
-                  >
-                    {column.header}
-                  </TableHead>
-                ))}
+                {columns.map((column) => {
+                  const active = sort?.header === column.header;
+                  const className = `text-muted-foreground text-[12px] tracking-[0.06em] uppercase ${column.className ?? ""}`;
+                  if (!column.sortValue) {
+                    return (
+                      <TableHead className={className} key={column.header}>
+                        {column.header}
+                      </TableHead>
+                    );
+                  }
+                  return (
+                    <TableHead
+                      aria-sort={
+                        active
+                          ? sort.desc
+                            ? "descending"
+                            : "ascending"
+                          : "none"
+                      }
+                      className={className}
+                      key={column.header}
+                    >
+                      <button
+                        aria-label={t.sortBy(column.header)}
+                        className="flex w-full items-center gap-1 uppercase"
+                        onClick={() => cycle(column.header)}
+                        type="button"
+                      >
+                        {column.header}
+                        <span aria-hidden="true">
+                          {active ? (sort.desc ? "↓" : "↑") : ""}
+                        </span>
+                      </button>
+                    </TableHead>
+                  );
+                })}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -182,7 +243,7 @@ export const ListScreen = <T,>({
                   </TableCell>
                 </TableRow>
               ) : (
-                rows.map((row) => {
+                ordered.map((row) => {
                   const id = rowId(row);
                   return (
                     <TableRow

@@ -85,9 +85,9 @@ describe("move skills between project and global scope", () => {
     assert.ok(existsSync(projectProj()));
   });
 
-  test("the retired keys s, a and o show one notice naming m and move nothing", async () => {
+  test("the retired keys s and a show one notice naming m and move nothing", async () => {
     await ui.moveTo(/^>\s+notes/);
-    for (const key of ["a", "o", "s"]) {
+    for (const key of ["a", "s"]) {
       await ui.press(key);
       await ui.until(/Moves now live under m/);
       assert.ok(existsSync(globalNotes()));

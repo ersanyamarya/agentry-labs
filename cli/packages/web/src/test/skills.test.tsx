@@ -231,7 +231,7 @@ describe("the Skills screen", () => {
     ).toBeNull();
   });
 
-  test("s, o, u and a are retired: each shows a notice naming the new key", async () => {
+  test("s, u and a are retired: each shows a notice naming the new key", async () => {
     await mount();
     await userEvent.click(inTable().getByText("run-fallow"));
     await userEvent.keyboard("s");

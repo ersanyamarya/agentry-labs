@@ -127,11 +127,9 @@ describe("Catalog tab beyond skills", () => {
     await ui.until(/helper\s+~\d+\s+● this project/);
   });
 
-  test("a rule goes to ~/.claude/rules in one step; the retired o and i show a notice naming a", async () => {
+  test("a rule goes to ~/.claude/rules in one step; the retired i shows a notice naming a", async () => {
     await ui.moveTo(/^>\s+\S\s+style/);
     assert.match(ui.frame()!, /\ba add/);
-    await ui.press("o");
-    await ui.until(/Adding now uses a/);
     await ui.press("i");
     await ui.until(/Adding now uses a/);
     await ui.press("a");

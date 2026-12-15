@@ -110,6 +110,7 @@ export const BackupsScreen = () => {
         columns={[
           {
             header: t.backup,
+            sortValue: (item) => item.name,
             cell: (item) => (
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-mono text-sm font-medium">
@@ -124,6 +125,7 @@ export const BackupsScreen = () => {
           {
             header: t.kind,
             className: "w-28",
+            sortValue: (item) => item.kind,
             cell: (item) => (
               <Pill
                 tone={
@@ -141,6 +143,7 @@ export const BackupsScreen = () => {
           {
             header: t.size,
             className: "w-24",
+            sortValue: (item) => item.bytes,
             cell: (item) => (
               <span className="text-muted-text font-mono text-xs">
                 {formatBytes(item.bytes)}
@@ -150,6 +153,7 @@ export const BackupsScreen = () => {
           {
             header: t.age,
             className: "w-24",
+            sortValue: (item) => item.days,
             cell: (item) => (
               <span className="text-muted-text text-xs">
                 {formatAge(item.days)}

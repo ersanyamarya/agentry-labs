@@ -235,6 +235,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
       group: group.name,
       target: group.name,
       label: `${open ? "▾" : "▸"} ${group.name}`,
+      sortCost: group.tokens,
       ...skillCells(
         S.count(skills.length),
         group.tokens,
@@ -261,6 +262,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
           group: group.name,
           target: isSkill ? `${group.name}/${item.name}` : undefined,
           label: `    ${item.name}${isSkill ? "" : S.agentSuffix}`,
+          sortCost: item.tokens,
           ...skillCells(
             isSkill ? scopeBadge("shelf") : seg(S.agentWord, DIM),
             item.tokens,
@@ -303,6 +305,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
     skill: skill.source.split("/").at(-1),
     why: whyFixed(skill),
     label: `  ${skill.name}`,
+    sortCost: skill.tokens ?? undefined,
     ...withCells([
       cell([], 9),
       cell(cost(skill.tokens), 5, "right"),
@@ -333,6 +336,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
       plugin: plugin.id,
       enabled: plugin.state === "active",
       label: `  ${plugin.name}:*`,
+      sortCost: plugin.skillTokens,
       ...skillCells(
         S.count(mine.length),
         plugin.skillTokens,
@@ -357,6 +361,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
     id: "total:tokens",
     kind: "total",
     label: S.total.label,
+    sortCost: sum.total,
     ...skillCells("", sum.total, [], []),
     details: [
       S.total.total(sum.total),
@@ -566,6 +571,7 @@ export const ruleRows = (data: Data): Row[] => {
           ruleFile: entry.path,
           ruleTitle: entry.title,
           label: `  ${entry.label}`,
+          sortCost: entry.tokens,
           ...withCells([
             cell(cost(entry.tokens), 5, "right"),
             cell(
@@ -625,6 +631,7 @@ export const agentRows = (data: Data): Row[] => {
         ...list.map((entry) => ({
           id: `agent:${entry.id}`,
           label: `  ${entry.name}`,
+          sortCost: entry.tokens,
           ...withCells([
             cell(cost(entry.tokens), 5, "right"),
             cell(seg(entry.model ?? "-", DIM), 8),
@@ -688,6 +695,7 @@ export const backupRows = (data: Data): Row[] =>
           backup: entry.id,
           restorable: entry.kind === "removed" && Boolean(entry.from),
           label: `  ${entry.name}`,
+          sortCost: entry.bytes,
           ...withCells([
             cell(seg(entry.kind === "fix" ? B.fixSet : B.removed, DIM), 8),
             cell(seg(formatBytes(entry.bytes), DIM), 9, "right"),

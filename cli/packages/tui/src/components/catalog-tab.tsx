@@ -254,7 +254,7 @@ export const CatalogTab = ({
         row.itemKind === "skill" && row.installed
           ? notify(text.alreadyInstalled(row.item, row.installed))
           : startAdd();
-      } else if ((input === "i" || input === "o") && row?.kind === "catalog") {
+      } else if (input === "i" && row?.kind === "catalog") {
         notify(text.nowPressA);
       } else if (input === "u" && row?.kind === "catalog") {
         // biome-ignore lint/suspicious/noUnusedExpressions: short-circuit or ternary used as a statement, kept as written

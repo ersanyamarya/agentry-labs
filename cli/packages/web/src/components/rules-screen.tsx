@@ -68,6 +68,7 @@ export const RulesScreen = () => {
         columns={[
           {
             header: t.file,
+            sortValue: (item) => item.label,
             cell: (item) => (
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-mono text-sm font-medium">
@@ -82,6 +83,7 @@ export const RulesScreen = () => {
           {
             header: t.kind,
             className: "w-28",
+            sortValue: (item) => item.kind,
             cell: (item) => (
               <Pill tone="muted">
                 {item.kind === "rule" ? m.rules.kindRule : m.rules.kindClaudeMd}
@@ -91,6 +93,7 @@ export const RulesScreen = () => {
           {
             header: m.web.common.scope,
             className: "w-28",
+            sortValue: (item) => item.scope,
             cell: (item) => (
               <Pill tone={item.scope === "user" ? "on" : "project"}>
                 {item.scope === "user"
@@ -102,6 +105,7 @@ export const RulesScreen = () => {
           {
             header: t.size,
             className: "w-24",
+            sortValue: (item) => item.bytes,
             cell: (item) => (
               <span className="text-muted-text font-mono text-xs">
                 {formatBytes(item.bytes)}

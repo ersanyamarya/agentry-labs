@@ -375,6 +375,7 @@ export const SkillsScreen = () => {
           {
             header: t.columns.on,
             className: "w-14",
+            sortValue: (row) => (isOn(row, scope) ? 1 : 0),
             cell: (row) => (
               <Switch
                 aria-label={t.turnAria(row.name, isOn(row, scope))}
@@ -387,6 +388,7 @@ export const SkillsScreen = () => {
           },
           {
             header: t.columns.name,
+            sortValue: (row) => row.name,
             cell: (row) => (
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-mono text-sm font-medium">
@@ -401,6 +403,7 @@ export const SkillsScreen = () => {
           {
             header: t.columns.group,
             className: "w-40",
+            sortValue: (row) => row.group ?? "",
             cell: (row) =>
               row.group ? (
                 <span className="text-body truncate font-mono text-xs">
@@ -413,6 +416,7 @@ export const SkillsScreen = () => {
           {
             header: t.columns.scope,
             className: "w-56",
+            sortValue: (row) => scopeLabel(row),
             cell: (row) => <ScopeBadge row={row} />,
           },
         ]}

@@ -368,6 +368,7 @@ const web = {
     filterAria: "Filter",
     selectAllAria: "Select all shown",
     selectAria: (label: string) => `Select ${label}`,
+    sortBy: (column: string) => `Sort by ${column}`,
   },
   help: {
     // Keys that work the same on every screen.
@@ -521,6 +522,7 @@ export const en = {
       ["← / →, 1-9", "switch section"],
       ["↑ / ↓", "move between rows"],
       ["/", "search the rows (enter keeps it)"],
+      ["o", "sort the rows: by name, or by cost where the tab has one"],
       ["*", "mark a row; the next key then applies to all marked rows"],
       ["esc", "clear the search or the marks"],
       ["e", "open the selected row's file in $EDITOR"],
@@ -589,6 +591,13 @@ export const en = {
     marked: (n: number) => `${n} marked (space/x apply to all, esc clears)`,
     filter: (query: string, shown: number, total: number) =>
       `filter "${query}": ${shown} of ${total} (/ edit, esc clear)`,
+    // The order `o` put the rows in; "largest" and "smallest" fit tokens and backup sizes alike.
+    sort: {
+      nameAsc: "sorted by name (o changes)",
+      nameDesc: "sorted by name, reversed (o changes)",
+      costDesc: "sorted, largest first (o changes)",
+      costAsc: "sorted, smallest first (o changes)",
+    },
   },
   skills: {
     notices: {

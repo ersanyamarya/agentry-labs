@@ -77,6 +77,8 @@ export interface Row {
   shelvable?: boolean;
   shelved?: boolean;
   skill?: string;
+  // The number the sort key orders by (tokens, or bytes in Backups); rows without one sort last, whatever the direction.
+  sortCost?: number;
   // The state word (active, on, off, disabled, parked, partial...). When set, ListPane draws its mark (stateMark in
   // theme.ts) between the cursor and the name, dims the whole row when it is off, disabled or parked, and under NO_COLOR
   // adds the word as a trailing STATE column. Rows without it draw as before. A column-header row above stated rows sets

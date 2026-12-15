@@ -336,7 +336,7 @@ Start it from the project folder with `agentry tui`, or type a bare `agentry` in
 - **Copying:** on any preview or result, `c` copies its text (refusals and errors included) to the system clipboard (`pbcopy`, `clip`, `wl-copy` or `xclip`; otherwise the terminal's OSC 52 escape).
 - **Changes it can make** (all except loading and unloading a skill are previewed first and wait for `y`):
   - **Skills, loading:** each Skills row has two state columns, **This project** and **All projects**, each `● loaded`, `○ not loaded` or `◐ partial`. `space` loads or unloads the selected skill for this project, `g` for all projects. Same as `agentry shelf on|off [--global]`.
-  - **Skills, moving:** `m` opens a short menu for the row: All projects (`~/.claude/skills`), This project only, or the Library. Moving into the Library asks for a bundle (`↑/↓` and `enter`, or `n` to type a new name); the skill then sits there, not loaded, until `space`. `y` runs the move; both refuse to overwrite and refuse a skill that is still linked. Same as `agentry shelf shelve|unshelve|promote|demote`. The retired `s`, `a`, `o` and `u` keys show a notice that names `m`.
+  - **Skills, moving:** `m` opens a short menu for the row: All projects (`~/.claude/skills`), This project only, or the Library. Moving into the Library asks for a bundle (`↑/↓` and `enter`, or `n` to type a new name); the skill then sits there, not loaded, until `space`. `y` runs the move; both refuse to overwrite and refuse a skill that is still linked. Same as `agentry shelf shelve|unshelve|promote|demote`. The retired `s`, `a` and `u` keys show a notice that names `m`.
   - **Plugins:** `space` on a `plugin:*` row (Skills tab) previews the `enabledPlugins` edit as a diff; `y` writes it with a backup. Same as `agentry plugin enable|disable`, and `agentry fix --undo` restores it. It applies to new sessions only. Installing and uninstalling plugins is a CLI command (`agentry plugin install|uninstall`), not a TUI key.
   - **Doctor:** `enter` previews a fix as a diff. `y` applies it through the same engine as the CLI, with a backup first. `u` previews undoing the last fix set, and `y` restores it.
   - **MCP:** `space` on a server for all projects previews turning it off (its config is saved, then `claude mcp remove --scope user` runs, with a backup of `~/.claude.json`); turned-off servers stay in the list as `○ off`, and `space` adds them back with `claude mcp add-json`. Same as `agentry mcp disable|enable <name>`, `agentry mcp list-parked`. The saved configs live in `~/.claude/agentry/parked-mcp.json` (mode 0600), with their secrets, exactly as exposed as `~/.claude.json`. Plugin, project `.mcp.json` and desktop servers say who manages them instead.
@@ -360,6 +360,7 @@ Shared by every tab:
 | ← / →, 1-9 | switch section (1-9 follow the sidebar order) |
 | ↑ / ↓ | move between rows |
 | / | search the rows (enter keeps it, esc clears it) |
+| o | sort the rows (name, then cost where the tab has one; again reverses, then restores the tab's order) |
 | * | mark or unmark the row; the next key applies to all marked rows (one preview, one y) |
 | esc | clear the search, or the marks |
 | e | open the selected row's file in $EDITOR |
@@ -382,7 +383,7 @@ Per tab (the footer shows the keys that apply to the selected row):
 | Doctor | `enter` preview a fix · `u` undo the last fix set |
 | Backups | `u` restore a removed skill or updated copy · `X` delete a backup (no copy kept) · `d` delete backups 30+ days old |
 
-Retired keys (`s`, `a`, `o`, `u` on Skills; `i`, `o` on Catalog; `x` on Backups) show a one-line notice that names the new key.
+Retired keys (`s`, `a`, `u` on Skills; `i` on Catalog; `x` on Backups) show a one-line notice that names the new key.
 
 There are no Copilot or OpenCode keys or columns. Every change a key makes (load or unload a skill, add or remove an MCP server, agent or rule) also updates Copilot and OpenCode when their folders exist; the preview lists those lines ("Copilot: link skill x"). The sidebar has one line per present agent: "Copilot: in sync", or "OpenCode: 2 differ" when `agentry sync` has work to do.
 

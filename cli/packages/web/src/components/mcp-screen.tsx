@@ -251,6 +251,7 @@ export const McpScreen = () => {
           {
             header: m.web.common.on,
             className: "w-14",
+            sortValue: (item) => (item.state === "active" ? 1 : 0),
             cell: (item) => (
               <Switch
                 aria-label={t.turnAria(item.name, item.state === "active")}
@@ -263,6 +264,7 @@ export const McpScreen = () => {
           },
           {
             header: t.server,
+            sortValue: (item) => item.name,
             cell: (item) => (
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-mono text-sm font-medium">
@@ -277,11 +279,13 @@ export const McpScreen = () => {
           {
             header: m.web.common.scope,
             className: "w-28",
+            sortValue: (item) => item.scope,
             cell: (item) => <Pill tone="muted">{item.scope}</Pill>,
           },
           {
             header: m.web.common.state,
             className: "w-40",
+            sortValue: (item) => item.state,
             cell: (item) => (
               <Pill tone={stateTone(item.state)}>{item.state}</Pill>
             ),

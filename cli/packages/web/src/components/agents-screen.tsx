@@ -38,6 +38,7 @@ export const AgentsScreen = () => {
       columns={[
         {
           header: t.agent,
+          sortValue: (item) => item.name,
           cell: (item) => (
             <div className="flex min-w-0 flex-col gap-0.5">
               <span className="truncate font-mono text-sm font-medium">
@@ -52,6 +53,7 @@ export const AgentsScreen = () => {
         {
           header: m.web.common.model,
           className: "w-28",
+          sortValue: (item) => item.model ?? "",
           cell: (item) => (
             <span className="text-muted-text font-mono text-xs">
               {item.model ?? "-"}
@@ -61,6 +63,7 @@ export const AgentsScreen = () => {
         {
           header: m.web.common.scope,
           className: "w-28",
+          sortValue: (item) => item.scope,
           cell: (item) => (
             <Pill tone={item.scope === "user" ? "on" : "project"}>
               {item.scope === "user"
@@ -72,6 +75,7 @@ export const AgentsScreen = () => {
         {
           header: m.web.common.cost,
           className: "w-24",
+          sortValue: (item) => item.tokens,
           cell: (item) => (
             <span className="text-muted-text font-mono text-xs">
               ~{item.tokens}

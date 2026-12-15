@@ -138,6 +138,8 @@ export const HooksScreen = () => {
           {
             header: m.web.common.on,
             className: "w-14",
+            sortValue: (item) =>
+              !item.parked && item.state === "active" ? 1 : 0,
             cell: (item) => (
               <Switch
                 aria-label={t.turnAria(item.event, item.state === "active")}
@@ -150,6 +152,7 @@ export const HooksScreen = () => {
           },
           {
             header: t.hook,
+            sortValue: (item) => `${item.event} ${item.matcher ?? ""}`,
             cell: (item) => (
               <div className="flex min-w-0 flex-col gap-0.5">
                 <span className="truncate font-mono text-sm font-medium">
@@ -165,11 +168,13 @@ export const HooksScreen = () => {
           {
             header: m.web.common.scope,
             className: "w-28",
+            sortValue: (item) => scopeWord(item.scope),
             cell: (item) => <Pill tone="muted">{scopeWord(item.scope)}</Pill>,
           },
           {
             header: m.web.common.state,
             className: "w-36",
+            sortValue: (item) => item.state,
             cell: (item) => (
               <Pill tone={stateTone(item.state)}>{item.state}</Pill>
             ),

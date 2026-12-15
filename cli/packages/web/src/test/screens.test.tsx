@@ -164,6 +164,21 @@ describe("Rules", () => {
   });
 });
 
+describe("Sorting", () => {
+  test("a sortable header cycles ascending, descending, then the screen's own order", async () => {
+    mount(<RulesScreen />);
+    await inTable().findByText("commit-attribution");
+    const first = () => screen.getAllByRole("row")[1]?.textContent ?? "";
+    const size = screen.getByRole("button", { name: "Sort by Size" });
+    await userEvent.click(size);
+    expect(first()).toContain("trail");
+    await userEvent.click(size);
+    expect(first()).toContain("CLAUDE.md");
+    await userEvent.click(size);
+    expect(first()).toContain("commit-attribution");
+  });
+});
+
 describe("Rules delete", () => {
   test("X deletes with no copy: backup false in the dry run", async () => {
     mount(<RulesScreen />);

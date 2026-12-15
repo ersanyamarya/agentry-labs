@@ -249,7 +249,6 @@ export const SkillsTab = ({
       } else if (
         input === "s" ||
         input === "a" ||
-        input === "o" ||
         (input === "u" && row?.kind === "skill")
       ) {
         notify(text.nowPressM);
