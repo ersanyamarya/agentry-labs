@@ -19,7 +19,7 @@ Editor config files:
 | Cursor      | `.cursor/mcp.json`              |
 | VS Code     | `.vscode/mcp.json`              |
 | OpenCode    | `opencode.json`                 |
-| Codex       | the Codex config file (manual) |
+| Codex       | `~/.codex/config.toml` (manual) |
 
 ---
 
