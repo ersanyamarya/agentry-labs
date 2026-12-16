@@ -18,10 +18,14 @@ const PLUGIN_SRC = join(PLUGIN_DIR, "index.js");
 const shaOf = (file) => createHash("sha256").update(readFileSync(file)).digest("hex");
 const pluginSha = shaOf(PLUGIN_SRC);
 const packageSha = shaOf(join(PLUGIN_DIR, "package.json"));
+const ADHD_DIR = join(repo, "global", "opencode", "plugins", "agentry-adhd"); // sorts before agentry-trail in the report
+const adhdFiles = (oc) => ["index.js", "package.json"].map((name) => ({ path: join(oc, "plugins", "agentry-adhd", name), sha256: shaOf(join(ADHD_DIR, name)) }));
 // Puts the plugin's files where setup would, so a run has nothing to add for them.
 const installPlugin = (oc) => {
-	mkdirSync(join(oc, "plugins", "agentry-trail"), { recursive: true });
-	for (const name of ["index.js", "package.json"]) writeFileSync(join(oc, "plugins", "agentry-trail", name), readFileSync(join(PLUGIN_DIR, name)));
+	for (const [plugin, dir] of [["agentry-adhd", ADHD_DIR], ["agentry-trail", PLUGIN_DIR]]) {
+		mkdirSync(join(oc, "plugins", plugin), { recursive: true });
+		for (const name of ["index.js", "package.json"]) writeFileSync(join(oc, "plugins", plugin, name), readFileSync(join(dir, name)));
+	}
 };
 const CONTEXT7 = { type: "remote", url: "https://mcp.context7.com/mcp", oauth: false, headers: { CONTEXT7_API_KEY: "{env:CONTEXT7_API_KEY}" } };
 
@@ -85,6 +89,7 @@ test("--write on a new file: exact context7 entry, V2 shape, rule entries, repor
 		instructions: ruleEntries(),
 		created: [["mcp"], ["mcp", "servers"], ["instructions"]],
 		files: [
+			...adhdFiles(s.oc),
 			{ path: join(s.oc, "plugins", "agentry-trail", "index.js"), sha256: pluginSha },
 			{ path: join(s.oc, "plugins", "agentry-trail", "package.json"), sha256: packageSha },
 		],
@@ -424,7 +429,7 @@ test("plugin: a copy that differs and was not written by setup is left with a wa
 	assert.equal(r.status, 0, r.stderr);
 	assert.match(r.stdout, /warning: plugins\/agentry-trail\/index\.js: differs from the setup copy; left as is/);
 	assert.equal(readFileSync(join(s.oc, "plugins", "agentry-trail", "index.js"), "utf8"), "// mine\n");
-	assert.deepEqual(readReport(s).files.map((f) => f.path.split("/").pop()), ["package.json"]); // the edited index.js is not recorded
+	assert.deepEqual(readReport(s).files.filter((f) => f.path.includes("agentry-trail")).map((f) => f.path.split("/").pop()), ["package.json"]); // the edited index.js is not recorded
 });
 
 test("plugin: a copy an earlier setup wrote and nobody edited is updated, the old one kept as .bak", () => {
@@ -441,6 +446,7 @@ test("plugin: a copy an earlier setup wrote and nobody edited is updated, the ol
 	assert.equal(readFileSync(target, "utf8"), readFileSync(PLUGIN_SRC, "utf8"));
 	assert.ok(readdirSync(join(s.oc, "plugins", "agentry-trail")).some((n) => n.startsWith("index.js.bak-")));
 	assert.deepEqual(readReport(s).files, [
+		...adhdFiles(s.oc),
 		{ path: target, sha256: pluginSha, replaced: true },
 		{ path: join(s.oc, "plugins", "agentry-trail", "package.json"), sha256: packageSha },
 	]);

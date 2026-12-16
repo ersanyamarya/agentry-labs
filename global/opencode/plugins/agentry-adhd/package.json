@@ -1,0 +1,8 @@
+{
+	"name": "agentry-adhd",
+	"version": "1.0.0",
+	"private": true,
+	"description": "OpenCode V2 plugin: delivers the i-have-adhd always-on ruleset as a synthetic message (agentry-labs)",
+	"type": "module",
+	"main": "index.js"
+}
