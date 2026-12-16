@@ -239,6 +239,10 @@ exports[`--json contract shapes (version 1) > status --json 1`] = `
   "skills": {
     "items": [
       {
+        "frontmatter": {
+          "description?": "string",
+          "name": "string",
+        },
         "kind": "string",
         "name": "string",
         "plugin?": "string",

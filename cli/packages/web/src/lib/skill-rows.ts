@@ -9,6 +9,7 @@ export type SkillKind = "shelf" | "global" | "project" | "plugin";
 
 export interface SkillRow {
   broken: boolean;
+  frontmatter?: Record<string, string>;
   global: boolean;
   group?: string;
   id: string;
@@ -36,6 +37,7 @@ export const skillRows = (load: LoadData): SkillRow[] => {
           global: item.global,
           source: item.source,
           tokens: item.tokens,
+          ...(item.frontmatter ? { frontmatter: item.frontmatter } : {}),
           broken: false,
         });
       }
@@ -61,6 +63,7 @@ export const skillRows = (load: LoadData): SkillRow[] => {
       global: kind === "global",
       source: item.source,
       tokens: item.tokens,
+      ...(item.frontmatter ? { frontmatter: item.frontmatter } : {}),
       broken: item.state === "broken" || item.kind === "broken",
     });
   }

@@ -80,6 +80,15 @@ test("the footer lists only the keys of the current tab", async () => {
   assert.doesNotMatch(ui.frame()!, /space this project/);
 });
 
+test("a skill's details show its frontmatter fields", async () => {
+  await ui.moveTo(/^>\s+notes/);
+  await ui.until(/frontmatter:/);
+  const frame = stripAnsi(ui.frame()!);
+  assert.match(frame, /frontmatter:/);
+  assert.match(frame, /name: notes/);
+  assert.match(frame, /description: z{8}/);
+});
+
 test("a long path in the details is cut in the middle with an ellipsis, keeping both ends", async () => {
   // The cut only happens when the path is long; a CI temp folder (/tmp/...) is short, so build a long one here.
   const outer = mkdtempSync(join(tmpdir(), "agentry-long-"));

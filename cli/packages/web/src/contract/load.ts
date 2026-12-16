@@ -13,6 +13,7 @@ const readError = z.object({ message: z.string(), source: z.string() });
 const pluginState = z.enum(["active", "disabled", "not-here", "not-installed"]);
 
 export const skillItemSchema = z.object({
+  frontmatter: z.record(z.string(), z.string()).optional(),
   kind: z.enum(["file", "symlink", "broken"]),
   name: z.string(),
   plugin: z.string().optional(),
@@ -225,6 +226,7 @@ export const shelfGroupSchema = z.object({
   state: z.string(),
   items: z.array(
     z.object({
+      frontmatter: z.record(z.string(), z.string()).optional(),
       kind: z.enum(["skills", "agents"]),
       name: z.string(),
       source: z.string(),

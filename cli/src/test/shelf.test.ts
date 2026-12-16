@@ -12,6 +12,8 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
+import { createPaths } from "@agentry/core/paths";
+import { createShelf } from "@agentry/core/shelf";
 import { afterEach, beforeEach, describe, test } from "vitest";
 import type { Fixture } from "./helpers/fixture.js";
 import { createFixture } from "./helpers/fixture.js";
@@ -31,6 +33,30 @@ const exclude = () =>
     .join("");
 
 describe("shelf list", () => {
+  test("groups() includes each skill's frontmatter", () => {
+    writeFileSync(
+      join(fx.configDir, "skill-shelf/audit/review/SKILL.md"),
+      "---\nname: review\ndescription: Review a change\nargument-hint: <path>\n---\n"
+    );
+    const paths = createPaths({
+      cwd: fx.repo,
+      env: {
+        ...process.env,
+        AGENTRY_HOME: fx.home,
+        CLAUDE_CONFIG_DIR: fx.configDir,
+      },
+    });
+    const review = createShelf(paths)
+      .groups()
+      .flatMap((group) => group.items)
+      .find((item) => item.name === "review");
+    assert.deepEqual(review?.frontmatter, {
+      name: "review",
+      description: "Review a change",
+      "argument-hint": "<path>",
+    });
+  });
+
   test("shows every group as off with skill and agent counts", () => {
     const { status, stdout } = fx.run(["shelf", "list"]);
     assert.equal(status, 0);

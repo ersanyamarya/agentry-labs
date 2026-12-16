@@ -10,6 +10,7 @@ import {
   statSync,
 } from "node:fs";
 import { dirname, join, relative, resolve, sep } from "node:path";
+import { readFrontmatter } from "../frontmatter.js";
 import type { Paths } from "../paths.js";
 import { descriptionTokens } from "../tokens.js";
 import type {
@@ -115,6 +116,7 @@ export const createSkillsReader = (
           continue;
         }
         const file = join(dir, name, "SKILL.md");
+        const frontmatter = info.kind === "broken" ? {} : readFrontmatter(file);
         skills.push({
           name: prefix + name,
           scope: meta.scope,
@@ -122,6 +124,7 @@ export const createSkillsReader = (
           ...info,
           state: info.kind === "broken" ? "broken" : (meta.state ?? "active"),
           tokens: info.kind === "broken" ? null : descriptionTokens(file),
+          ...(Object.keys(frontmatter).length > 0 ? { frontmatter } : {}),
           ...(meta.plugin ? { plugin: meta.plugin } : {}),
         });
       }

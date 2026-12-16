@@ -93,6 +93,10 @@ describe("skills reader", () => {
       skills.find((item) => item.name === "tools:s1")!.plugin,
       "tools@mk"
     );
+    assert.deepEqual(skills.find((item) => item.name === "proj")!.frontmatter, {
+      name: "proj",
+      description: "x".repeat(40),
+    });
     assert.deepEqual(
       skipped.map(({ path, count }) => ({ path, count })),
       [{ path: join(configDir, "skills", "synced"), count: 1 }]
@@ -393,6 +397,7 @@ describe("status", () => {
       "kind",
       "state",
       "tokens",
+      "frontmatter",
     ]);
     assert.deepEqual(Object.keys(data.hooks), ["items", "disableAllHooks"]);
     assert.deepEqual(Object.keys(data.hooks.items[0]), [

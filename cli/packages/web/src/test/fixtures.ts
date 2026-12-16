@@ -23,6 +23,12 @@ export const loadFixture = (): LoadData =>
             source: "/home/me/.claude/skills/run-fallow",
             state: "active",
             tokens: 158,
+            frontmatter: {
+              name: "run-fallow",
+              description: "Find dead code, duplicates and complexity.",
+              "argument-hint": "[path]",
+              "disable-model-invocation": "true",
+            },
           },
           {
             kind: "file",
@@ -241,6 +247,10 @@ export const loadFixture = (): LoadData =>
             tokens: 10,
             project: false,
             global: true,
+            frontmatter: {
+              name: "audit-one",
+              description: "Audit a page.",
+            },
           },
           {
             kind: "skills",

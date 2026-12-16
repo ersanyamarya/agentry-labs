@@ -37,6 +37,7 @@ export interface Row {
   enabled?: boolean;
   file?: string;
   finding?: Finding;
+  frontmatter?: Record<string, string>;
   globalOn?: boolean;
   // skills
   group?: string;

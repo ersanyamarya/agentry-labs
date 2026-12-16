@@ -283,6 +283,9 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
             D.toggle(isSkill ? S.item.toggleSkill : S.item.toggleAgent),
           ],
           file: isSkill ? `${item.source}/SKILL.md` : item.source,
+          ...(isSkill && item.frontmatter
+            ? { frontmatter: item.frontmatter }
+            : {}),
         });
       }
     }
@@ -322,6 +325,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
     ]),
     details: [whyFixed(skill), ...skillDetails(skill)],
     file: skill.kind === "broken" ? undefined : `${skill.source}/SKILL.md`,
+    ...(skill.frontmatter ? { frontmatter: skill.frontmatter } : {}),
   });
   section(S.sections.global, own("user"), skillRow);
   section(S.sections.project, own("project"), skillRow);

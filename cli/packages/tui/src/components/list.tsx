@@ -235,31 +235,45 @@ export const ListPane = ({
 };
 
 // "label: value" lines show a dim label and the value; a state value gets its badge colour.
-const LABELLED = /^([a-z][a-z ]{0,18}): (.+)$/;
+const LABELLED = /^([A-Za-z][A-Za-z0-9_ -]{0,30}): (.+)$/;
+
+// The frontmatter block under a row's own details: a heading then one `key: value` line per field.
+const frontmatterLines = (frontmatter: Record<string, string> | undefined) =>
+  frontmatter
+    ? [
+        messages().skills.detail.frontmatter,
+        ...Object.entries(frontmatter).map(
+          ([key, value]) => `${key}: ${value.replace(/\s*\n\s*/g, " ")}`
+        ),
+      ]
+    : [];
 
 const DetailLine = ({
   line,
   plain,
   inner,
+  wrap,
 }: {
   line: string;
   plain: boolean;
   inner: number;
+  wrap?: boolean;
 }) => {
   const style = useStyle();
   const match = plain ? undefined : LABELLED.exec(line);
   if (line === "Working...") {
     return <Busy text={line} />;
   }
+  const wrapped = plain || wrap;
   if (!match) {
     return (
-      <Text wrap={plain ? "wrap" : "truncate-end"}>
-        {plain ? line || " " : middle(line || " ", inner)}
+      <Text wrap={wrapped ? "wrap" : "truncate-end"}>
+        {wrapped ? line || " " : middle(line || " ", inner)}
       </Text>
     );
   }
-  // Explanations (why a row cannot be toggled, advice) wrap; paths and values are cut in the middle.
-  const wraps = ["toggle", "note", "advice"].includes(match[1]);
+  // Explanations (why a row cannot be toggled, advice) and frontmatter wrap; paths and values are cut in the middle.
+  const wraps = wrapped || ["toggle", "note", "advice"].includes(match[1]);
   // Cut by hand (middle …) to the room left after the label: Ink's own truncation of nested text can overrun the border.
   const value = wraps
     ? match[2]
@@ -308,10 +322,12 @@ const DetailRow = ({
   line,
   lines,
   inner,
+  wrap,
 }: {
   line: string;
   lines?: string[];
   inner: number;
+  wrap?: boolean;
 }) => {
   const style = useStyle();
   return lines &&
@@ -325,7 +341,7 @@ const DetailRow = ({
       {line}
     </Text>
   ) : (
-    <DetailLine inner={inner} line={line} plain={Boolean(lines)} />
+    <DetailLine inner={inner} line={line} plain={Boolean(lines)} wrap={wrap} />
   );
 };
 
@@ -348,13 +364,18 @@ export const DetailsPane = ({
 }: DetailsPaneProps) => {
   const style = useStyle();
   const { ascii } = React.useContext(ThemeContext);
-  const text = (lines ?? row?.details ?? []).map((line) =>
+  const frontmatter = lines ? [] : frontmatterLines(row?.frontmatter);
+  const raw = [...(lines ?? row?.details ?? []), ...frontmatter].map((line) =>
     line.replaceAll("\t", "  ")
   );
+  const frontmatterSet = new Set(
+    frontmatter.map((line) => line.replaceAll("\t", "  "))
+  );
+  const wrapsLine = (line: string) => !lines && frontmatterSet.has(line);
   const { stacked } = layout;
   const inner = stacked ? layout.cols : layout.detailsWidth - 4; // minus border and padding
   const shown = clipLines(
-    text,
+    raw,
     stacked ? (lines ? 16 : STACKED_DETAILS_LINES) : Math.max(height, 8)
   );
   // Stacked, a row's details name it with its group in the title, and short `label: value` pairs share a line.
@@ -377,7 +398,13 @@ export const DetailsPane = ({
         // biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id; the list is rebuilt on every render
         <Box gap={5} key={index}>
           {entry.map((line) => (
-            <DetailLine inner={inner} key={line} line={line} plain={false} />
+            <DetailLine
+              inner={inner}
+              key={line}
+              line={line}
+              plain={false}
+              wrap={wrapsLine(line)}
+            />
           ))}
         </Box>
       ) : (
@@ -385,8 +412,9 @@ export const DetailsPane = ({
           inner={inner}
           // biome-ignore lint/suspicious/noArrayIndexKey: rows have no stable id; the list is rebuilt on every render
           key={index}
-          line={entry[0]}
+          line={entry[0] ?? ""}
           lines={lines}
+          wrap={wrapsLine(entry[0] ?? "")}
         />
       )
     ),

@@ -129,6 +129,8 @@ export type SkillKind = "file" | "symlink" | "broken";
 export type SkillState = "active" | "broken" | PluginState;
 
 export interface SkillItem {
+  /** Parsed YAML frontmatter of SKILL.md, key to value; absent when the file has none. */
+  frontmatter?: Record<string, string>;
   kind: SkillKind;
   name: string;
   plugin?: string;

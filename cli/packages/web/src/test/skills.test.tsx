@@ -58,6 +58,19 @@ describe("skill rows", () => {
       "project:proj-only",
     ]);
   });
+
+  test("frontmatter is carried from shelf groups and status items", () => {
+    const rows = skillRows(loadFixture());
+    expect(rows.find((row) => row.name === "audit-one")?.frontmatter).toEqual({
+      name: "audit-one",
+      description: "Audit a page.",
+    });
+    expect(
+      rows.find((row) => row.name === "run-fallow")?.frontmatter?.[
+        "argument-hint"
+      ]
+    ).toBe("[path]");
+  });
 });
 
 describe("the Skills screen", () => {
@@ -67,6 +80,19 @@ describe("the Skills screen", () => {
     expect(inTable().getByText("proj-only")).toBeTruthy();
     expect(
       screen.getByText("4 skills · 3 loaded · 1 in the library")
+    ).toBeTruthy();
+  });
+
+  test("the details show the skill's full frontmatter", async () => {
+    await mount();
+    await userEvent.click(inTable().getByText("run-fallow"));
+    const panel = screen.getByLabelText("Skill details");
+    expect(within(panel).getByText("Frontmatter")).toBeTruthy();
+    expect(within(panel).getByText("argument-hint")).toBeTruthy();
+    expect(within(panel).getByText("[path]")).toBeTruthy();
+    expect(within(panel).getByText("disable-model-invocation")).toBeTruthy();
+    expect(
+      within(panel).getByText("Find dead code, duplicates and complexity.")
     ).toBeTruthy();
   });
 
@@ -283,6 +309,6 @@ describe("the Skills screen", () => {
     expect(screen.queryByLabelText("Skill details")).toBeNull();
     await userEvent.click(inTable().getByText("run-fallow"));
     const sheet = await screen.findByRole("dialog");
-    expect(within(sheet).getByText("run-fallow")).toBeTruthy();
+    expect(within(sheet).getAllByText("run-fallow").length).toBeGreaterThan(0);
   });
 });

@@ -93,6 +93,7 @@ const web = {
     removed: "Removed",
     path: "Path",
     cost: "Cost",
+    frontmatter: "Frontmatter",
     group: capital(bundle),
     state: "State",
     brokenLink: "broken link",
@@ -674,6 +675,7 @@ export const en = {
         `scope: ${scope}${plugin ? ` (${plugin})` : ""}`,
       tokensDescription: (tokens: string) => `tokens: ${tokens} (description)`,
       linksTo: (target: string) => `links to: ${target}`,
+      frontmatter: "frontmatter:",
     },
     whyFixed: {
       project: `skill for ${thisProject} (this repo's .claude/skills): e opens it, m moves it to the ${library} or ${allProjects}`,

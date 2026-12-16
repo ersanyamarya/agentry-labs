@@ -47,7 +47,8 @@ const unquote = (value: string): string =>
   value.replace(/^(["'])(.*)\1$/, "$2").trim();
 
 // The frontmatter's top-level `key: value` lines. A list written over several lines (`- item`) is joined with commas;
-// `[a, b]` loses its brackets. Anything the file does not say is left out.
+// `[a, b]` loses its brackets. Anything the file does not say is left out. Block scalars stay as their indicator
+// (`>` or `|`) so callers such as the OpenCode agent translation can refuse multi-line descriptions.
 export const frontmatter = (
   text: string
 ): Record<string, string | undefined> => {

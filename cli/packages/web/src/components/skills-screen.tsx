@@ -4,7 +4,7 @@
 import { messages } from "@agentry/core/messages";
 import { useMutation } from "@tanstack/react-query";
 import { PlusIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { Fragment, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useShortcuts } from "../hooks/use-shortcuts.js";
 import { useAppData, useReload } from "../lib/app-data.js";
@@ -325,6 +325,23 @@ export const SkillsScreen = () => {
           </>
         ) : null}
       </dl>
+      {selected.frontmatter && Object.keys(selected.frontmatter).length > 0 ? (
+        <div className="flex flex-col gap-2">
+          <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+            {t.frontmatter}
+          </h3>
+          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
+            {Object.entries(selected.frontmatter).map(([key, value]) => (
+              <Fragment key={key}>
+                <dt className="text-muted-foreground font-mono">{key}</dt>
+                <dd className="text-body font-mono break-words whitespace-pre-wrap">
+                  {value}
+                </dd>
+              </Fragment>
+            ))}
+          </dl>
+        </div>
+      ) : null}
       <div className="flex flex-wrap gap-2">
         {movesFor(selected).length > 0 ? (
           <Button className="h-11 flex-1" onClick={askMove} variant="outline">

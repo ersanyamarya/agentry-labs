@@ -23,6 +23,7 @@ import {
 import { dirname, join, relative, resolve, sep } from "node:path";
 import type { ReconcileScopeItem } from "./agents-reconcile.js";
 import { removedCopyPath, saveRemovedCopy } from "./backups.js";
+import { readFrontmatter } from "./frontmatter.js";
 import { messages } from "./messages.js";
 import type { Paths } from "./paths.js";
 import { descriptionTokens } from "./tokens.js";
@@ -30,6 +31,7 @@ import { descriptionTokens } from "./tokens.js";
 export type ShelfKind = "skills" | "agents";
 
 export interface ShelfItem {
+  frontmatter?: Record<string, string>;
   kind: ShelfKind;
   name: string;
   source: string;
@@ -178,13 +180,16 @@ export const createShelf = (
   const groupItems = (name: string): ShelfItem[] => [
     ...listDirs(join(shelfDir, name))
       .filter((skill) => skill !== "agents")
-      .map(
-        (skill): ShelfItem => ({
+      .map((skill): ShelfItem => {
+        const source = join(shelfDir, name, skill);
+        const frontmatter = readFrontmatter(join(source, "SKILL.md"));
+        return {
           kind: "skills",
           name: skill,
-          source: join(shelfDir, name, skill),
-        })
-      ),
+          ...(Object.keys(frontmatter).length > 0 ? { frontmatter } : {}),
+          source,
+        };
+      }),
     ...listEntries(
       join(shelfDir, name, "agents"),
       (entry) => entry.isFile() && entry.name.endsWith(".md")
