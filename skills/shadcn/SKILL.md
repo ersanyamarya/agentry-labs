@@ -5,6 +5,8 @@ user-invocable: false
 allowed-tools: Bash(npx shadcn@latest *), Bash(pnpm dlx shadcn@latest *), Bash(bunx --bun shadcn@latest *)
 ---
 
+<!-- Vendored from https://github.com/shadcn-ui/ui/tree/main/skills/shadcn at e6e247e. Local addition: the Monorepo layout section and the -c hint after the info JSON. -->
+
 # shadcn/ui
 
 A framework for building ui, components and design systems. Components are added as source code to the user's project via the CLI.
