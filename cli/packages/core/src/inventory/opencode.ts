@@ -1,5 +1,5 @@
 // Lists what OpenCode loads for a folder: instruction sources, MCP servers, agents and skills.
-// Sources, precedence and the phase plan: cli/docs/opencode-support.md. Read-only; secrets are masked.
+// Sources and precedence: cli/docs/opencode-support.md. Read-only; secrets are masked.
 // OpenCode reads .claude/skills and .agents/skills itself; those entries are marked `native`.
 
 import {

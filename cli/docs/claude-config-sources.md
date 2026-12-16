@@ -322,7 +322,7 @@ its frontmatter `description` in every session (`lib/tokens.mjs`).
 - Env vars that move files: `CLAUDE_CONFIG_DIR` (everything under `~/.claude`, plus `.claude.json` moves inside it
   [probe]), `CLAUDE_CODE_PLUGIN_CACHE_DIR`, `CLAUDE_CODE_PLUGIN_SEED_DIR`. [docs: env-vars]
 
-## Reader contract (MCP, implemented in `lib/inventory/mcp.mjs`)
+## Reader contract (MCP, implemented in `packages/core/src/inventory/mcp.ts`)
 
 `createMcpReader(paths, { platform } = {})` → `{ read({ cwd }) }` → `{ servers, errors }`. Masking helpers live in
 `lib/mask.mjs` for the other readers (hook commands, settings `env`). Settings are read from `<top>` (the working-tree

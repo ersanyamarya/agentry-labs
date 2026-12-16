@@ -135,6 +135,8 @@ Decisions and surprises kept from implemented plans, oldest first. The plans the
 
 ## agentry: share Claude's skills and MCP servers with Copilot, by choice
 
+> **Partly replaced in 0.9.0.** The rows about `agentry copilot ...` commands (`share`, `unshare`, `trust`, `untrust`), the `C` and `T` keys, the Copilot column and the web `copilot` contract group are gone: see "agentry: one action, every agent". The goal, the two kinds of choice, the fix-engine and ownership-store rows, and the MCP translation rules still hold.
+
 | Date | Decision |
 |---|---|
 | 2026-11-16 | Goal fixed with the user: agentry lets Copilot use Claude's user skills, agents, rules and MCP servers, but nothing happens automatically; the user picks per item and per repo, from the CLI, the TUI and the web UI. |
@@ -174,7 +176,7 @@ Decisions and surprises kept from implemented plans, oldest first. The plans the
 
 ## agentry: one action, every agent
 
-Superseded parts of `cli/docs/opencode-support.md` (the per-agent commands, keys and columns) are marked there. The design is in this section's rows; the plan file was deleted.
+The per-agent commands, keys and columns in earlier sections (`agentry copilot ...`, `agentry opencode ...`, the `C`, `T` and `O` keys, the Copilot and OpenCode columns and the web `copilot` contract group) were removed in 0.9.0, and the phase plan in `cli/docs/opencode-support.md` was deleted. The design is in this section's rows.
 
 | Date | Decision |
 |---|---|

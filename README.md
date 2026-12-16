@@ -12,7 +12,7 @@ Reusable skills, rules, Claude guidance, and tooling for AI agents
 
 ## What is Agentry Labs?
 
-A collection of framework-agnostic AI agent components — Claude Code skills and guidance files, GitHub Copilot agents, Cursor rules, and MCP configs. Designed for reuse across projects.
+A collection of framework-agnostic AI agent components — Claude Code skills, rules and guidance files, plus the config that wires them (and MCP servers) into GitHub Copilot and OpenCode. Designed for reuse across projects.
 
 ## Install on any machine
 
@@ -108,7 +108,7 @@ The context7 MCP entry reads `CONTEXT7_API_KEY` from your shell environment (exp
 ### Skill library
 
 Every loaded skill puts its name and description in every session, and past the listing budget Claude Code drops
-descriptions, so rarely used skills crowd out the useful ones. Rarely used bundles live in `~/.claude/skill-shelf/<bundle>/` instead (the five topic bundles, plus local bundles such as `video`, `audit`, `design`, `dev-tools`) and are linked in when needed. Every bundle is in the library, so installs never copy them back. Load one with `agentry shelf on <bundle>`; every shelf command is in [cli/README.md](cli/README.md#command-reference).
+descriptions, so rarely used skills crowd out the useful ones. Rarely used bundles live in `~/.claude/skill-shelf/<bundle>/` instead (the seven topic bundles, plus local bundles such as `audit`, `design`, `dev-tools`) and are linked in when needed. Every bundle is in the library, so installs never copy them back. Load one with `agentry shelf on <bundle>`; every shelf command is in [cli/README.md](cli/README.md#command-reference).
 
 ### agentry CLI
 
@@ -137,8 +137,8 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 - `skills/`: Claude Code skills, one folder each
 - `rules/`: context7 and trail rules (setup installs each as a user-level rule)
 - `claude-md-files/`: reusable CLAUDE.md templates
-- `global/`: the settings fragment, MCP config and `helpers/` (`trail-autobuild.sh`, and `agentry-sync.sh`, a SessionStart hook that runs `agentry sync --quiet` in the background so Copilot and OpenCode follow Claude) that the `config` part of `scripts/setup.sh` applies through `scripts/apply-global.mjs`
-- `scripts/`: `setup.sh` and its helpers, the bundle check, the skill drift check and the README cover generator
+- `global/`: the settings fragment, MCP config, `copilot/` (Copilot settings fragment, MCP entry, trail hook), `opencode/plugins/` (`agentry-trail`, `agentry-adhd`) and `helpers/` (`trail-autobuild.sh`, and `agentry-sync.sh`, a SessionStart hook that runs `agentry sync --quiet` in the background so Copilot and OpenCode follow Claude) that the `config` part of `scripts/setup.sh` applies through `scripts/apply-global.mjs`
+- `scripts/`: `setup.sh` and its helpers, `apply-global.mjs` and `lib/` (the config step), `setup-manifest.mjs`, the bundle check, the skill drift check, `test/` and the README cover generator
 - `cli/`: the `agentry` CLI and terminal UI in TypeScript, with its own [README](cli/README.md) and [CLAUDE.md](cli/CLAUDE.md)
 - `bundles.tsv`: the bundle each component belongs to
 
@@ -146,7 +146,7 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 
 ### Skills (`.claude/skills/`)
 
-**`global`** (any project; install once into `~/.claude`):
+**`general`** (any project; install once into `~/.claude`):
 
 | Skill | Description |
 |-------|-------------|
@@ -155,7 +155,6 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 | `humanize-and-unslop` | Edit drafts into plain, specific, human-sounding writing by removing AI tells (banned vocabulary, em dashes, curly quotes, puffery, chatbot phrases, formulaic structures) |
 | `phased-plan` | Write a short phased implementation plan where every phase ships something testable and each task row names the cheapest model tier that does it, mapped to whatever models the harness offers |
 | `release` | Cut a release in any git repo: suggest the version from the commits since the last tag, draft the changelog and release notes, then bump, commit and tag after approval; never pushes unless asked |
-| `run-fallow` | Run the `fallow` CLI on any JavaScript/TypeScript project to find dead code, unused dependencies, duplication, complexity hotspots, and security candidates, then report c |
 | `skill-architect` | Create, improve, or review Claude Code skills so they are portable, token-efficient, and spec-compliant, with scripts doing the exact work and the model doing the judgmen |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |
 | `write-project-readme` | Draft or refresh a project README from Product.md, Brand.md, and the repository structure. |
@@ -188,9 +187,10 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 
 | Skill | Description |
 |-------|-------------|
+| `run-fallow` | Run the `fallow` CLI on any JavaScript/TypeScript project to find dead code, unused dependencies, duplication, complexity hotspots, and security candidates, then report c |
 | `shadcn` | Manages shadcn components and projects — adding, searching, fixing, debugging, styling, and composing UI, including chat interfaces. |
 
-`image-artifact-setup` and `lighthouse-audit` are in `web`; `flutter-brand-icons`, `flutter-bundle-google-fonts`, `flutter-device-scripts-setup` and `flutter-store-assets` are in `flutter-assets`. Load a bundle with `agentry shelf on <bundle>` (see [Skill library](#skill-library)).
+`image-artifact-setup` and `lighthouse-audit` are also in `web`; `youtube-upload-kit` is the one skill in `video` (turn a finished OpenFilm film into a YouTube upload kit); `flutter-brand-icons`, `flutter-bundle-google-fonts`, `flutter-device-scripts-setup` and `flutter-store-assets` are in `flutter-assets`. Load a bundle with `agentry shelf on <bundle>` (see [Skill library](#skill-library)).
 
 Skills tied to gentlemans-stack layers, generators and libs (Nx workspace and package linking, `api-endpoints`, `service-handler-tests`, `domain-repository-tests` and similar) live in that repo's `.claude/skills` and reach projects through its sync, not from here.
 

@@ -11,7 +11,7 @@ npm install                  # deps for the CLI and all packages/*
 npm run build                # builds the web app (vite) into dist/web, then esbuild bundles src/bin/agentry.ts plus workspace code -> dist/bin/ (lazy TUI and web chunks)
 npm test                     # builds dist/ once (globalSetup), then vitest runs the cli, core, tui and web projects
 npx vitest run --project core   # one package's tests (cli | core | tui | web)
-npm run typecheck            # tsc -p packages/core && tsc -p packages/tui && tsc -p .  (noEmit; esbuild does the emit)
+npm run typecheck            # tsc -p packages/core && tsc -p packages/tui && tsc -p packages/web && tsc -p .  (noEmit; esbuild does the emit)
 npm run lint                 # biome lint .
 npm run format               # biome format --write .
 npm run check                # biome check . (includes the package boundary rules)
@@ -36,13 +36,13 @@ their `exports` point at TypeScript source. They reach the tarball only by being
 - `packages/core/src/inventory/`: readers for skills, MCP servers, hooks and plugins, `copilot.ts` for what GitHub Copilot loads (spec: `docs/copilot-config-sources.md`) and `opencode.ts` for what OpenCode loads (spec: `docs/opencode-support.md`)
 - `packages/tui/` (`@agentry/tui`, exports `run` from `src/index.tsx`): Ink UI in TSX (`app.tsx`, `components/`, pure helpers such as `rows.ts`, `icons.ts`, `theme.ts`)
 - Other agents in the TUI: no per-agent keys, columns or flows. Every Skills, MCP, Agents and Rules change goes through the facade, whose previews carry the agent lines ("Copilot: link skill x"). `components/sidebar.tsx` shows one line per entry of `load().otherAgents` ("Copilot: in sync", "OpenCode: 2 differ"; words in `messages().sidebar`).
-- `packages/web/` (`@agentry/web`): TanStack Start app and its local server. `src/serve.ts` + `src/serve/` are the token/cookie/Host/Origin server the CLI imports as `@agentry/web/serve`; `src/contract/` is the oRPC contract, `src/server/router.ts` implements it over `createData`; `components/sidebar` shows one line per present agent (`load().otherAgents`); `src/components/` the screens (shared `list-screen`, `details-panel`, `preview-flow`); `src/components/ui/` is shadcn output, kept as shipped. Design: `docs/web-ui-design.md`
+- `packages/web/` (`@agentry/web`): TanStack Start app and its local server. `src/serve.ts` + `src/serve/` are the token/cookie/Host/Origin server the CLI imports as `@agentry/web/serve`; `src/contract/` is the oRPC contract, `src/server/router.ts` implements it over `createData`; `components/app-sidebar.tsx` shows one line per present agent (`load().otherAgents`); `src/components/` the screens (shared `list-screen`, `details-panel`, `preview-flow`); `src/components/ui/` is shadcn output, kept as shipped. Design: `docs/web-ui-design.md`
 - User-visible text: `packages/core/src/messages.ts` and `messages/en.ts` (the `terms` glossary and typed messages, English only today, read through `@agentry/core/messages`). TUI and web take every word from there; `src/test/messages-guard.test.ts` fails on new hard-coded user-facing text in tui and web
 - Boundaries (Biome `noRestrictedImports` overrides plus `noUndeclaredDependencies` per `package.json`): core imports no `react`, `ink*` or `@tanstack/*`; tui and web import `@agentry/core/*` only, never each other
 - Tests sit with the package whose code they import: `packages/core/src/test/` (in-process lib tests), `packages/tui/src/test/` (`tui-*.test.ts`, helper `helpers/tui.tsx`), `src/test/` (tests that spawn the CLI: router, scan, shelf and the other command tests, `tui-pty`, `tui-loader`)
 - `src/test/helpers/`: shared by every package's tests: `fixture.ts` and `fake-claude.ts` build temp HOME and project dirs, `paths.ts` locates the CLI root and bin, `build.ts` is the vitest globalSetup, `pty-run.py` drives the TUI in a pty
-- `vitest.config.ts` (projects `cli`, `core`, `tui`), `tsconfig.base.json` (shared options, `noEmit`) extended by each `tsconfig.json`, `biome.jsonc` covers all packages
-- `docs/`: design docs; `claude-config-sources.md` and `copilot-config-sources.md` are the specs for the inventory readers; `opencode-support.md` is the OpenCode sharing design and phase plan; `web-ui-design.md` is the web UI spec
+- `vitest.config.ts` (projects `cli`, `core`, `tui`, `web`), `tsconfig.base.json` (shared options, `noEmit`) extended by each `tsconfig.json`, `biome.jsonc` covers all packages
+- `docs/`: design docs; `claude-config-sources.md` and `copilot-config-sources.md` are the specs for the inventory readers; `opencode-support.md` is the OpenCode facts and security rules; `web-ui-design.md` is the web UI spec
 - `dist/`, `node_modules/`: generated, git-ignored
 
 ## Conventions

@@ -1,6 +1,6 @@
 // Share drift, read-only: for every share agentry recorded for Copilot (copilot-shares.json) or OpenCode
 // (opencode-shares.json), whether it still matches the Claude original and what agentry wrote. `agentry sync` acts on
-// it; nothing here writes. Plan: cli/docs/opencode-phase4-5-plan.md (Phase 4b).
+// it; nothing here writes. Design: docs/decisions.md ("agentry: one action, every agent").
 //
 //   gone      the Claude original (skill folder, agent file, rule file, user MCP server) no longer exists
 //   changed   the target copy is missing or no longer what agentry wrote (link target, file sha256, MCP entry hash,

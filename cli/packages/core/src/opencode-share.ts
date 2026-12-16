@@ -1,5 +1,5 @@
 // Share Claude user MCP servers with OpenCode, and take them back. Sharing is global (OpenCode's user config <oc>), so it
-// applies to all projects. Design: cli/docs/opencode-support.md ("MCP: the real translation", Phase 2).
+// applies to all projects. Design: cli/docs/opencode-support.md ("MCP: the real translation").
 //
 // A share is one entry under mcp.servers.<name> (V2) or mcp.<name> (V1) of <oc>/opencode.json(c), translated by
 // opencode-mcp.ts (only {env:VAR} values). It goes through the fix engine (fix.ts): masked preview, confirm or --yes, a

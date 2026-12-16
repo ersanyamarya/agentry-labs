@@ -18,7 +18,7 @@ To update, run `npm install -g @ersanyamarya/agentry-cli@latest`. Every release 
 ```bash
 cd cli
 npm install
-npm run build    # compiles src/ to dist/
+npm run build    # builds dist/web and bundles dist/bin
 npm link         # puts `agentry` on your PATH
 agentry --version
 ```
@@ -29,14 +29,14 @@ Without linking, `npm install -g /path/to/agentry-labs/cli` also works.
 
 | Command | What it does |
 |---|---|
-| `npm run build` | `tsc`: compiles `src/` to `dist/`; the entry is `dist/bin/agentry.js` |
-| `npm test` | builds `dist/` once, then `vitest run` |
+| `npm run build` | builds the web app (vite) into `dist/web`, then esbuild bundles `src/bin/agentry.ts` and the workspace packages into `dist/bin`; the entry is `dist/bin/agentry.js` |
+| `npm test` | builds `dist/` once (globalSetup), then runs vitest for the cli, core, tui and web projects |
 | `npm run test:watch` | vitest in watch mode |
-| `npm run typecheck` | `tsc --noEmit` |
+| `npm run typecheck` | `tsc` over core, tui, web and the root project, no emit |
 | `npm run lint` | `biome lint .` |
 | `npm run format` | `biome format --write .` |
 | `npm run check` | `biome check .` |
-| `npm run dev` | `tsc --watch` |
+| `npm run pack:check` | builds, packs, checks the unpacked size against the budget in `scripts/pack-check.mjs`, installs the tarball into a temp prefix, runs `--help`, `--version` and `status --json`, and starts `agentry ui` from the install |
 
 ## Releasing
 
@@ -175,12 +175,12 @@ the backup folder layout, and the internal packages `@agentry/core`, `@agentry/t
 ## Layout
 
 - `src/bin/agentry.ts`: the command router
-- `packages/core/`: the command modules (shelf, catalog, scan, fix and undo, doctor, status, MCP, hook and plugin toggles, rules, backups, tokens, paths), `data.ts` (the facade both UIs call) and `inventory/` (readers for skills, MCP servers, hooks and plugins)
+- `packages/core/`: the command modules (shelf, catalog, scan, fix and undo, doctor, status, MCP, hook and plugin toggles, rules, backups, tokens, paths, sync and the Copilot and OpenCode share engines), `data.ts` (the facade both UIs call) and `inventory/` (readers for skills, MCP servers, hooks, plugins, Copilot and OpenCode)
 - `packages/tui/`: the Ink terminal UI (TSX) behind `agentry tui`
 - `packages/web/`: the web UI behind `agentry ui` (TanStack Start, Tailwind, shadcn components) and its local server; `src/contract/` is the typed rpc between them, `src/server/router.ts` implements it over core
 - These are npm workspaces; `npm run build` bundles them into the one published package with esbuild
-- `src/test/`: vitest suites; `src/test/helpers/` builds a temp HOME and project
-- `docs/`: design docs, including `claude-config-sources.md` (what Claude Code reads and where)
+- `src/test/`: tests that spawn the built CLI; each package keeps its own tests in `packages/*/src/test/`; `src/test/helpers/` builds a temp HOME and project
+- `docs/`: design docs: `claude-config-sources.md`, `copilot-config-sources.md` and `opencode-support.md` (what each agent reads and where) and `web-ui-design.md`
 
 ## Catalog
 
@@ -203,6 +203,8 @@ AGENTRY_CATALOG_REPO=/path/to/agentry-labs agentry catalog refresh
 | `AGENTRY_ICONS=nerd` | Nerd Font glyphs for item kinds; needs a Nerd Font in the terminal |
 | `AGENTRY_HOME` | Replaces the home directory the CLI uses (tests set it to a temp dir) |
 | `CLAUDE_CONFIG_DIR` | Replaces `<home>/.claude` |
+| `AGENTRY_MANAGED_DIR` | Where managed (enterprise) Claude Code settings are read from (tests redirect it) |
+| `AGENTRY_RENAMES` | JSON object of old-name to new-name renames for the doctor; overrides `renames.json` (tests set it) |
 
 Icons are Unicode by default.
 
@@ -269,7 +271,7 @@ agentry tui                    # terminal UI (Ink); a bare `agentry` in a termin
 agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 ```
 
-`agentry --help` loads no UI code, so it works even before `npm install`. Run tests with `npm test`.
+`agentry --help` loads no UI code. Run tests with `npm test`.
 
 ### Every agent: one action, all agents
 

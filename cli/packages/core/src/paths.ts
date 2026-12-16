@@ -51,7 +51,7 @@ export const createPaths = ({
   // GitHub Copilot's home; COPILOT_HOME moves it. Facts: cli/docs/copilot-config-sources.md.
   const copilotDir = env.COPILOT_HOME || join(home, ".copilot");
   // OpenCode's global config directory; XDG_CONFIG_HOME moves it. OPENCODE_CONFIG_DIR is an extra search dir, not this
-  // one. Facts and phases: cli/docs/opencode-support.md.
+  // one. Facts: cli/docs/opencode-support.md.
   const opencodeDir =
     env.XDG_CONFIG_HOME && env.XDG_CONFIG_HOME.length > 0
       ? join(env.XDG_CONFIG_HOME, "opencode")

@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Overview
 
-**Agentry Labs** is a collection of reusable, framework-agnostic AI agent components — Claude Code skills and guidance files, GitHub Copilot agents, Cursor rules, and MCP configurations. Designed for reuse across projects. The repo installs selected components into the current project by default, with global installation available explicitly.
+**Agentry Labs** is a collection of reusable, framework-agnostic AI agent components — Claude Code skills, rules and guidance files, plus the config that wires them (and MCP servers) into GitHub Copilot and OpenCode. Designed for reuse across projects. The repo installs selected components into the current project by default, with global installation available explicitly.
 
 ## Implementation principles
 
@@ -128,6 +128,7 @@ claude -p "/image-artifact-setup"
 | `theme-hardcoding-audit` | flutter |
 | `write-linkedin-post` | linkedin |
 | `write-project-readme` | general |
+| `youtube-upload-kit` | video |
 
 Each skill's bundle is set in `bundles.tsv`; the README lists them all. Every bundle is a library bundle in `~/.claude/skill-shelf/<bundle>/`, linked in with `agentry shelf on <bundle> [--global]`.
 
