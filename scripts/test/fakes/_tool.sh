@@ -22,9 +22,9 @@ case "$name" in
       echo "  - would remove: $HOME/.claude/skills/trail/SKILL.md [machine-wide] (trail skill, deleted)"
       [ -z "${FAKE_TRAIL_CODEX:-}" ] || echo "  - would remove: $HOME/.codex/config.toml [machine-wide] (codex config)"
       if [ "$apply" = true ]; then
-        rm -f "$HOME/.claude/helpers/graft-hooks.cjs" "$HOME/.trail/install.json"
+        rm -f "$HOME/.claude/helpers/graft-hooks.cjs" "$HOME/.claude/helpers/trail-hooks.cjs" "$HOME/.trail/install.json"
         rm -rf "$HOME/.claude/skills/trail"
-        grep -q 'graft-hooks.cjs' "$HOME/.claude/settings.json" 2>/dev/null && rm -f "$HOME/.claude/settings.json"
+        grep -q 'graft-hooks.cjs\|trail-hooks.cjs' "$HOME/.claude/settings.json" 2>/dev/null && rm -f "$HOME/.claude/settings.json"
       else
         echo "Dry run: nothing was touched. Re-run with -y to remove."
         echo "Entries marked [machine-wide] affect every project; --no-global skips them."

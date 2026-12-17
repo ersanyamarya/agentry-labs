@@ -1,5 +1,5 @@
 // agentry-trail: an OpenCode (V2) plugin that gives OpenCode trail's hook guidance. trail wires hooks for Claude Code,
-// Codex and Pi only; this runs trail's own Claude hook shim (<claude config>/helpers/graft-hooks.cjs) for OpenCode:
+// Codex and Pi only; this runs trail's own Claude hook shim (<claude config>/helpers/trail-hooks.cjs) for OpenCode:
 //   - session-start guidance ("use trail first"), added once per session;
 //   - a starting-points hint for each user prompt.
 // On the first prompt of a session it also runs the trail autobuild helper (<claude config>/helpers/trail-autobuild.sh),
@@ -16,7 +16,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const claudeConfig = () => process.env.CLAUDE_CONFIG_DIR || join(homedir(), ".claude");
-const shim = () => join(claudeConfig(), "helpers", "graft-hooks.cjs");
+const shim = () => join(claudeConfig(), "helpers", "trail-hooks.cjs");
 const autobuild = () => join(claudeConfig(), "helpers", "trail-autobuild.sh");
 
 // Start trail's background build (once per session, first prompt) so a new repo is indexed under .trail/ and never

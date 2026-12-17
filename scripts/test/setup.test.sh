@@ -258,7 +258,7 @@ assert_lacks "scan skipped without ~/ws" "$L" "agentry scan"
 assert_has "scan skipped message" "$OUT" "no ~/ws"
 assert_has "next step: tui" "$OUT" "agentry tui"
 TRAIL_HOOKS="$(node -p 'JSON.stringify(require(process.argv[1]).parts.trail.hooks)' "$T/home/.claude/agentry/install-manifest.json")"
-assert_has "trail part records trail's own hook" "$TRAIL_HOOKS" "graft-hooks.cjs Stop"
+assert_has "trail part records trail's own hook" "$TRAIL_HOOKS" "trail-hooks.cjs Stop"
 assert_lacks "trail part does not record config's hooks" "$TRAIL_HOOKS" "trail-autobuild.sh"
 echo "second run: wired and applied"
 run --source "$REPO" install --all
@@ -306,7 +306,7 @@ run --source "$REPO" uninstall --all --yes
 assert_eq "uninstall exit 0" "$RC" 0
 assert_lacks "config removed" "$(snap)" "trail-autobuild.sh"
 assert_lacks "sync hook and helper removed" "$(snap)" "agentry-sync.sh"
-assert_lacks "trail wiring removed" "$(snap)" "graft-hooks"
+assert_lacks "trail wiring removed" "$(snap)" "trail-hooks"
 assert_has "tools kept by default" "$OUT" "kept"
 if [ -x "$T/bin/agentry" ]; then pass "tools still installed"; else fail "tools still installed"; fi
 run --source "$REPO" install --all
@@ -365,7 +365,7 @@ run --source "$REPO" install --all
 ENVX="FAKE_TRAIL_CODEX=1" run --source "$REPO" uninstall --only trail --yes
 assert_eq "exit 0" "$RC" 0
 assert_has "names the other agent file" "$OUT" ".codex/config.toml"
-assert_has "trail wiring kept" "$(snap)" "graft-hooks"
+assert_has "trail wiring kept" "$(snap)" "trail-hooks"
 done_env
 
 echo "uninstall: tools"
@@ -379,7 +379,7 @@ assert_has "trail CLI removed too" "$(logged)" "npm uninstall -g @trailhq/trail-
 assert_has "context-mode CLI removed too" "$(logged)" "npm uninstall -g context-mode"
 if [ ! -e "$T/bin/agentry" ]; then pass "agentry removed"; else fail "agentry removed"; fi
 # trail's preview ends with a legend line naming [machine-wide]; it is not a path, so the wiring still goes
-assert_lacks "trail wiring removed" "$(snap)" "graft-hooks"
+assert_lacks "trail wiring removed" "$(snap)" "trail-hooks"
 assert_lacks "no foreign path reported" "$OUT" "Entries marked"
 assert_eq "manifest empty" "$(node "$REPO/scripts/setup-manifest.mjs" --config "$T/home/.claude" show | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(Object.keys(JSON.parse(s).parts).join(",")))')" ""
 done_env
@@ -433,7 +433,7 @@ assert_has "config installed" "$OUT" "config: installed"
 run --source "$REPO" uninstall --only config --yes
 run --source "$REPO" status
 assert_has "config no longer installed" "$OUT" "config: missing"
-rm -f "$T/home/.claude/helpers/graft-hooks.cjs"
+rm -f "$T/home/.claude/helpers/trail-hooks.cjs"
 run --source "$REPO" status
 assert_has "trail partial when its files are gone" "$OUT" "trail: partial"
 done_env
@@ -446,7 +446,7 @@ ENVX="SETUP_TTY=$T/ans" run --source "$REPO" --yes
 assert_eq "exit 0" "$RC" 0
 assert_lacks "config removed" "$(snap)" "trail-autobuild.sh"
 assert_lacks "sync hook and helper removed" "$(snap)" "agentry-sync.sh"
-assert_has "trail wiring remains" "$(snap)" "graft-hooks"
+assert_has "trail wiring remains" "$(snap)" "trail-hooks"
 done_env
 
 echo "copilot part"

@@ -369,10 +369,9 @@ cm_agent_wired() { # <agent id>
 cm_wired() { cm_agent_wired claude-code; }
 cm_copilot_wired() { cm_agent_wired copilot-cli; }
 
-# True when trail's user-level files exist and its recorded dist folder is still there (the statusline needs it).
+# True when trail's user-level files (shim, statusline) exist and its recorded dist folder is still there (the statusline needs it).
 trail_wired() {
-  [ -f "$HOME/.claude/helpers/graft-hooks.cjs" ] && [ -f "$HOME/.claude/skills/trail/SKILL.md" ] \
-    && [ -f "$(config_dir)/helpers/trail-statusline.cjs" ] || return 1
+  [ -f "$HOME/.claude/helpers/trail-hooks.cjs" ] && [ -f "$(config_dir)/helpers/trail-statusline.cjs" ] || return 1
   node -e 'const fs = require("fs"); process.exit(fs.existsSync(JSON.parse(fs.readFileSync(process.argv[1], "utf8")).claudeDist) ? 0 : 1)' \
     "$HOME/.trail/install.json" 2>/dev/null
 }
@@ -400,6 +399,11 @@ step_wire_trail() {
   mkdir -p "$scratch"
   if [ -f "$settings" ]; then cp "$settings" "$TMP_ROOT/settings.before.json"; else echo '{}' > "$TMP_ROOT/settings.before.json"; fi
   (cd "$scratch" && DO_NOT_TRACK=1 trail init --agents claude --no-build </dev/null) || return 1
+  # trail init writes its hooks shim under its old name (graft-hooks.cjs); keep trail's own name on disk and in settings.
+  if [ -f "$HOME/.claude/helpers/graft-hooks.cjs" ]; then
+    mv -f "$HOME/.claude/helpers/graft-hooks.cjs" "$HOME/.claude/helpers/trail-hooks.cjs"
+    [ -f "$HOME/.claude/settings.json" ] && sed -i.agentry-bak 's/graft-hooks\.cjs/trail-hooks.cjs/g' "$HOME/.claude/settings.json" && rm -f "$HOME/.claude/settings.json.agentry-bak"
+  fi
   if [ -f "$HOME/.claude/settings.json" ]; then cp "$HOME/.claude/settings.json" "$TMP_ROOT/settings.after.json"; fi
   if [ -f "$scratch/.trail/statusline.cjs" ]; then
     mkdir -p "$(config_dir)/helpers"

@@ -18,7 +18,7 @@ function sandbox({ shim = true, indexed = true, stdout, autobuild = false } = {}
 	mkdirSync(indexed ? join(project, ".trail", "cache") : project, { recursive: true });
 	if (shim) {
 		writeFileSync(
-			join(config, "helpers", "graft-hooks.cjs"),
+			join(config, "helpers", "trail-hooks.cjs"),
 			`const fs = require("fs");
 let input = ""; process.stdin.on("data", (c) => (input += c)).on("end", () => {
   fs.appendFileSync(${JSON.stringify(join(config, "calls.log"))}, process.argv[2] + " " + input + "\\n");
