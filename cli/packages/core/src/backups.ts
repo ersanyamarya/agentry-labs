@@ -2,7 +2,8 @@
 //   fix/<set>                      a fix-engine backup set (src/lib/fix.ts); deleting one ends `fix --undo` for it
 //   removed/<time>/<label>         the copy `shelf remove` keeps of a deleted skill; next to it meta.json records where it came from
 //   updated/<time>/<label>         the copy `catalog update` keeps of what it overwrote; meta.json maps each label to where it lives
-// The id of an entry is that path below the backups folder. Nothing is deleted or moved without --yes (or a y at the prompt);
+// The id of an entry is that path below the backups folder. After every fix run that writes a backup, `pruneOldBackups`
+// drops entries older than 30 days and keeps each kind's newest 10. Nothing else is deleted or moved without --yes (or a y at the prompt);
 // --dry-run (and a run without a terminal and without --yes) only previews.
 // Exit codes: 0 done or preview, 1 refused or failed, 2 unknown id or nothing selected.
 
@@ -548,4 +549,56 @@ export const createBackups = (
   };
 
   return { entries, list, restore, prune, restoreTarget };
+};
+
+/** Automatic retention: applied after every fix run that writes a backup set. */
+export const AUTO_PRUNE_DAYS = 30;
+export const AUTO_KEEP_BACKUPS = 10;
+
+/** Drops backups older than AUTO_PRUNE_DAYS and keeps only each kind's newest AUTO_KEEP_BACKUPS. Returns how many went. */
+export const pruneOldBackups = (
+  paths: Paths,
+  { now = () => new Date() }: { now?: () => Date } = {}
+): number => {
+  const every = createBackups(paths, {
+    now,
+    out: () => undefined,
+    err: () => undefined,
+  }).entries(); // newest first
+  const drop = new Set<string>();
+  for (const entry of every) {
+    if (entry.days >= AUTO_PRUNE_DAYS) {
+      drop.add(entry.id);
+    }
+  }
+  for (const kind of KINDS) {
+    const beyond = every
+      .filter((candidate) => candidate.kind === kind)
+      .slice(AUTO_KEEP_BACKUPS);
+    for (const entry of beyond) {
+      drop.add(entry.id);
+    }
+  }
+  let removed = 0;
+  for (const entry of every) {
+    if (!drop.has(entry.id)) {
+      continue;
+    }
+    rmSync(entry.path, { recursive: true, force: true });
+    if (entry.kind !== "fix") {
+      const stamp = dirname(entry.path);
+      if (
+        existsSync(stamp) &&
+        readdirSync(stamp).every((name) => name === META)
+      ) {
+        rmSync(stamp, { recursive: true, force: true });
+      }
+      const kindDir = dirname(stamp);
+      if (existsSync(kindDir) && readdirSync(kindDir).length === 0) {
+        rmSync(kindDir, { recursive: true, force: true });
+      }
+    }
+    removed += 1;
+  }
+  return removed;
 };

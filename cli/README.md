@@ -230,6 +230,7 @@ agentry backups list [--json]             # fix backup sets, removed-skill and u
 agentry backups restore <id> [--dry-run]  # move a removed skill or an updated copy back where it came from; never overwrites
 agentry backups prune --older-than 30 --kind removed --dry-run   # or --all; --kind fix|removed|updated; previewed, then asked (--yes for scripts)
 agentry backups delete <id>... [--yes]    # delete chosen backups; a fix set not yet undone can then not be undone
+# After every fix run, automatic retention drops backups older than 30 days and keeps each kind's newest 10.
 agentry scan ~/ws --find-skill pdf        # every repo/worktree with .claude/skills/pdf, git-tracked ones marked; --global adds ~/.claude/skills (--remove-skill keeps a copy unless --no-backup)
 agentry scan ~/ws --remove-skill pdf --dry-run   # delete that folder from each (no copy; library links are skipped)
 agentry catalog refresh                   # fetch the agentry-labs skill catalog (shallow git clone, cached)

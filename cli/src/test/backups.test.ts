@@ -8,7 +8,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, join } from "node:path";
-import { createBackups } from "@agentry/core/backups";
+import { createBackups, pruneOldBackups } from "@agentry/core/backups";
 import { createPaths } from "@agentry/core/paths";
 import { createShelf } from "@agentry/core/shelf";
 import { afterEach, beforeEach, describe, test } from "vitest";
@@ -189,6 +189,38 @@ describe("restore", () => {
       1
     );
     assert.match(lines.join("\n"), /no recorded original folder/);
+  });
+});
+
+describe("automatic retention", () => {
+  test("drops entries older than 30 days and keeps each kind's newest 10", () => {
+    for (let i = 0; i < 12; i += 1) {
+      fixSet(`set-${String(i).padStart(2, "0")}`, i);
+    }
+    fixSet("ancient", 31);
+    shelf().remove("video/trim");
+    assert.equal(pruneOldBackups(paths, { now: () => NOW }), 3);
+    const left = readdirSync(paths.backupsDir).sort();
+    assert.equal(left.filter((name) => name.startsWith("set-")).length, 10);
+    assert.ok(
+      !(
+        left.includes("ancient") ||
+        left.includes("set-10") ||
+        left.includes("set-11")
+      )
+    );
+    assert.ok(left.includes("removed"));
+  });
+
+  test("drops an old removed copy with its empty time folders", () => {
+    shelf().remove("video/trim");
+    assert.equal(
+      pruneOldBackups(paths, {
+        now: () => new Date(NOW.getTime() + 40 * 86_400_000),
+      }),
+      1
+    );
+    assert.ok(!existsSync(join(paths.backupsDir, "removed")));
   });
 });
 

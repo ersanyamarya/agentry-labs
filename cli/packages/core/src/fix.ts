@@ -77,6 +77,7 @@ import {
 } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { pruneOldBackups } from "./backups.js";
 import { createDoctor } from "./doctor.js";
 import { fixes as defaultFixes } from "./fix-rules.js";
 import {
@@ -1023,6 +1024,11 @@ export const createFix = (
     }
     set.manifest.status = ok ? "done" : "partial";
     set.save();
+    try {
+      pruneOldBackups(paths, { now });
+    } catch {
+      // Retention is best-effort: a failed prune must not fail the fix.
+    }
     return ok;
   };
 

@@ -231,6 +231,33 @@ describe("apply", () => {
     assert.match(output(), /verify \[fake-bad\] target\.json says BAD: gone/);
   });
 
+  test("auto-prunes old sets and keeps the newest 10 after applying", async () => {
+    const clock = Date.parse("2026-11-03T10:20:30.456Z");
+    const putSet = (name: string, daysOld: number) => {
+      const dir = join(paths.backupsDir, name);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(
+        join(dir, "manifest.json"),
+        JSON.stringify({
+          version: 1,
+          createdAt: new Date(clock - daysOld * 86_400_000).toISOString(),
+          status: "done",
+          files: [],
+        })
+      );
+    };
+    putSet("ancient", 31);
+    for (let i = 1; i <= 12; i += 1) {
+      putSet(`older-${i}`, i);
+    }
+    const { fix } = setup();
+    assert.equal(await fix.run({ path: repo, yes: true }), 0);
+    const left = backupSets();
+    assert.equal(left.length, 10);
+    assert.ok(!left.includes("ancient"));
+    assert.ok(left.includes("2026-11-03T10-20-30-456Z"));
+  });
+
   test("an untracked file is recorded as not git-tracked", async () => {
     const { fix } = setup();
     assert.equal(await fix.run({ path: repo, yes: true }), 0);
