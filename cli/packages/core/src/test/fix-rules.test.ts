@@ -947,9 +947,9 @@ describe("trail-hooks-reverted", () => {
     type: "command",
     command: `node "$HOME/.claude/helpers/${name}" prompt || exit 0`,
   });
-  const apply = (settings: unknown): Record<string, unknown> => {
+  const apply = (value: unknown): Record<string, unknown> => {
     const made = fix(finding, {} as never) as TextFix;
-    return JSON.parse(made.apply(JSON.stringify(settings, null, 2)) as string);
+    return JSON.parse(made.apply(JSON.stringify(value, null, 2)) as string);
   };
 
   test("points a graft-hooks.cjs hook at trail-hooks.cjs", () => {
