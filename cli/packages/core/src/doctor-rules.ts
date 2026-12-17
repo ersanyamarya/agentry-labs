@@ -775,6 +775,47 @@ const staleMcpPermission: Rule = {
 // The helper scripts `trail init` points the user-level hooks at (graft-hooks.cjs is the name current trail still ships).
 const TRAIL_HOOK_SCRIPTS = new Set(["graft-hooks.cjs", "trail-hooks.cjs"]);
 
+// setup.sh renames trail's user-level hook shim from graft-hooks.cjs to trail-hooks.cjs (trail itself still writes the old
+// name). `trail init`, or the session-start upkeep after a trail upgrade, writes graft-hooks.cjs and its hooks back. Only
+// reported while helpers/trail-hooks.cjs exists, so a machine that never renamed it is left alone.
+const OLD_SHIM = "graft-hooks.cjs";
+const NEW_SHIM = "trail-hooks.cjs";
+const trailHooksReverted: Rule = {
+  id: "trail-hooks-reverted",
+  run: ({ layers, paths, line }) => {
+    if (!existsSync(join(paths.configDir, "helpers", NEW_SHIM))) {
+      return [];
+    }
+    return layers
+      .filter(({ scope }) => scope === "user")
+      .flatMap(({ json, source }) => {
+        const count = Object.values(isObject(json.hooks) ? json.hooks : {})
+          .flatMap((groups) => list(groups))
+          .flatMap((group) => list(isObject(group) ? group.hooks : undefined))
+          .filter(
+            (hook) =>
+              isObject(hook) &&
+              typeof hook.command === "string" &&
+              hook.command.includes(OLD_SHIM)
+          ).length;
+        return count === 0
+          ? []
+          : [
+              finding(
+                "trail-hooks-reverted",
+                "warning",
+                `${count} user hook${count === 1 ? "" : "s"} run ${OLD_SHIM}, but helpers/${NEW_SHIM} exists (trail init or a trail upgrade writes the old name back)`,
+                source,
+                {
+                  line: line(source, OLD_SHIM),
+                  fix: `agentry fix points them at ${NEW_SHIM} and drops the copies that would run twice`,
+                }
+              ),
+            ];
+      });
+  },
+};
+
 // Advice only: `trail init` is the tool that writes the wiring, so there is no fix here.
 const trailHooksMissing: Rule = {
   id: "trail-hooks-missing",
@@ -1648,6 +1689,7 @@ export const rules: Rule[] = [
   dupHookScope,
   staleMcpPermission,
   trailHooksMissing,
+  trailHooksReverted,
   trailOldIndex,
   brokenSkillLink,
   pluginNotInstalled,

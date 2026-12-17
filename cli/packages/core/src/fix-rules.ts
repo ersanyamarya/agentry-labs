@@ -26,6 +26,7 @@ import {
 import { removeHookText } from "./hook-toggle.js";
 import { isObject } from "./inventory/common.js";
 import { copilotHookEntries } from "./inventory/copilot.js";
+import { hookId } from "./inventory/hooks.js";
 import { createPluginsReader } from "./inventory/plugins.js";
 import type { JsonPath } from "./json-edit.js";
 import { createJsonEdit } from "./json-edit.js";
@@ -565,6 +566,73 @@ const dupHookScope: FixMaker = (finding) => {
   };
 };
 
+// trail-hooks-reverted: points the user hooks that run graft-hooks.cjs back at trail-hooks.cjs, then drops a trail-hooks.cjs
+// hook that now appears twice in one event with the same matcher, so nothing runs twice. Text edit: other bytes stay identical.
+const trailHooksReverted: FixMaker = (finding) => {
+  if (finding.id !== "trail-hooks-reverted") {
+    return;
+  }
+  const duplicate = (
+    text: string
+  ): { event: string; id: string } | undefined => {
+    const hooks = createJsonEdit(text).get(["hooks"]);
+    const seen = new Set<string>();
+    for (const [event, groups] of Object.entries(
+      isObject(hooks) ? hooks : {}
+    )) {
+      for (const group of Array.isArray(groups) ? groups : []) {
+        const matcher = isObject(group) ? group.matcher : undefined;
+        const entries =
+          isObject(group) && Array.isArray(group.hooks) ? group.hooks : [];
+        for (const hook of entries) {
+          if (
+            !(
+              isObject(hook) && String(hook.command).includes("trail-hooks.cjs")
+            )
+          ) {
+            continue;
+          }
+          const id = hookId(event, matcher, hook);
+          const key = JSON.stringify([event, matcher ?? "", hook.command]);
+          if (seen.has(key)) {
+            return { event, id };
+          }
+          seen.add(key);
+        }
+      }
+    }
+    return undefined;
+  };
+  return {
+    ruleId: finding.id,
+    file: finding.file,
+    describe: () =>
+      `Point the hooks that run graft-hooks.cjs at trail-hooks.cjs in ${finding.file}`,
+    apply: (text: string | undefined) => {
+      if (text === undefined) {
+        return text;
+      }
+      const doc = createJsonEdit(text);
+      doc.renameInStrings((value, path) =>
+        path[0] === "hooks" &&
+        path.at(-1) === "command" &&
+        value.includes("graft-hooks.cjs")
+          ? value.replaceAll("graft-hooks.cjs", "trail-hooks.cjs")
+          : undefined
+      );
+      let current = doc.text;
+      for (let dup = duplicate(current); dup; dup = duplicate(current)) {
+        const next = removeHookText(current, dup.event, dup.id);
+        if (next === undefined || next === current) {
+          break;
+        }
+        current = next;
+      }
+      return current;
+    },
+  };
+};
+
 const staleMcpPermission: FixMaker = (finding) => {
   const match =
     /^Permission (allow|deny|ask) entry "(.+)" is for MCP server "[^"]+", which is not configured$/.exec(
@@ -801,6 +869,7 @@ export const createFixes = ({
     "shelf-duplicate": shelfDuplicate,
     "dup-plugin-scope": dupPluginScope,
     "dup-hook-scope": dupHookScope,
+    "trail-hooks-reverted": trailHooksReverted,
     "stale-mcp-permission": staleMcpPermission,
     "copilot-broken-skill-link": brokenSkillLink,
     "copilot-coauthor": copilotCoauthor,

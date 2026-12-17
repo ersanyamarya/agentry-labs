@@ -933,3 +933,49 @@ describe("copilot-dup-hook", () => {
     );
   });
 });
+
+describe("trail-hooks-reverted", () => {
+  const fix = createFixes()["trail-hooks-reverted"];
+  const finding: Finding = {
+    id: "trail-hooks-reverted",
+    severity: "warning",
+    message:
+      "2 user hooks run graft-hooks.cjs, but helpers/trail-hooks.cjs exists",
+    file: "/x/settings.json",
+  };
+  const entry = (name: string) => ({
+    type: "command",
+    command: `node "$HOME/.claude/helpers/${name}" prompt || exit 0`,
+  });
+  const apply = (settings: unknown): Record<string, unknown> => {
+    const made = fix(finding, {} as never) as TextFix;
+    return JSON.parse(made.apply(JSON.stringify(settings, null, 2)) as string);
+  };
+
+  test("points a graft-hooks.cjs hook at trail-hooks.cjs", () => {
+    const out = apply({
+      hooks: { Stop: [{ hooks: [entry("graft-hooks.cjs")] }] },
+    });
+    assert.deepEqual(out, {
+      hooks: { Stop: [{ hooks: [entry("trail-hooks.cjs")] }] },
+    });
+  });
+
+  test("drops the graft copy when the same hook already runs trail-hooks.cjs", () => {
+    const out = apply({
+      hooks: {
+        Stop: [{ hooks: [entry("trail-hooks.cjs")] }],
+        UserPromptSubmit: [
+          { hooks: [entry("trail-hooks.cjs")] },
+          { hooks: [entry("graft-hooks.cjs")] },
+        ],
+      },
+    });
+    assert.deepEqual(out, {
+      hooks: {
+        Stop: [{ hooks: [entry("trail-hooks.cjs")] }],
+        UserPromptSubmit: [{ hooks: [entry("trail-hooks.cjs")] }],
+      },
+    });
+  });
+});

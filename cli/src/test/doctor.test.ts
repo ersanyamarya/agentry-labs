@@ -484,6 +484,27 @@ describe("trail leftovers", () => {
     );
     assert.deepEqual(findings("trail-hooks-missing"), []);
   });
+
+  test("trail-hooks-reverted: user hooks run graft-hooks.cjs while helpers/trail-hooks.cjs exists", () => {
+    userSettings(
+      hooksFor(
+        `node "${home}/.claude/helpers/graft-hooks.cjs" post-edit || exit 0`
+      )
+    );
+    assert.deepEqual(findings("trail-hooks-reverted"), []);
+    mkdirSync(join(configDir, "helpers"), { recursive: true });
+    writeFileSync(join(configDir, "helpers", "trail-hooks.cjs"), "");
+    const [item] = findings("trail-hooks-reverted");
+    assert.equal(item.severity, "warning");
+    assert.equal(item.file, join(configDir, "settings.json"));
+    assert.match(item.message, /^1 user hook run graft-hooks\.cjs/);
+    userSettings(
+      hooksFor(
+        `node "${home}/.claude/helpers/trail-hooks.cjs" post-edit || exit 0`
+      )
+    );
+    assert.deepEqual(findings("trail-hooks-reverted"), []);
+  });
 });
 
 describe("agentry doctor (CLI)", () => {
