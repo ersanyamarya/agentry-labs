@@ -43,6 +43,15 @@ Setup adds what is missing, backs up each file before it changes it, and records
 - Stop the automatic sync: delete the `agentry-sync.sh` SessionStart entry from `~/.claude/settings.json`. The hook does nothing when `agentry` is not on PATH.
 - Back to 0.9.0: `npm install -g @ersanyamarya/agentry-cli@0.9.0`. The 0.9.0 `setup.sh` has no `--ref`, so to set up from the 0.9.0 sources, use the current script: `curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0`. It clones `v0.9.0`, but it installs agentry 0.9.0 only when the CLIs are not all on PATH already.
 
+## 1.2.0 (2026-12-17)
+
+- The terminal UI and the web UI show a skill's frontmatter (name, description and any other keys) in its details pane. In `agentry status --json` and the UI data, each `skills.items[]` entry can now carry an optional `frontmatter` object.
+- Backups no longer pile up. After every `agentry fix` run that writes a backup, including each step of `agentry sync`, agentry deletes backups older than 30 days and keeps only the newest 10 of each kind (fix sets, removed copies, updated copies). `fix --undo` therefore reaches back at most 10 sets, and `agentry backups prune` still deletes by hand.
+- OpenCode gets trail's session and prompt guidance through a new `agentry-trail` plugin, because OpenCode does not run Claude hooks. The first prompt of a session also builds trail's index for a new repo, as the Claude and Copilot session hook already did. `TRAIL_HOOKS=0` turns both off.
+- Setup installs the i-have-adhd plugin for Claude, Copilot and OpenCode. On OpenCode its always-on ruleset reaches the model as a message once per session, and it stays active only while `~/.config/opencode/.i-have-adhd-always` exists.
+- Setup names trail's hook script `~/.claude/helpers/trail-hooks.cjs` (trail itself writes `graft-hooks.cjs`) and points `settings.json` at it, and a machine counts as wired once that script and the status line exist, with or without trail's own skill. The OpenCode plugin runs the same script.
+- The vendored `shadcn` skill is refreshed to upstream shadcn-ui/ui `e6e247e`. The release workflow now creates the GitHub release after the npm publish.
+
 ## 1.1.0 (2026-12-15)
 
 - Plugins no longer have a tab of their own: `agentry status`, the terminal UI and the web UI drop the Plugins screen, because the Skills tab already lists each plugin as a `plugin:*` row. Turning a plugin on or off stays on those rows and in `agentry plugin enable` and `disable`; install and uninstall stay `agentry plugin install` and `uninstall`, and the web UI is read-only for plugins.

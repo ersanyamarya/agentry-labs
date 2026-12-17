@@ -8,7 +8,7 @@ Reusable skills, rules, Claude guidance, and tooling for AI agents
 [![GitHub release](https://img.shields.io/github/v/release/ersanyamarya/agentry-labs)](https://github.com/ersanyamarya/agentry-labs/releases/latest)
 [![License: MIT](https://img.shields.io/github/license/ersanyamarya/agentry-labs)](LICENSE)
 
-**Latest release: [1.1.0](https://github.com/ersanyamarya/agentry-labs/releases/latest)** ([changelog](cli/CHANGELOG.md)). From 1.0 on, the commands, flags, exit codes and `--json` shapes in the [stability contract](cli/README.md#stability-contract-10) only change in a major release.
+**Latest release: [1.2.0](https://github.com/ersanyamarya/agentry-labs/releases/latest)** ([changelog](cli/CHANGELOG.md)). From 1.0 on, the commands, flags, exit codes and `--json` shapes in the [stability contract](cli/README.md#stability-contract-10) only change in a major release.
 
 ## What is Agentry Labs?
 
@@ -20,7 +20,7 @@ Just the CLI (Node.js 22 or newer), then check it and keep it current:
 
 ```bash
 npm install -g @ersanyamarya/agentry-cli      # install
-agentry --version                             # should print the latest release, 1.1.0 or newer
+agentry --version                             # should print the latest release, 1.2.0 or newer
 npm install -g @ersanyamarya/agentry-cli@latest   # update later (a prerelease is under @next)
 ```
 
@@ -44,7 +44,7 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 To install a fixed release instead of whatever `main` holds, fetch the script from the tag and pass the same tag as `--ref` (agentry installs at that version; trail and context-mode stay `@latest`). `--ref` exists from 1.0.0 on; to pin 0.9.0, see the upgrade note below:
 
 ```bash
-curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.1.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.1.0
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.2.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.2.0
 ```
 
 Upgrading from 0.x: update the CLI (`npm install -g @ersanyamarya/agentry-cli@latest`), then re-run the install. [Upgrading from 0.x](cli/CHANGELOG.md#upgrading-from-0x) lists the commands removed in 0.9, what a re-run changes in `~/.claude`, `~/.copilot` and `~/.config/opencode`, and how to roll back.

@@ -52,7 +52,7 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scrip
 
 # Pin a release: fetch the script from the tag and pass --ref (v<semver> or main; agentry installs at that version).
 # --ref exists from v1.0.0 on; for 0.9.0 use the main script with --ref v0.9.0 (cli/CHANGELOG.md "Upgrading from 0.x")
-curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.1.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.1.0
+curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.2.0/scripts/setup.sh | bash -s -- install --all --yes --ref v1.2.0
 
 # Reinstall the published CLI on this machine with mise, never a bare `npm install -g`. Unlink the dev link
 # first: its bin sits in mise's node prefix and shadows the mise tool. Right after a release pass the exact
