@@ -76,6 +76,12 @@ sh scripts/test/trail-autobuild.test.sh
 sh scripts/test/agentry-sync.test.sh
 bash scripts/test/clean-install.sh "$(mktemp -d)"   # clean-machine install and uninstall with real npm (network; the CI clean-install job)
 
+# Local git hooks (CI runs Linux only, so macOS and bash 3.2 are checked here). Enable once per clone:
+git config core.hooksPath .githooks
+#   pre-commit: bash 3.2 syntax and shellcheck on staged .sh files, bundle/skill validation, biome check in cli/ (a few seconds)
+#   pre-push:   for the pushed range only: script tests incl. /bin/bash scripts/test/setup.test.sh (~2.5 min), cli check + typecheck + tests
+#   skip once with --no-verify; PREPUSH_DRY=1 prints what pre-push would run
+
 # Manual local install
 mkdir -p .claude/skills
 cp -r skills/* .claude/skills/

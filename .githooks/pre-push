@@ -1,0 +1,36 @@
+#!/bin/sh
+# Slower checks before a branch push, only for what the pushed commits changed: the installer tests under macOS's
+# bash 3.2 (CI runs Linux only), the other script tests, and the CLI typecheck and tests. Tag pushes are skipped: the
+# release skill runs its checks. Skip once: git push --no-verify.   PREPUSH_DRY=1 prints the plan and runs nothing.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+zero=0000000000000000000000000000000000000000
+changed=""
+everything=false
+while read -r _ local_sha remote_ref remote_sha; do
+  case "$remote_ref" in refs/tags/*) continue ;; esac
+  [ "$local_sha" = "$zero" ] && continue
+  base="$remote_sha"
+  if [ "$base" = "$zero" ] || ! git cat-file -e "$base" 2>/dev/null; then
+    base=$(git merge-base "$local_sha" origin/main 2>/dev/null)
+  fi
+  if [ -z "$base" ]; then everything=true; else changed="$changed
+$(git diff --name-only "$base" "$local_sha")"; fi
+done
+has() { [ "$everything" = true ] || printf '%s\n' "$changed" | grep -qE "$1"; }
+fail=0
+run() {
+  printf '[pre-push] %s\n' "$*"
+  [ -n "$PREPUSH_DRY" ] && return 0
+  "$@" || fail=1
+}
+if has '^(scripts/|global/|rules/|skills/|bundles\.tsv)'; then
+  run sh -c 'shellcheck scripts/setup.sh scripts/utils.sh scripts/test/*.sh'
+  run node --test scripts/test/*.mjs
+  run sh scripts/test/agentry-sync.test.sh
+  run sh scripts/test/trail-autobuild.test.sh
+  run /bin/bash scripts/test/setup.test.sh
+fi
+if has '^cli/'; then
+  run sh -c 'cd cli && npm run check --silent && npm run typecheck --silent && npm test --silent'
+fi
+[ "$fail" = 0 ] || { echo "[pre-push] failed. Fix it, or skip once with: git push --no-verify" >&2; exit 1; }

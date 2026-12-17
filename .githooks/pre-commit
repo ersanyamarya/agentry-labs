@@ -1,0 +1,29 @@
+#!/bin/sh
+# Fast checks (a few seconds) on what you stage. Covers what CI no longer runs on macOS (bash 3.2 syntax) and lint.
+# Enable once per clone: git config core.hooksPath .githooks      Skip once: git commit --no-verify
+cd "$(git rev-parse --show-toplevel)" || exit 1
+staged=$(git diff --cached --name-only --diff-filter=ACMR)
+has() { printf '%s\n' "$staged" | grep -qE "$1"; }
+fail=0
+step() { printf '[pre-commit] %s\n' "$1"; }
+
+if has '\.sh$'; then
+  step "bash 3.2 syntax (/bin/bash -n) on staged shell scripts"
+  for f in $(printf '%s\n' "$staged" | grep -E '\.sh$'); do
+    /bin/bash -n "$f" || fail=1
+  done
+  if command -v shellcheck >/dev/null 2>&1; then
+    step "shellcheck (the same files CI checks)"
+    shellcheck scripts/setup.sh scripts/utils.sh scripts/test/*.sh || fail=1
+  fi
+fi
+if has '^(bundles\.tsv|skills/|rules/|agents/|claude-md-files/)'; then
+  step "bundles and skill validation"
+  node scripts/check-bundles.mjs || fail=1
+  node skills/skill-architect/scripts/validate.mjs skills/*/ >/dev/null || fail=1
+fi
+if has '^cli/'; then
+  step "biome check (lint and format) in cli/"
+  (cd cli && npm run check --silent) || fail=1
+fi
+[ "$fail" = 0 ] || { echo "[pre-commit] failed. Fix it, or skip once with: git commit --no-verify" >&2; exit 1; }
