@@ -524,7 +524,8 @@ opencode_bin() { # the opencode CLI, or the one inside the desktop app
 adhd_cli() { case "$1" in claude | copilot) command -v "$1" 2>/dev/null ;; opencode) [ -d "$(opencode_dir)" ] && opencode_bin ;; esac; }
 adhd_dir() { case "$1" in claude) config_dir ;; copilot) copilot_dir ;; opencode) opencode_dir ;; esac; }
 adhd_has() { # <agent> <cli>: the plugin is installed for that agent
-  "$2" plugin list </dev/null 2>/dev/null | grep -q 'i-have-adhd'
+  case "$("$2" plugin list </dev/null 2>/dev/null)" in *i-have-adhd*) return 0 ;; esac
+  return 1
 }
 step_install_adhd() {
   has_part i-have-adhd || { STEP_REASON="not selected"; return 3; }
@@ -633,6 +634,7 @@ step_manifest() {
     say "    recorded context-mode Copilot wiring"; changed=true
   fi
   if [ -n "$ADHD_AGENTS_RAN" ]; then
+    # shellcheck disable=SC2086 # ADHD_AGENTS_RAN is a space-separated list of agent ids: split on purpose
     node -e 'console.log(JSON.stringify({ agents: process.argv.slice(1) }))' $ADHD_AGENTS_RAN > "$f"
     mf record i-have-adhd "$f" || return 1
     say "    recorded i-have-adhd"; changed=true
@@ -945,6 +947,9 @@ step_remove_trail() {
   backup_files trail-uninstall "$HOME/.claude/settings.json"
   show_cmd "cd <scratch dir> && trail uninstall --yes"
   (cd "$scratch" && DO_NOT_TRACK=1 trail uninstall --yes </dev/null) || return 1
+  # trail init wrote this shim as graft-hooks.cjs (trail uninstall removes that name); setup renamed it, so remove it here
+  rm -f "$HOME/.claude/helpers/trail-hooks.cjs"
+  rmdir "$HOME/.claude/helpers" 2>/dev/null || true
   # the statusline copy setup made, only if still the file it recorded
   local sl rec
   sl="$(config_dir)/helpers/trail-statusline.cjs"
