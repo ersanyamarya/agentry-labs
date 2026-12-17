@@ -12,7 +12,7 @@ on:
       - "v*"
 
 jobs:
-  # Run the full Linux and macOS matrices first; publish only if both pass.
+  # Run the CLI and scripts checks (Linux) first; publish only if both pass.
   cli:
     uses: ./.github/workflows/cli.yml
   scripts:

@@ -10,11 +10,7 @@ on:
 
 jobs:
   check:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    runs-on: ubuntu-latest # macOS (and its bash 3.2) is tested locally: /bin/bash scripts/test/setup.test.sh
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -23,15 +19,8 @@ jobs:
       - run: node scripts/check-bundles.mjs
       - run: node --test scripts/test/*.mjs
       - run: node skills/skill-architect/scripts/validate.mjs skills/*/
-      - if: runner.os == 'Linux'
-        run: shellcheck scripts/setup.sh scripts/utils.sh scripts/test/*.sh
+      - run: shellcheck scripts/setup.sh scripts/utils.sh scripts/test/*.sh
       - run: bash scripts/test/setup.test.sh
-      # macOS ships bash 3.2 as /bin/bash; the installer must run there.
-      - if: runner.os == 'macOS'
-        run: |
-          /bin/bash --version
-          /bin/bash -c 'echo "BASH_VERSION=$BASH_VERSION"'
-          /bin/bash scripts/test/setup.test.sh
       - run: sh scripts/test/trail-autobuild.test.sh
       - run: sh scripts/test/agentry-sync.test.sh
 

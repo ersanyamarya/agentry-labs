@@ -47,8 +47,8 @@ then creates the GitHub release from the changelog entry, so the two never drift
 2. Add the entry to `cli/CHANGELOG.md`.
 3. Run the checks: `npm run check && npm run typecheck && npm test && npm run pack:check`.
 4. Commit, then tag the commit `v<version>` (annotated, for example `git tag -a v1.0.0 -m "release 1.0.0"`).
-5. Push the tag (`git push origin v1.0.0`). The workflow first calls `cli.yml` and `scripts.yml` (the full Linux and
-   macOS matrices, including macOS's bash 3.2); the publish job `needs` both, so a tag never publishes before they
+5. Push the tag (`git push origin v1.0.0`). The workflow first calls `cli.yml` and `scripts.yml` (Linux only; test macOS, including
+   its bash 3.2, on your machine before tagging); the publish job `needs` both, so a tag never publishes before they
    pass. It then checks that the tag equals `v` + the package version and that `cli/CHANGELOG.md` has a `## <version>`
    entry, runs lint, typecheck, tests and `pack:check`, and runs `npm publish --provenance --access public`.
 6. After `publish` succeeds, the `github-release` job takes that changelog section, adds a

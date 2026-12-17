@@ -8,15 +8,11 @@ on:
   pull_request:
     paths:
       - "cli/**"
-  workflow_call: # release.yml runs the full matrix before it publishes
+  workflow_call: # release.yml runs these checks before it publishes
 
 jobs:
   build-and-test:
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, macos-latest]
+    runs-on: ubuntu-latest # macOS is tested locally; hosted macOS runners queue for 15+ minutes and get cancelled
     defaults:
       run:
         working-directory: cli
