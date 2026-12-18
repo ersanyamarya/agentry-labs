@@ -49,7 +49,7 @@ curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/v1.2.0/scr
 
 Upgrading from 0.x: update the CLI (`npm install -g @ersanyamarya/agentry-cli@latest`), then re-run the install. [Upgrading from 0.x](cli/CHANGELOG.md#upgrading-from-0x) lists the commands removed in 0.9, what a re-run changes in `~/.claude`, `~/.copilot` and `~/.config/opencode`, and how to roll back.
 
-It installs five parts, each one optional (`--only <part>`):
+It installs five parts, each one optional (`--only <part>`), plus a sixth, `env`, that you ask for by name:
 
 | Part | What it does |
 |---|---|
@@ -58,6 +58,7 @@ It installs five parts, each one optional (`--only <part>`):
 | `context-mode` | The context-mode CLI (npm `context-mode`), wired as a Claude Code plugin by its own `setup`. Needs Node 24.15.0 or newer: setup stops early when it is older (fix: `mise use -g node@24` or `nvm install 24`) |
 | `config` | Claude Code and every agent setup detects. Claude: user-level rules, the settings fragment (trail env and hooks, and `attribution` so Claude adds no AI lines to commits or PRs), the trail autobuild hook and status line, and the context7 MCP entry. GitHub Copilot, when the `copilot` CLI is on PATH and `~/.copilot` (or `$COPILOT_HOME`) exists: `includeCoAuthoredBy: false`, the trail autobuild hook, the context7 MCP entry and the rules, and, when the `context-mode` CLI is on PATH, `context-mode setup --yes --no-input --agents copilot-cli` (MCP entry with the absolute path of the node running at that moment, a hook and three `ctx-*` skills); otherwise that sub-step is skipped with a reason. OpenCode, when its config folder exists: the context7 MCP entry, the rules as `instructions` entries, the `agentry-trail` plugin (`~/.config/opencode/plugins/agentry-trail/`) and the `agentry-adhd` plugin (`~/.config/opencode/plugins/agentry-adhd/`, which delivers the i-have-adhd always-on ruleset once per session because upstream's system block never reaches the model). trail wires hooks for Claude Code, Codex and Pi only, so this plugin runs trail's own hook shim for OpenCode: trail's session guidance and a starting-points hint for each prompt, added as a synthetic message after the prompt (a pushed system block did not reach the model on every provider). Its first prompt in a session also runs the trail autobuild helper, which creates `.trail/cache` before `trail build` so a new repo starts with `.trail/` and not the legacy `graft/`. It only nudges, never blocks a tool, adds guidance only once the folder has `.trail/cache`, and `TRAIL_HOOKS=0` turns it off. OpenCode V2 only; restart OpenCode after install |
 | `i-have-adhd` | The third-party [i-have-adhd](https://github.com/ayghri/i-have-adhd) plugin, installed with each agent's own plugin command (`claude plugin`, `copilot plugin`, `opencode plugin`) for whichever of the three are present, plus its always-on flag (`.i-have-adhd-always`) in each agent's config folder. Uninstall removes the plugin and the flags for the agents setup recorded |
+| `env` | macOS only, never part of `--all`: a login LaunchAgent that copies every `export` in `~/.zshenv` into launchd, so apps started from the Dock (OpenCode Desktop, Claude Desktop) see `CONTEXT7_API_KEY` and the like. Those values become readable by every GUI app: ask for it with `--only env` |
 
 The old `copilot` and `opencode` parts are gone as separate parts. Passing either one still works: setup prints a one-line notice and runs `config`.
 
@@ -104,6 +105,8 @@ cp -r skills/run-fallow .claude/skills/
 ```
 
 The context7 MCP entry reads `CONTEXT7_API_KEY` from your shell environment (export it from your shell profile; the desktop app does not read shell rc files). Compare skill copies across projects with `node scripts/skill-drift.mjs`.
+
+Full walkthrough for a new machine, including Hindsight and the environment variables, in [docs/setup-guide.md](docs/setup-guide.md). Check the result with `node scripts/verify.mjs` (read-only smoke checks of trail, the OpenCode plugins, Context7, Hindsight, context-mode and i-have-adhd). When something misbehaves: [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ### Skill library
 
