@@ -13,11 +13,9 @@ general	skills/release
 general	skills/skill-architect
 general	skills/sync-docs-from-diff
 general	skills/write-project-readme
-web	skills/shadcn
 web	skills/lighthouse-audit
 web	skills/run-fallow
 web	skills/image-artifact-setup
-flutter	skills/acquire-codebase-knowledge
 flutter	skills/flutter-lib-refactor
 flutter	skills/flutter-logging-strategy
 flutter	skills/flutter-quality-gate

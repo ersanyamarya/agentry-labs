@@ -109,7 +109,6 @@ claude -p "/image-artifact-setup"
 
 | Skill | Bundle |
 |-------|--------|
-| `acquire-codebase-knowledge` | flutter |
 | `agentry` | general |
 | `flutter-brand-icons` | flutter-assets |
 | `flutter-bundle-google-fonts` | flutter-assets |
@@ -128,7 +127,6 @@ claude -p "/image-artifact-setup"
 | `phased-plan` | general |
 | `release` | general |
 | `run-fallow` | web |
-| `shadcn` | web |
 | `skill-architect` | general |
 | `sync-docs-from-diff` | general |
 | `theme-hardcoding-audit` | flutter |

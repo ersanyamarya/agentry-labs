@@ -173,7 +173,6 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 
 | Skill | Description |
 |-------|-------------|
-| `acquire-codebase-knowledge` | Use this skill when the user explicitly asks to map, document, or onboard into an existing Flutter/Dart codebase. |
 | `flutter-lib-refactor` | Audit and refactor a Flutter project's lib/ folder into a feature-first layered architecture. |
 | `flutter-logging-strategy` | Establish, audit, and enforce a consistent logging strategy in any Flutter/Dart project using package:logging — installs the dependency if missing, builds a named-logger  |
 | `flutter-quality-gate` | Run the Flutter quality checks (format, analyze, test) for a Flutter app and fix common issues. |
@@ -191,7 +190,6 @@ Build steps, scripts, the catalog source and every command are in [cli/README.md
 | Skill | Description |
 |-------|-------------|
 | `run-fallow` | Run the `fallow` CLI on any JavaScript/TypeScript project to find dead code, unused dependencies, duplication, complexity hotspots, and security candidates, then report c |
-| `shadcn` | Manages shadcn components and projects — adding, searching, fixing, debugging, styling, and composing UI, including chat interfaces. |
 
 `image-artifact-setup` and `lighthouse-audit` are also in `web`; `youtube-upload-kit` is the one skill in `video` (turn a finished OpenFilm film into a YouTube upload kit); `flutter-brand-icons`, `flutter-bundle-google-fonts`, `flutter-device-scripts-setup` and `flutter-store-assets` are in `flutter-assets`. Load a bundle with `agentry shelf on <bundle>` (see [Skill library](#skill-library)).
 
