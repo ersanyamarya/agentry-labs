@@ -364,18 +364,28 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 	}
 	const pluginsDir = join(root, "global", "opencode", "plugins");
 	const newFiles = [];
+	const recordFiles = []; // plugin copies equal to the repo whose manifest sha is stale
 	for (const name of existsSync(pluginsDir) ? filesUnder(pluginsDir) : []) {
 		const source = join(pluginsDir, name);
 		const target = join(opencodeDir, "plugins", name);
 		const content = readFileSync(source);
 		if (existsSync(target)) {
 			const current = statSync(target).isFile() ? readFileSync(target) : null;
-			if (current?.equals(content)) continue;
+			if (current?.equals(content)) {
+				// Same as the repo, but the manifest records another sha (edited by hand, then the repo caught up): record this one,
+				// so uninstall still finds the copy as setup's.
+				const known = earlierShas.get(target);
+				if (known && !known.includes(sha256(content))) {
+					backfill.push(`record: plugins/${name} (matches the repo version; the recorded copy differs)`);
+					recordFiles.push({ path: target, sha256: sha256(content) });
+				}
+				continue;
+			}
 			if (current && (earlierShas.get(target) ?? []).includes(sha256(current))) {
 				newFiles.push({ target, content, replace: true });
 				actions.push(`plugins/${name}: update to the repo version (backup kept)`);
 				report.files.push({ path: target, sha256: sha256(content), replaced: true });
-			} else warnings.push(`plugins/${name}: differs from the setup copy; left as is`);
+			} else warnings.push(`plugins/${name}: differs from the setup copy; left as is (delete it to let setup install the repo version)`);
 			continue;
 		}
 		newFiles.push({ target, content });
@@ -413,7 +423,8 @@ export function applyOpenCode({ write, home, opencodeDir, configDir, root, repor
 	}
 
 	// With nothing written, only the values recorded for entries an earlier setup wrote (backfill) are kept.
-	saveReport(write && actions.length > 0 ? report : { ...report, fileCreated: false, mcp: [], mcpValues: write ? report.mcpValues : [], instructions: [], created: [], files: [], ...(write ? {} : { dryRun: true }) });
+	if (write && actions.length > 0) report.files.push(...recordFiles);
+	saveReport(write && actions.length > 0 ? report : { ...report, fileCreated: false, mcp: [], mcpValues: write ? report.mcpValues : [], instructions: [], created: [], files: write ? recordFiles : [], ...(write ? {} : { dryRun: true }) });
 	return 0;
 }
 

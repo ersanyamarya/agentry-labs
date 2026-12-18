@@ -452,6 +452,24 @@ test("plugin: a copy an earlier setup wrote and nobody edited is updated, the ol
 	]);
 });
 
+test("plugin: a copy equal to the repo but recorded with another sha is recorded again, so remove still deletes it", () => {
+	const s = sandbox();
+	assert.equal(s.run("--write", "--report", s.report).status, 0); // a full install: nothing else is left to add
+	const target = join(s.oc, "plugins", "agentry-trail", "index.js");
+	const old = createHash("sha256").update("// what an earlier setup wrote\n").digest("hex");
+	mkdirSync(join(s.config, "agentry"), { recursive: true });
+	writeFileSync(join(s.config, "agentry", "install-manifest.json"), JSON.stringify({ version: 1, parts: { opencode: { files: [{ path: target, sha256: old }] } } }));
+	const r = s.run("--write", "--report", s.report);
+	assert.equal(r.status, 0, r.stderr);
+	assert.match(r.stdout, /- record: plugins\/agentry-trail\/index\.js \(matches the repo version/);
+	assert.match(r.stdout, /Nothing to add\./);
+	assert.equal(readFileSync(target, "utf8"), readFileSync(PLUGIN_SRC, "utf8")); // untouched
+	assert.ok(readdirSync(join(s.oc, "plugins", "agentry-trail")).every((n) => !n.includes(".bak-")));
+	assert.deepEqual(readReport(s).files, [{ path: target, sha256: pluginSha }]);
+	assert.equal(s.run("--report", s.report).status, 0); // a dry run records nothing
+	assert.deepEqual(readReport(s).files, []);
+});
+
 test("remove: the plugin file setup wrote is deleted with its empty folder; an edited one is kept", () => {
 	const s = sandbox();
 	const manifest = install(s);
