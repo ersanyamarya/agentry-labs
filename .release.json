@@ -1,4 +1,5 @@
 {
   "tagPrefix": "v",
-  "packages": ["cli"]
+  "packages": ["cli"],
+  "changelog": "cli/CHANGELOG.md"
 }

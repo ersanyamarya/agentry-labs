@@ -46,7 +46,7 @@ Options:
   --no-color       plain output (NO_COLOR is honored too)
   --remove-tools   uninstall also removes the CLIs
   --source <dir>   use this checkout instead of cloning (config part)
-  --ref <tag>      install a fixed release: v<semver> (for example v0.9.0) or main. Clones that tag and installs
+  --ref <tag>      install a fixed release: v<semver> (for example v1.3.0) or main. Clones that tag and installs
                    agentry at that version; trail and context-mode stay @latest. AGENTRY_LABS_REF works too.
   --trust <dir>    config part: add this folder to Copilot trusted folders so its repo hooks run; repeat for several
   -h, --help       this text
