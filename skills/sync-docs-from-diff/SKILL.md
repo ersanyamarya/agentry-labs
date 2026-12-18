@@ -1,5 +1,6 @@
 ---
 name: sync-docs-from-diff
+author: Sanyam Arya
 description: "Update repo documentation from a git diff. Use when code, architecture, workflow, tooling, or skill changes may have made CLAUDE.md, README.md, docs/, or an app or package README stale."
 argument-hint: 'Optional diff scope, e.g. "--staged", "main...HEAD", or "v1.2.0..HEAD"'
 user-invocable: true

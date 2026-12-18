@@ -1,5 +1,6 @@
 ---
 name: flutter-logging-strategy
+author: Sanyam Arya
 description: Establish, audit, and enforce a consistent logging strategy in any Flutter/Dart project using package:logging — installs the dependency if missing, builds a named-logger hierarchy with a documented level budget and redaction policy, migrates ad-hoc print/debugPrint/logger calls, finds silent catch blocks that destroy diagnostics, and audits project docs and skills so the documented strategy matches the code. Use this whenever the user mentions logging, log levels, debugPrint, print statements, diagnostics, observability, tracing, noisy logs, missing logs, "I can't tell why this failed", redacting secrets or tokens from logs, or asks to set up, clean up, standardize, or review logging — even if they never name a package or say the word "strategy".
 ---
 

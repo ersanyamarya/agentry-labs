@@ -1,5 +1,6 @@
 ---
 name: generate-commit-message
+author: Sanyam Arya
 description: "Write a Conventional Commit message in this repo's style (type(scope): Capitalized summary) from staged or unstaged changes. Use when writing a commit message, preparing a commit, or summarizing git diff changes."
 disable-model-invocation: true
 ---

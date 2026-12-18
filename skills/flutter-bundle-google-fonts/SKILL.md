@@ -1,5 +1,6 @@
 ---
 name: flutter-bundle-google-fonts
+author: Sanyam Arya
 description: Replaces the google_fonts package in a Flutter app with fonts bundled in the app, using the gentlemans-stack scripts/flutter/bundle-fonts.mjs to scan usages, download static TTFs and verify. Use when the user asks to "remove google_fonts", "bundle fonts", "stop downloading fonts at runtime", "make fonts work offline", or wants Google Fonts to ship inside the app.
 argument-hint: "[app]"
 ---

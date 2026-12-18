@@ -1,5 +1,6 @@
 ---
 name: write-linkedin-post
+author: Sanyam Arya
 description: "Write one concise, high-impact LinkedIn post about anything: a launch, release, article, lesson learned, milestone, or opinion. Bold opener, short paragraphs, exactly three bullets, inline hashtags, a direct call to action, and a human-editing pass, checked by a script. Use when the user asks to \"write a LinkedIn post\", \"announce this on LinkedIn\", \"turn this into a LinkedIn post\", \"promote this release\", or share a blog post, tool, or idea on LinkedIn."
 argument-hint: "[topic, notes, file, or URL to post about]"
 ---

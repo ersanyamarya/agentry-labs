@@ -1,5 +1,6 @@
 ---
 name: flutter-quality-gate
+author: Sanyam Arya
 description: "Run the Flutter quality checks (format, analyze, test) for a Flutter app and fix common issues. Use when verifying Dart code, before finishing a task that touched a Flutter app, fixing analyzer warnings, or running Flutter tests."
 argument-hint: "[app directory or Nx project name]"
 user-invocable: true

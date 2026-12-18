@@ -1,5 +1,6 @@
 ---
 name: phased-plan
+author: Sanyam Arya
 description: Write a phased implementation plan as a Markdown file in the project. A strong subagent designs it. Every phase delivers testable value, each phase has a task table (checkbox, task, model), each task names the cheapest model tier that does it, and the plan says how to run it in the current harness. Works with any model roster (Claude Code, OpenCode, Copilot, or another provider) because the three tiers map to whatever models the session offers. Use when the user asks to "make a plan in phases", "write an implementation plan", "plan this so I can execute it from another session", "break this into phases with models", or wants work split across model tiers.
 argument-hint: "[what to build] [--file docs/<name>-plan.md] [--models <small,mid,large>]"
 ---

@@ -1,5 +1,6 @@
 ---
 name: youtube-upload-kit
+author: Sanyam Arya
 description: Turn a finished OpenFilm film into a YouTube upload kit - the rendered MP4 with no captions burned in, a separate SRT caption file timed to the voice-over, a 1280x720 thumbnail in the film's own style, and every upload form field (title, description with chapters, tags, audience, altered content, captions, category) checked against YouTube's limits. Use when the user says the video is final and asks to "prepare it for YouTube", "make the YouTube upload", "generate the thumbnail and captions", "give me the YouTube form fields", or "publish this film on YouTube".
 argument-hint: "[openfilm-project-folder] [--lang en]"
 ---

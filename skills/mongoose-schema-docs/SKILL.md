@@ -1,5 +1,6 @@
 ---
 name: mongoose-schema-docs
+author: Sanyam Arya
 description: Generate documentation and an entity-relationship diagram from a codebase's Mongoose schemas. Use this whenever the user asks to document the database/data model, map out or visualize the schema, explain how collections relate to each other, generate an ER diagram from Mongoose models, or wants an up-to-date README/reference describing what fields, types, indexes, and relationships exist across the app's models — even if they just say "document the schema" or "diagram the database" without naming Mongoose explicitly.
 ---
 

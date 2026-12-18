@@ -1,5 +1,6 @@
 ---
 name: flutter-lib-refactor
+author: Sanyam Arya
 description: "Audit and refactor a Flutter project's lib/ folder into a feature-first layered architecture. Use when reorganizing Flutter code, migrating to clean architecture, restructuring lib/, moving screens/providers/models into core/data/features/widgets, or verifying a refactor did not break the app. Triggers: refactor lib, clean architecture, feature-first structure, reorganize flutter, move providers, migrate screens."
 argument-hint: "Optional path to a custom target-structure JSON/YAML file"
 user-invocable: true

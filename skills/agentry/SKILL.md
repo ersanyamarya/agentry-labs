@@ -1,5 +1,6 @@
 ---
 name: agentry
+author: Sanyam Arya
 description: Answer "what loads in this project", slow-session, duplicate MCP or skill questions from the agentry CLI (status, doctor, scan --json) instead of reading config files; fixes go through agentry fix.
 ---
 

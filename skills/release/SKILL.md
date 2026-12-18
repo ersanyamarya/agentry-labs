@@ -1,5 +1,6 @@
 ---
 name: release
+author: Sanyam Arya
 description: Cut a release in any git repo. Finds the version files, suggests patch/minor/major from the commits since the last tag, drafts the changelog entry and release notes, then bumps, commits and tags after the user approves. Never pushes unless asked. Use when the user asks to "cut a release", "release a new version", "bump the version", "tag a release", "prepare the changelog for X.Y.Z", "what version should this be", or "ship an rc".
 argument-hint: "[version | patch | minor | major] [--pre rc]"
 ---

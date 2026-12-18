@@ -1,5 +1,6 @@
 ---
 name: theme-hardcoding-audit
+author: Sanyam Arya
 description: "Audit the app for hardcoded theme values, local styling drift, and visual inconsistencies. Use when scanning for colors, sizes, radii, text styles, or component styling that should live in the central theme instead of widgets."
 user-invocable: true
 ---

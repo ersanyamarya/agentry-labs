@@ -1,5 +1,6 @@
 ---
 name: flutter-device-scripts-setup
+author: Sanyam Arya
 description: Build, install and launch a Flutter app on every connected Android phone, iPhone and this Mac, as a debug build (run-all) or a release build for unplugged testing (build-release), using the gentlemans-stack scripts in scripts/flutter/. Use when the user asks to "run on all my phones", "set up run_all", "build release on all devices", "one command to install on all devices", or wants the debug/release install loop in a Flutter repo.
 argument-hint: "[app] [--dry-run]"
 ---

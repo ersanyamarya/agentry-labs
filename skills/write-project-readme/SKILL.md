@@ -1,5 +1,6 @@
 ---
 name: write-project-readme
+author: Sanyam Arya
 description: "Draft or refresh a project README from Product.md, Brand.md, and the repository structure. Use when a project needs a polished README based on product intent, brand voice, and verified repo contents."
 argument-hint: "Optional: project path or focus area, e.g. 'draft for this repo' or 'make it more concise'"
 user-invocable: true

@@ -1,5 +1,6 @@
 ---
 name: optimize-linkedin-profile
+author: Sanyam Arya
 description: "Audit and rewrite a LinkedIn profile using a 9-component scorecard and proven optimization patterns. Analyze photo, banner, headline, About section, Featured section, Experience, Skills, custom URL, and recommendations. Use when the user asks to 'audit my LinkedIn profile', 'optimize my headline', 'rewrite my About section', 'LinkedIn profile review', or wants professional profile optimization."
 argument-hint: "[profile sections, goal (clients/job-seeking/authority), optional: draft content to grade]"
 ---

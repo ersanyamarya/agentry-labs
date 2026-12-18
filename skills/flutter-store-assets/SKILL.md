@@ -1,5 +1,6 @@
 ---
 name: flutter-store-assets
+author: Sanyam Arya
 description: Operates the gentlemans-stack image tool (tools/image-gen-tools) for a Flutter app. Checks the tool is synced, drafts apps/<app>/image-gen.config.json with the user, runs capture on booted simulators and this Mac with demo data, then renders store cards (App Store iPhone, iPad, Mac; Play phone, tablet), the Play feature graphic, store listing icons and website images through the nx targets, and reports the outputs. Use when the user asks to "make store screenshots", "generate store assets", "capture the app with demo data", "regenerate the store images", "make website screenshots", or "set up the image config" for a Flutter app in the stack. Does not copy any tool code into projects.
 argument-hint: "[app-name]"
 ---

@@ -1,5 +1,6 @@
 ---
 name: lighthouse-audit
+author: Sanyam Arya
 description: Run Google Lighthouse against a URL (mobile and desktop), trace the performance, accessibility, SEO, and best-practices findings to the project's actual source, and write a prioritized fix plan. Works for any web stack. Use when the user asks to "run a lighthouse audit", "check performance", "audit accessibility/SEO", wants Core Web Vitals (LCP, CLS, TBT, FCP), mentions a slow page load, or asks "why is my site slow / scoring badly". Also use when the user provides existing Lighthouse JSON reports; skip straight to summarizing them.
 argument-hint: "[url-or-report-paths]"
 ---

@@ -1,5 +1,6 @@
 ---
 name: skill-architect
+author: Sanyam Arya
 description: Create, improve, or review Claude Code skills so they are portable, token-efficient, and spec-compliant, with scripts doing the exact work and the model doing the judgment. Use when the user asks to "create a skill", "build a skill", "write a new skill", "improve this skill", "review/analyze this skill", "make this skill generic", or wants to turn a repeated workflow into a skill.
 argument-hint: "[workflow-or-skill-path] [--local|--global|--target <dir>]"
 ---

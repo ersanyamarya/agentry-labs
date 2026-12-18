@@ -1,5 +1,6 @@
 ---
 name: humanize-and-unslop
+author: Sanyam Arya
 description: Edit drafts into plain, specific, human-sounding writing by removing AI tells (banned vocabulary, em dashes, curly quotes, puffery, chatbot phrases, formulaic structures), or detect those tells without rewriting. A bundled scanner finds the mechanical tells with line numbers; the model handles judgment calls and the rewrite. Use when the user asks to "humanize this", "unslop this", "remove AI slop", "make this sound less like AI", "edit this draft", "does this sound AI-written", "check for AI tells", or passes --detect.
 argument-hint: "[draft-or-file] [--detect]"
 ---

@@ -1,5 +1,6 @@
 ---
 name: run-fallow
+author: Sanyam Arya
 description: Run the `fallow` CLI on any JavaScript/TypeScript project to find dead code, unused dependencies, duplication, complexity hotspots, and security candidates, then report condensed, verified findings. Also keeps the project's fallow config (entry points, ignorePatterns, thresholds) accurate when findings are noise from a missing or stale config. Use before refactoring or opening a PR, or when the user asks to "check for dead code", "find unused exports/deps", "find duplication", "check complexity/hotspots", "audit changed files", "run fallow", wants a codebase health report, or suspects a fallow finding is a false positive.
 argument-hint: "[dead-code|dupes|health|audit|security] [path or git ref]"
 ---

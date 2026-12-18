@@ -1,5 +1,6 @@
 ---
 name: image-artifact-setup
+author: Sanyam Arya
 description: "Set up a reproducible image generator in a project (Open Graph and social cards, link previews, project or product tiles, README banners, store screenshots) by rendering HTML/CSS in headless Chromium with Playwright. Use when the user wants to generate, standardize, regenerate, or automate images built from project data: og:image cards, social previews, thumbnails, marketing cards, tile art. Also use when the user says their preview images are inconsistent, hand-made, or a mess, wants images that follow their design system or one per page or route, or wants to script image creation instead of using Figma. Works in any stack (React, Next.js, Gatsby, Astro, Vite, SvelteKit, Remix, Flutter, iOS, Android), scaffolding scripts/image-gen-tools/ with a runnable script."
 argument-hint: "[artifact-type] [project-or-app]"
 ---

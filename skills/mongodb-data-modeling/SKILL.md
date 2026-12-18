@@ -1,5 +1,6 @@
 ---
 name: mongodb-data-modeling
+author: Sanyam Arya
 description: Design new MongoDB/Mongoose schemas or audit existing ones against document-modeling best practices — embedding vs. referencing, unbounded arrays, compound index field order (ESR), the 16MB document cap, and denormalization-for-reads patterns (extended reference, subset, bucket, attribute). Use this whenever the user is designing a new collection or schema, modeling a relationship (one-to-many, many-to-many) in MongoDB/Mongoose, choosing between embedding a sub-document and referencing by ObjectId, complaining about slow queries or COLLSCANs, adding a compound index, or asking you to review/critique an existing schema or query pattern — even if they don't say "MongoDB" explicitly and just describe the data shape or the query they need to run fast.
 ---
 
