@@ -1,9 +1,8 @@
 <!--
-Changelog entry body for release.mjs apply --notes-file. The script writes the heading, so do not add one.
+Body of one changelog entry, for `prep.mjs write --entries`. The script writes the heading, so do not add one.
 Match the style of the existing entries (bullets or sub-headings, tense, line length) over this template.
-Rules: user-facing changes only; one bullet per change a user would notice; no commit hashes, no
-"various fixes", no internal refactors unless they change behavior. Delete groups with nothing in them.
-Remove this comment.
+Describe what a reader of the package would notice: one bullet per change, no commit hashes, no "various
+fixes". Delete groups with nothing in them. Remove this comment.
 -->
 ### Breaking
 

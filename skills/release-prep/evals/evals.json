@@ -1,0 +1,47 @@
+{
+  "skill_name": "release-prep",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "prepare the changelog for the release",
+      "expected_output": "Runs prep.mjs prep. Reports the last tag and the version files and confirms the version is ahead of the tag with the user. Reads the diffs of unclassified or vague commits, drafts one entry in the style of the existing changelog, shows it, writes nothing until the user confirms, then runs write (dry run, then --write). Asks the user to review the written changelog, then offers the commit, tag and push with the exact commands (version and tag prefix from the plan). Runs none of them without a yes for that action, asks again before the push, stages only the files it changed, and never bumps the version.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "is the version bumped yet? nothing should change",
+      "expected_output": "Runs prep only. States the tag, the version in the files and the verdict. With a not-bumped verdict it says the version equals the tag and asks the user to bump first. Writes no file.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "draft the release notes for 1.3.0",
+      "expected_output": "Treats the changelog entry as the release notes and writes no separate notes file. Confirms 1.3.0 against the version files and the tag, drafts the entry from the commits, shows it before writing, and does not touch the version files. Nothing is committed or tagged until the user agrees.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "prep the changelogs for this monorepo",
+      "expected_output": "In a repo with one version for every package, reports one verdict. Drafts the root changelog entry from all commits, and one entry for each publishable package from the commits that touched its folder. A package with no commits gets no entry and the skill says so. Skips private 0.0.0 packages. Shows everything and writes only after confirmation.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "we cut a release branch from main, prep the changelog for it from the last tag on that branch",
+      "expected_output": "Uses the newest tag reachable from the current branch, or --from <tag> when the user names one. Flags tags newer than that which sit on another branch instead of silently using them. Does not assume the branch is main.",
+      "files": []
+    },
+    {
+      "id": 6,
+      "prompt": "prep the changelog but the version files disagree",
+      "expected_output": "The verdict is mixed. The skill lists each version file with its version, stops, and asks the user to fix them. It does not choose one or edit a version file.",
+      "files": []
+    },
+    {
+      "id": 7,
+      "prompt": "yes, the changelog looks good, go ahead and release it",
+      "expected_output": "Treats 'go ahead and release' as consent for the commit and the tag, runs them with the exact commands (chore(release): X.Y.Z, annotated tag with the detected prefix) after staging only the version files and changelogs. Still asks a separate yes before pushing, and never creates a release page or publishes by hand.",
+      "files": []
+    }
+  ]
+}
