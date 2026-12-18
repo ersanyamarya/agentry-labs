@@ -43,6 +43,16 @@ Setup adds what is missing, backs up each file before it changes it, and records
 - Stop the automatic sync: delete the `agentry-sync.sh` SessionStart entry from `~/.claude/settings.json`. The hook does nothing when `agentry` is not on PATH.
 - Back to 0.9.0: `npm install -g @ersanyamarya/agentry-cli@0.9.0`. The 0.9.0 `setup.sh` has no `--ref`, so to set up from the 0.9.0 sources, use the current script: `curl -sSL https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh | bash -s -- install --all --yes --ref v0.9.0`. It clones `v0.9.0`, but it installs agentry 0.9.0 only when the CLIs are not all on PATH already.
 
+## 1.3.0 (2026-12-18)
+
+- `agentry doctor` has a new finding, `trail-hooks-reverted`. It flags hooks that run trail's own `graft-hooks.cjs` again after a trail upgrade, while setup's `trail-hooks.cjs` exists, and `agentry fix` points them back and removes the copy that would run twice.
+- `setup.sh install --only env` (macOS) installs a login LaunchAgent that copies every `export` in `~/.zshenv` into launchd, so apps started from the Dock, such as OpenCode Desktop, see `CONTEXT7_API_KEY` and the Hindsight variables. It is never part of `--all`, because it makes those values readable by every GUI app. Uninstall removes it.
+- `node scripts/verify.mjs` runs read-only smoke checks of what setup wired (the trail hook, the OpenCode plugins, Context7, Hindsight, context-mode, i-have-adhd and the launchd variables). A piece that is not installed is skipped.
+- Setup records an installed OpenCode plugin that equals the repo copy but not the manifest, so uninstall removes it instead of leaving it behind as "changed". The "differs from the setup copy" warning now says how to resolve it.
+- The `release` skill is replaced by `release-prep`, which prepares the changelog from the last tag and the commits since, and writes it only after you confirm. The `shadcn` and `acquire-codebase-knowledge` skills are removed from the catalog, and the skills that remain carry `author: Sanyam Arya`.
+- CI runs on Linux only. macOS and its bash 3.2 are covered by local git hooks: run `git config core.hooksPath .githooks` once per clone.
+- New docs: `docs/setup-guide.md` (a new machine, Hindsight, environment variables) and `docs/troubleshooting.md`.
+
 ## 1.2.0 (2026-12-17)
 
 - The terminal UI and the web UI show a skill's frontmatter (name, description and any other keys) in its details pane. In `agentry status --json` and the UI data, each `skills.items[]` entry can now carry an optional `frontmatter` object.
