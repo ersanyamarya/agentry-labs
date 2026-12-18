@@ -5,9 +5,13 @@
   "scripts": {
     "logo": "node sync-logo.mjs",
     "cover": "node sync-logo.mjs && bun generate-cover.ts",
-    "postinstall": "bunx playwright-core install chromium"
+    "postinstall": "bunx playwright-core install chromium",
+    "shots": "node generate-readme-shots.mjs",
+    "diagrams": "node generate-diagrams.mjs",
+    "images": "node generate-readme-shots.mjs && node generate-diagrams.mjs"
   },
   "devDependencies": {
+    "@xterm/xterm": "^6.0.0",
     "playwright-core": "^1.63.0",
     "sharp": "^0.35.4"
   }

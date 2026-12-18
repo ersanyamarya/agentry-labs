@@ -1,0 +1,138 @@
+# Command reference
+
+## Skill library, backups, scan, catalog and rules
+
+```bash
+agentry shelf list                        # bundles, the description tokens each costs when loaded, and where each is loaded
+agentry shelf status [--json]             # what is loaded in this project and in all projects, plus broken links
+agentry shelf on video audit/review       # several targets at once: a bundle, bundle/skill, or a skill name unique across bundles
+agentry shelf on video --global           # ~/.claude/skills, all projects (default: this project only)
+agentry shelf off video                   # remove those links
+agentry shelf off --all                   # unload every library link in this project (add --global for all projects)
+agentry shelf on audit --dry-run          # print the links and exclude lines it would change; write nothing
+agentry shelf shelve pdf docs             # move ~/.claude/skills/pdf into the library as bundle docs
+agentry shelf unshelve pdf                # move it back out of the library to ~/.claude/skills (all projects)
+agentry shelf promote my-skill            # move this project's .claude/skills/my-skill to ~/.claude/skills (every project)
+agentry shelf demote my-skill             # the reverse: ~/.claude/skills/my-skill into this project (add --dry-run to preview)
+agentry shelf remove docs/pdf             # delete it; a copy is kept in ~/.claude/backups/agentry/removed/<time>/
+agentry shelf remove docs/pdf --no-backup # delete it and keep no copy (add --dry-run to see which it would be)
+agentry backups list [--json]             # fix backup sets, removed-skill and updated copies, with size and age
+agentry backups restore <id> [--dry-run]  # move a removed skill or an updated copy back where it came from; never overwrites
+agentry backups prune --older-than 30 --kind removed --dry-run   # or --all; --kind fix|removed|updated; previewed, then asked (--yes for scripts)
+agentry backups delete <id>... [--yes]    # delete chosen backups; a fix set not yet undone can then not be undone
+# After every fix run, automatic retention drops backups older than 30 days and keeps each kind's newest 10.
+agentry scan ~/ws --find-skill pdf        # every repo/worktree with .claude/skills/pdf, git-tracked ones marked; --global adds ~/.claude/skills (--remove-skill keeps a copy unless --no-backup)
+agentry scan ~/ws --remove-skill pdf --dry-run   # delete that folder from each (no copy; library links are skipped)
+agentry catalog refresh                   # fetch the agentry-labs skill catalog (shallow git clone, cached)
+agentry catalog list [--json]             # skills, agents, rules, CLAUDE.md files and MCP servers (kind/name), where each is added, "outdated" when it differs
+agentry catalog add run-fallow --group dev # a skill goes into the library (not loaded); never overwrites
+agentry catalog add agent/super-planner [--project]   # agent -> ~/.claude/agents (or .claude/agents)
+agentry catalog add rule/context7          # rule -> ~/.claude/rules
+agentry catalog add claude-md/BASIC_CLAUDE # -> ./CLAUDE.md, refused when the project has one
+agentry catalog add mcp/trail --project --dry-run   # through `mcp add`: masked preview, backup, undo (--yes to apply)
+agentry catalog update --all --dry-run     # or <item>...; lists every file it overwrites, saves the old copy under backups/updated/, asks (--yes for scripts)
+agentry catalog remove agent/super-planner [--project]   # delete an added agent; a copy is kept under backups/removed/ (--no-backup, --dry-run, --yes)
+agentry agents list [--json]               # agents added for you and this project, with model and listing cost
+agentry rules list [--json]                # CLAUDE.md and rule files loaded here, with tokens
+agentry rules remove CLAUDE.md [--dry-run] [--no-backup]   # delete one; a copy is kept in the backups
+```
+
+`list` estimates each bundle's cost as the frontmatter `description` of its skills and agents, at about four characters per token: what the bundle adds to every session once it is loaded. Project links are listed in `.git/info/exclude` (the shared one in a worktree), so they never show as untracked. `shelve` refuses to overwrite a folder, and both `shelve` and `unshelve` refuse while a link to the skill exists; run `off` first.
+
+A bundle's agents sit in `~/.claude/skill-shelf/<bundle>/agents/*.md` (the `audit` bundle carries `slop-auditor-analyst`) and are linked into `.claude/agents` with its skills. Claude Code watches skill folders, so a running session picks skills up; start a new session if a linked agent doesn't show. To add another bundle, move its skill folders (and agents) into a new `~/.claude/skill-shelf/<bundle>/`. Leave `~/.claude/skills/synced/` alone: claude.ai manages it.
+
+## agentry CLI
+
+```bash
+agentry --help                 # commands and options
+agentry shelf list             # library bundles, their token cost and whether each is loaded
+agentry shelf on video         # also: off <bundle>, off --all, shelve, unshelve; --global for all projects, --dry-run to preview
+agentry mcp disable context7   # park a user-scope MCP server (also: enable, list-parked; --dry-run, --yes); undo with agentry fix --undo
+agentry mcp disable plugin:context-mode:context-mode   # plugin, project (.mcp.json) and local servers: off for this project only (disabledMcpServers)
+agentry mcp add files --command npx --arg=-y --arg @scope/files --env FILES_TOKEN=abc   # add a server (--url U --header K:V for http; --scope user|project; --dry-run, --yes)
+agentry mcp set files --env FILES_TOKEN=new   # change env/args of a user server (--unset-env K, --arg=A replaces args); backed up, undoable
+agentry hook list              # every hook with an 8-hex id; then: hook disable|enable|remove <id> [--scope S] [--dry-run] [--yes]
+agentry plugin install demo@market --scope project   # claude plugin install through the preview/backup path; also: uninstall demo
+agentry plugin disable demo    # also: enable; --scope user|project|local, --dry-run, --yes; backed up, undo with agentry fix --undo; refuses a plugin set by macOS MDM (names the source)
+agentry doctor                  # findings with file, line and fix; duplicates (dup-hook-scope: a project hook a user hook also runs), retired trail MCP permissions (stale-mcp-permission), trail-hooks-missing (advice only), trail-hooks-reverted (a user hook runs `graft-hooks.cjs` while `helpers/trail-hooks.cjs` exists, fixed by `agentry fix`); Copilot (when `~/.copilot` exists): copilot-broken-skill-link, copilot-coauthor, copilot-context7-local and copilot-dup-hook (a `.github/hooks` copy) are fixed by `agentry fix`; copilot-mcp-secret, copilot-untrusted-hooks, copilot-cannot-see and trail-old-index are advice only; OpenCode (when the OpenCode config directory exists; advice only, `agentry fix` does not touch them): opencode-config-invalid (warning: the user config is a link or not JSON with an object at the top), opencode-mcp-invalid (warning: an MCP entry without a command or url, or with an unknown type), opencode-missing-instruction (warning: an `instructions` path that does not exist), opencode-unset-env (warning: an `{env:VAR}` that is not set in the shell or, on macOS, in launchctl; the desktop service's environment is not read), opencode-mcp-secret (warning: a literal secret in an MCP entry, shown masked), opencode-agent-invalid (warning: a user agent file whose frontmatter does not parse, has no description, or uses V1-only fields), opencode-stale-share (info: a recorded share that is gone, outdated or changed outside agentry; `agentry sync` refreshes gone and outdated ones, changed ones are left for you)
+agentry status                  # what loads in this folder, now including a Copilot block (skills, instructions, hooks, MCP, agents, trusted folder, includeCoAuthoredBy; secrets masked); `copilot` is null when `~/.copilot` is missing; one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ (agentry sync)")
+agentry fix --dry-run           # preview the automatic fixes as diffs; --yes applies them with a backup, agentry fix --undo restores; agentry scan ~/ws --fix does it across repos
+agentry sync --dry-run          # make Copilot and OpenCode match Claude: share new user items, refresh changed ones, remove gone ones (--yes, --json); writes nothing with --dry-run
+agentry tui                    # terminal UI (Ink); a bare `agentry` in a terminal opens it too
+agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
+```
+
+`agentry --help` loads no UI code. Run tests with `npm test`.
+
+## Every agent: one action, all agents
+
+Claude's user-level config stays the source of truth. Copilot and OpenCode are derived from it: every enable and disable made through agentry applies to each agent that is present on the machine.
+
+- **Present:** Copilot when `$COPILOT_HOME` or `~/.copilot` exists (no sign-in needed); OpenCode when its config folder exists (`$XDG_CONFIG_HOME/opencode` or `~/.config/opencode`). An absent agent is skipped without a message.
+- **What changes:** a user skill is linked into Copilot's `skills`; a user agent is linked (Copilot) or written with its frontmatter translated (OpenCode, a warning per dropped field, a model alias refused); a user rule is written as an instructions entry; a user MCP server is written as a translated entry (a secret in env, headers or args becomes a `${...}` or `{env:...}` reference, a secret in `command` or `url` is refused). OpenCode reads `~/.claude/skills` itself, so a skill is never copied there.
+- **Which commands:** `shelf on|off|shelve|unshelve|promote|demote|remove` (with `--global` for the user-level skill links), `mcp add|set|remove|enable|disable` (user scope), `catalog add|update|remove`, `rules remove` (a user rule), `backups restore`, `scan --remove-skill --global`, `fix`, `scan --fix` and `fix --undo`. Project items and plugin or hook commands do not reach the agents.
+- **Preview and confirm:** the mutation's own preview comes first, then the agent lines, such as "Copilot: link skill x" or "OpenCode: add MCP server y". `--yes`, `--dry-run` and the confirm question cover both. A dry run prints the agent lines from the planned change; a real run plans from disk after the Claude change.
+- **Refusals are notes:** a step an agent refuses is printed as "Copilot: skipped mcp/foo: <why>" and the Claude change still exits `0`. Exit `1` means a write failed.
+- **Ownership:** agentry only changes or removes copies it recorded in `copilot-shares.json` or `opencode-shares.json` that still match. Items written by hand (state `other`), items setup manages, and copies edited outside agentry (drift `changed`) are never touched; `agentry sync` lists them.
+- **Undo:** each agent write keeps its own backup set, marked `origin: "reconcile"`. A bare `agentry fix --undo` skips those sets, undoes the newest other set and then syncs the agents, so they stay derived from Claude. `agentry fix --undo --list` marks them "agents"; pass a timestamp to undo one of them directly.
+- **Status and UIs:** `agentry status` and the terminal and web UI sidebars show one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ"). `agentry status --json` adds `agents` (`name` and `differ` per present agent, `[]` without any) and `copilot.signedIn` and `copilot.shared` as before.
+
+To check what an agent holds, read its status line or run `agentry sync --dry-run`. The OpenCode design and the decision log are in `docs/opencode-support.md` and `docs/decisions.md` (the "one action, every agent" section).
+
+## agentry sync
+
+`agentry sync` makes every present agent (Copilot, OpenCode) match Claude's user skills, agents, rules and MCP servers. It is the same reconcile that every enable and disable runs, for all items at once. It refreshes or removes what agentry shared when the Claude original changed or was deleted, and it also shares a Claude user item that no agent has yet. Items agentry did not write, and copies edited outside agentry, are left alone.
+
+```bash
+agentry sync --dry-run                 # preview every step for every present agent; writes nothing
+agentry sync --yes                     # apply them
+agentry sync --dry-run --json          # the same plan as JSON (--json needs --yes or --dry-run)
+agentry sync --quiet                   # for hooks: applies without asking; prints nothing when idle, one line when it synced; errors go to stderr (with --dry-run: prints nothing; not with --json)
+```
+
+Each step is one of:
+
+- `share`: a Claude user item no agent has yet, so agentry shares it.
+- `refresh`: the Claude original changed, so agentry unshares the copy and shares it again.
+- `unshare`: the Claude original was deleted, so agentry unshares the copy.
+- `leave`: the copy was edited outside agentry (drift `changed`) or an agent wrote it by hand (`other` or `setup`). Sync leaves it alone and prints why; this is not a failure.
+- `skipped`: an agent refused the step, with the reason (a secret in a command or URL, a model alias, a name clash). Printed as a note.
+- `failed`: a write failed. This is the only case that exits `1`.
+
+Every step is previewed first. Without `--yes`, sync asks once in a terminal; with no terminal it prints
+`Re-run with --yes to apply.` and exits 0. Each write is its own backup set, so `agentry fix --undo` reverts one step;
+those sets are marked "agents", so a bare undo skips them. `--json` prints `{ version: 1, dryRun, ok, exitCode, targets }`.
+An outdated item has two steps (its unshare, then its share), so undo it twice.
+
+Exit codes: `0` done, previewed, declined, nothing to do, or refusals only; `1` a failed write; `2` usage, including `--yes`
+with `--dry-run`, `--json` without `--yes` or `--dry-run`, `--quiet` with `--json`, and `--to`, which no longer exists.
+
+#### Automatic sync
+
+`--quiet` is meant for hooks, so it applies without asking (every step is still backed up and undoable, and only items agentry owns are touched). It prints nothing when there is nothing to do, and one line (`agentry sync: 2 items synced, 1 left alone.`) when it wrote something. Refusals and notes appear only as that count; errors still go to stderr. Setup's `config` part installs a Claude Code SessionStart hook, `~/.claude/helpers/agentry-sync.sh`, that runs `agentry sync --quiet` in the background, so edits made outside agentry (a hand-edited `~/.claude.json`, a skill dropped into `~/.claude/skills`, plugin or MCP changes through the `claude` CLI, an agent installed later) reach Copilot and OpenCode at the next session start. The helper does nothing when `agentry` is not on PATH, takes the lock folder `<config>/agentry/sync.lock` (a lock older than 10 minutes is dropped) so sessions never race, never blocks the session and always exits 0.
+
+## Catalog
+
+`agentry catalog refresh` makes a shallow git clone of the agentry-labs repo (`https://github.com/ersanyamarya/agentry-labs.git`) under `~/.claude/cache/agentry/catalog`. `catalog list`, `catalog add` and the TUI Catalog tab read from that clone.
+
+To use another source, set `AGENTRY_CATALOG_REPO` to a git URL or a local path:
+
+```bash
+AGENTRY_CATALOG_REPO=/path/to/agentry-labs agentry catalog refresh
+```
+
+## Environment variables
+
+| Variable | Effect |
+|---|---|
+| `AGENTRY_CATALOG_REPO` | Git URL or path to clone the catalog from (default: the agentry-labs repo) |
+| `NO_COLOR` | Set and non-empty: no colour, and plain ASCII icons |
+| `AGENTRY_ASCII=1` | Plain ASCII icons |
+| `TERM=dumb` | Plain ASCII icons |
+| `AGENTRY_ICONS=nerd` | Nerd Font glyphs for item kinds; needs a Nerd Font in the terminal |
+| `AGENTRY_HOME` | Replaces the home directory the CLI uses (tests set it to a temp dir) |
+| `CLAUDE_CONFIG_DIR` | Replaces `<home>/.claude` |
+| `AGENTRY_MANAGED_DIR` | Where managed (enterprise) Claude Code settings are read from (tests redirect it) |
+| `AGENTRY_RENAMES` | JSON object of old-name to new-name renames for the doctor; overrides `renames.json` (tests set it) |
+
+Icons are Unicode by default.

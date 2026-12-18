@@ -37,10 +37,10 @@ Remember, before writing any code:
 ├── global/              # settings.fragment.json (env, hooks, status line, attribution), mcp.json, macos/ (zshenv-to-launchd and its LaunchAgent plist, installed by the opt-in `env` part) and helpers/ (trail-autobuild.sh, agentry-sync.sh: a SessionStart hook that runs `agentry sync --quiet` in the background under a lock), applied by the `config` part of setup.sh through scripts/apply-global.mjs (trail and context-mode wire themselves); global/copilot/ holds the Copilot settings fragment, MCP entry and trail hook; OpenCode uses global/mcp.json and rules/, plus global/opencode/plugins/agentry-trail/ (an OpenCode V2 plugin that runs trail's own hook shim so OpenCode gets trail's session and prompt guidance, and the trail-autobuild helper on the first prompt of a session; nudges only, off with TRAIL_HOOKS=0), and global/opencode/plugins/agentry-adhd/ (sends the i-have-adhd always-on ruleset once per session as a synthetic message, because upstream's system block never reaches the model; active only while ~/.config/opencode/.i-have-adhd-always exists), copied to <oc>/plugins/ by apply-global.mjs --opencode and removed on uninstall
 ├── docs/decisions.md    # One decision log kept from implemented plans (the plans themselves are deleted; see git history)
 ├── bundles.tsv          # tags each component with one of seven topic bundles: general, web, flutter, flutter-assets, mongodb, video, linkedin
-├── scripts/             # setup.sh (parts: agentry, trail, context-mode, config, i-have-adhd (third-party plugin for Claude, Copilot and OpenCode with its always-on flag), env (macOS only, opt-in, never in --all: a LaunchAgent that copies the exports of ~/.zshenv into launchd); config wires Claude plus each detected agent, Copilot and OpenCode, and context-mode for copilot-cli when both CLIs exist; context-mode needs Node 24.15+), setup-manifest.mjs, verify.mjs (read-only smoke checks of what setup wires), check-bundles.mjs, utils.sh, apply-global.mjs, lib/opencode-global.mjs (the OpenCode step, behind apply-global.mjs --opencode), skill-drift.mjs, test/, image-gen-tools/ (README cover generator)
+├── scripts/             # setup.sh (parts: agentry, trail, context-mode, config, i-have-adhd (third-party plugin for Claude, Copilot and OpenCode with its always-on flag), env (macOS only, opt-in, never in --all: a LaunchAgent that copies the exports of ~/.zshenv into launchd); config wires Claude plus each detected agent, Copilot and OpenCode, and context-mode for copilot-cli when both CLIs exist; context-mode needs Node 24.15+), setup-manifest.mjs, verify.mjs (read-only smoke checks of what setup wires), check-bundles.mjs, utils.sh, apply-global.mjs, lib/opencode-global.mjs (the OpenCode step, behind apply-global.mjs --opencode), skill-drift.mjs, test/, image-gen-tools/ (README cover, screenshots and diagram renderers)
 ├── cli/                 # agentry CLI and Ink terminal UI, in TypeScript (src/bin; npm workspaces packages/core, packages/tui and packages/web; design docs in cli/docs; every enable and disable also updates Copilot and OpenCode). See cli/README.md and cli/CLAUDE.md
 ├── .github/             # CI (validates every skill) and assets/cover.jpg
-├── docs/                # decisions.md, setup-guide.md (new machine, Hindsight, env vars) and troubleshooting.md
+├── docs/                # decisions.md, setup-guide.md (new machine, Hindsight, env vars), installer.md (every setup.sh option), upgrading.md, troubleshooting.md, components.md (every skill, rule and guidance file) and images/ (the README screenshots and diagrams; sources in images/src, regenerate with `cd scripts/image-gen-tools && npm run images`)
 ```
 
 ## Common Commands
@@ -179,9 +179,10 @@ repo's tracked `.mcp.json`, started with `npx -y <pkg>@latest` so they work with
 | File | Update it when… |
 | --- | --- |
 | `CLAUDE.md` (this file) | A layer, convention or the skill list changes |
-| `README.md` | The installer, bundles or the component list changes; the one-liner and examples change with the commands or parts of `scripts/setup.sh` |
+| `README.md` | The pitch, quick start or bundles change; keep it short. The component list lives in `docs/components.md` and every `setup.sh` option in `docs/installer.md` |
 | `global/` | The settings fragment or helpers change what the `config` part installs (update the README and this file) |
-| `cli/README.md`, `cli/CLAUDE.md` | The `agentry` commands, flags, env vars, layout, build or test steps change |
+| `cli/README.md`, `cli/docs/*.md`, `cli/CLAUDE.md` | The `agentry` commands, flags, env vars, layout, build or test steps change: the README stays an overview, the details go in `cli/docs/commands.md`, `ui.md`, `stability.md` and `development.md` |
+| `docs/images/` | The terminal UI or web UI looks different, or the flow a diagram shows changes: run `cd scripts/image-gen-tools && npm run images`, check the four images and commit them |
 | `bundles.tsv` | A skill, rule or agent is added, removed or moved to another bundle |
 
 ## Adding New Components
