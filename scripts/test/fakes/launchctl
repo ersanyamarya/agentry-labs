@@ -1,0 +1,14 @@
+#!/bin/sh
+# Fake launchctl: remembers the loaded agent (.launchd-loaded) and the variables it set (.launchd-env/<name>).
+. "$(dirname "$0")/_common.sh"
+fake_log "launchctl $*"
+env_dir="$FAKE_BIN/.launchd-env"
+case "$1" in
+  bootstrap) : > "$FAKE_BIN/.launchd-loaded" ;;
+  bootout) rm -f "$FAKE_BIN/.launchd-loaded" ;;
+  print) [ -f "$FAKE_BIN/.launchd-loaded" ] || exit 113 ;;
+  setenv) mkdir -p "$env_dir"; printf '%s' "$3" > "$env_dir/$2" ;;
+  unsetenv) rm -f "$env_dir/$2" ;;
+  getenv) [ -f "$env_dir/$2" ] && cat "$env_dir/$2" ;;
+esac
+exit 0

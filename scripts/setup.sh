@@ -7,7 +7,7 @@ set -euo pipefail
 REPO_URL="${AGENTRY_LABS_REPO_URL:-https://github.com/ersanyamarya/agentry-labs.git}"
 UTILS_URL="${AGENTRY_LABS_UTILS_URL:-https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/utils.sh}"
 SETUP_URL="https://raw.githubusercontent.com/ersanyamarya/agentry-labs/main/scripts/setup.sh"
-ALL_PARTS="agentry trail context-mode config i-have-adhd"
+ALL_PARTS="agentry trail context-mode config i-have-adhd env"
 MIN_NODE="24.15.0"
 
 usage() {
@@ -34,6 +34,9 @@ Parts (--only, repeatable):
                  context7 entry and the rules as instructions; skills need nothing, it reads ~/.claude/skills)
   i-have-adhd    the i-have-adhd plugin (github: ayghri/i-have-adhd) for Claude Code, Copilot CLI and OpenCode, whichever
                  are present, plus its always-on flag file in each agent's config folder
+  env            macOS only, never part of --all: a login LaunchAgent that copies every export in ~/.zshenv into
+                 launchd, so apps started from the Dock (OpenCode Desktop, Claude Desktop) see CONTEXT7_API_KEY and
+                 the like. Those values become readable by every GUI app: choose it with --only env
 
 Options:
   --all            all parts
@@ -61,6 +64,8 @@ EOF
 ORIG_ARGS="$*"
 CMD=""
 SEL=""
+ALL_FLAG=false      # --all or the menu's "install everything": the env part is not part of that
+ENV_EXPLICIT=false  # --only env
 YES=false
 DRY_RUN=false
 REMOVE_TOOLS=false
@@ -94,10 +99,10 @@ while [ $# -gt 0 ]; do
     install | uninstall | status)
       [ -z "$CMD" ] || die_usage "only one command allowed"
       CMD="$1" ;;
-    --all) for p in $ALL_PARTS; do add_part "$p"; done ;;
+    --all) ALL_FLAG=true; for p in $ALL_PARTS; do add_part "$p"; done ;;
     --only)
       [ $# -ge 2 ] || die_usage "--only needs a part"
-      add_part "$2"; shift ;;
+      add_part "$2"; [ "$2" != env ] || ENV_EXPLICIT=true; shift ;;
     --yes) YES=true ;;
     --dry-run) DRY_RUN=true ;;
     --no-color) export SETUP_NO_COLOR=1 ;;
@@ -577,6 +582,65 @@ step_remove_adhd() {
   ensure_source && mf forget i-have-adhd
   return 0
 }
+# ---------- env (macOS: copy the exports of ~/.zshenv into launchd, so apps started from the Dock see them) ----------
+ENV_LABEL="com.agentry-labs.zshenv-env"
+ENV_RAN=false
+env_os() { printf '%s' "${SETUP_OS:-$(uname -s)}"; }
+env_script() { echo "$HOME/.local/bin/zshenv-to-launchd"; }
+env_plist() { echo "$HOME/Library/LaunchAgents/$ENV_LABEL.plist"; }
+env_names() { sed -nE 's/^[[:space:]]*export[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$HOME/.zshenv" 2>/dev/null | grep -v '^PATH$' || true; }
+env_loaded() { launchctl print "gui/$(id -u)/$ENV_LABEL" </dev/null >/dev/null 2>&1; }
+env_plist_text() { sed "s#@HOME@#$HOME#g" "$SOURCE_DIR/global/macos/zshenv-env.plist"; }
+step_install_env() {
+  has_part env || { STEP_REASON="not selected"; return 3; }
+  [ "$(env_os)" = Darwin ] || { STEP_REASON="macOS only"; return 3; }
+  [ -n "$SOURCE_DIR" ] || { STEP_REASON="dry run: repo not cloned"; return 3; }
+  [ -n "$(env_names)" ] || { STEP_REASON="no export lines in ~/.zshenv"; return 3; }
+  local script plist uid recorded same=true
+  script="$(env_script)"; plist="$(env_plist)"; uid="$(id -u)"
+  recorded="$(manifest_get env label)"
+  # a script or plist that exists, differs from the repo's and was not written by setup is the user's: leave it
+  if [ -f "$script" ] && ! cmp -s "$SOURCE_DIR/global/macos/zshenv-to-launchd" "$script"; then
+    [ -n "$recorded" ] || { say "    $script exists and differs: left alone (delete it to let setup install its own)"; STEP_REASON="left alone"; return 3; }
+    same=false
+  fi
+  [ -f "$script" ] || same=false
+  if [ -f "$plist" ] && [ "$(env_plist_text)" != "$(cat "$plist")" ]; then
+    [ -n "$recorded" ] || { say "    $plist exists and differs: left alone (delete it to let setup install its own)"; STEP_REASON="left alone"; return 3; }
+    same=false
+  fi
+  [ -f "$plist" ] || same=false
+  if [ "$same" = true ] && env_loaded; then STEP_REASON="already installed"; return 3; fi
+  exec_cmd mkdir -p "$(dirname "$script")" "$(dirname "$plist")" || return 1
+  exec_cmd cp "$SOURCE_DIR/global/macos/zshenv-to-launchd" "$script" || return 1
+  exec_cmd chmod 755 "$script" || return 1
+  show_cmd "write $plist"
+  [ "$DRY_RUN" = true ] || env_plist_text > "$plist" || return 1
+  ! env_loaded || exec_cmd launchctl bootout "gui/$uid/$ENV_LABEL" || true
+  exec_cmd launchctl bootstrap "gui/$uid" "$plist" || return 1
+  exec_cmd "$script" || return 1
+  [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
+  ENV_RAN=true
+  return 0
+}
+step_remove_env() {
+  has_part env || { STEP_REASON="not selected"; return 3; }
+  [ "$(env_os)" = Darwin ] || { STEP_REASON="macOS only"; return 3; }
+  local recorded
+  recorded="$(manifest_get env label)"
+  [ -n "$recorded" ] || { STEP_REASON="nothing recorded as installed by setup"; return 3; }
+  exec_cmd launchctl bootout "gui/$(id -u)/$recorded" || true
+  # remove each recorded file only while it is still the file setup wrote
+  local f
+  for f in $(node -e 'const fs = require("fs"), crypto = require("crypto"); const m = JSON.parse(fs.readFileSync(process.argv[1], "utf8")).parts.env;
+    for (const f of m.files || []) { try { if ((m.files || []).some((x) => x.path === f.path && x.sha256 === crypto.createHash("sha256").update(fs.readFileSync(f.path)).digest("hex"))) console.log(f.path); } catch {} }' "$(manifest_file)" 2>/dev/null); do
+    case "$f" in */zshenv-to-launchd) [ -x "$f" ] && exec_cmd "$f" --unset || true ;; esac
+    exec_cmd rm -f "$f"
+  done
+  [ "$DRY_RUN" = true ] && { STEP_REASON="dry run"; return 3; }
+  ensure_source && mf forget env
+  return 0
+}
 # ---------- manifest ----------
 mf() { node "$SOURCE_DIR/scripts/setup-manifest.mjs" --config "$(config_dir)" "$@"; }
 manifest_file() { echo "$(config_dir)/agentry/install-manifest.json"; }
@@ -639,6 +703,12 @@ step_manifest() {
     mf record i-have-adhd "$f" || return 1
     say "    recorded i-have-adhd"; changed=true
   fi
+  if [ "$ENV_RAN" = true ]; then
+    node -e 'const fs = require("fs"), crypto = require("crypto"); const [out, label, ...files] = process.argv.slice(1);
+      fs.writeFileSync(out, JSON.stringify({ label, files: files.map((path) => ({ path, sha256: crypto.createHash("sha256").update(fs.readFileSync(path)).digest("hex") })) }));' "$f" "$ENV_LABEL" "$(env_script)" "$(env_plist)" || return 1
+    mf record env "$f" || return 1
+    say "    recorded env"; changed=true
+  fi
   if [ "$changed" = false ]; then STEP_REASON="nothing new"; return 3; fi
   return 0
 }
@@ -670,6 +740,10 @@ step_verify() {
     local a
     for a in $ADHD_AGENTS_SEEN; do rc=0; adhd_has "$a" "$(adhd_cli "$a")" || rc=$?; check_line "i-have-adhd plugin ($a)" "$rc"; done
   fi
+  if has_part env && [ "$(env_os)" = Darwin ] && [ -n "$(env_names)" ] && { [ "$ENV_RAN" = true ] || env_loaded; }; then
+    local n
+    for n in $(env_names); do rc=0; [ -n "$(launchctl getenv "$n" </dev/null 2>/dev/null)" ] || rc=$?; check_line "launchd has $n (for apps started from the Dock)" "$rc"; done
+  fi
   if [ -n "$VERIFY_FAILED" ]; then
     say "    ${RED}Failed checks:${NC}$VERIFY_FAILED"
     return 1
@@ -688,6 +762,7 @@ build_install_steps() {
   add_step "Wire context-mode for Copilot" "<copilot>/ MCP entry, hook and ctx-* skills (context-mode setup)" step_wire_context_mode_copilot
   add_step "Apply OpenCode config" "<opencode>/opencode.json(c) context7 entry and instructions" step_apply_opencode
   add_step "Install i-have-adhd" "plugin and always-on flag for each present agent (claude, copilot, opencode)" step_install_adhd
+  add_step "Install env (macOS)" "zshenv-to-launchd script and a login LaunchAgent (only with --only env)" step_install_env
   add_step "Write manifest" "<config>/agentry/install-manifest.json" step_manifest
   add_step "Verify" "nothing" step_verify
 }
@@ -725,6 +800,11 @@ ask_trust() {
 
 do_install() {
   [ -n "$SEL" ] || die_usage "choose parts with --all or --only <part>"
+  if [ "$ALL_FLAG" = true ] && [ "$ENV_EXPLICIT" != true ]; then # env exposes ~/.zshenv to every GUI app: opt in with --only env
+    local p keep=""
+    for p in $SEL; do [ "$p" = env ] || keep="$keep $p"; done
+    SEL="$keep"
+  fi
   ask_trust
   build_install_steps
   print_plan
@@ -799,6 +879,14 @@ part_status() {
       else
         status_line "${YELLOW}${G_SKIP}${NC}" opencode missing "OpenCode not found"
       fi ;;
+    env)
+      local n loaded=no
+      if [ "$(env_os)" != Darwin ]; then status_line "${YELLOW}${G_SKIP}${NC}" env "n/a" "macOS only"; return 0; fi
+      n="$(env_names | grep -c . || true)"
+      env_loaded && loaded=yes
+      if [ "$loaded" = yes ] && [ -f "$(env_script)" ]; then status_line "${GREEN}${G_OK}${NC}" env installed "LaunchAgent loaded, $n variable(s) from ~/.zshenv"
+      elif [ -f "$(env_plist)" ] || [ -f "$(env_script)" ]; then status_line "${YELLOW}~${NC}" env partial "LaunchAgent not loaded or script missing"
+      else status_line "${YELLOW}${G_SKIP}${NC}" env missing "opt-in: setup install --only env"; fi ;;
     i-have-adhd)
       local a cli have="" miss=""
       for a in claude copilot opencode; do
@@ -1035,6 +1123,7 @@ do_uninstall() {
   add_step "Remove trail wiring" "<config>/ hooks and skill of trail" step_remove_trail
   add_step "Remove context-mode wiring" "plugin registration" step_remove_context_mode
   add_step "Remove i-have-adhd" "plugin and always-on flag for each agent recorded" step_remove_adhd
+  add_step "Remove env (macOS)" "the LaunchAgent and script setup wrote, and the variables it set" step_remove_env
   add_step "Remove tools" "global CLIs, only with --remove-tools or a yes" step_remove_tools
   print_plan
   run_steps
@@ -1078,7 +1167,7 @@ run_menu() {
   say "  5) Quit"
   ask "Choice [1-5]: "
   case "$ANSWER" in
-    1) CMD=install; for p in $ALL_PARTS; do add_part "$p"; done; do_install ;;
+    1) CMD=install; ALL_FLAG=true; for p in $ALL_PARTS; do add_part "$p"; done; do_install ;;
     2) CMD=install; pick_parts || return 2; do_install ;;
     3) do_status ;;
     4)

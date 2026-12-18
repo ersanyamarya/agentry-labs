@@ -1013,6 +1013,64 @@ assert_has "no MCP value recorded: OpenCode entry left as is" "$(cat "$T/home/.c
 assert_has "reported as before" "$OUT" "MCP server context7 differs from global/mcp.json; left as is"
 done_env
 
+echo "env part (macOS only, opt-in)"
+if command -v zsh >/dev/null 2>&1; then
+  new_env x npm realnode git launchctl
+  # shellcheck disable=SC2016 # $PATH is written to the file literally
+  printf 'export CONTEXT7_API_KEY=abc123\nexport PATH=/x:$PATH\nexport HINDSIGHT_MCP_HARNESS=opencode\n' > "$T/home/.zshenv"
+  MF="$T/home/.claude/agentry/install-manifest.json"
+  ENVX="SETUP_OS=Linux" run --source "$REPO" install --only env
+  assert_eq "not macOS: exit 0" "$RC" 0
+  assert_has "not macOS: skipped" "$OUT" "macOS only"
+  assert_lacks "not macOS: no LaunchAgent" "$(logged)" "launchctl bootstrap"
+  ENVX="SETUP_OS=Darwin" run --source "$REPO" install --all --dry-run
+  assert_lacks "--all never installs env" "$(logged)" "launchctl"
+  ENVX="SETUP_OS=Darwin" run --source "$REPO" install --only env
+  assert_eq "exit 0" "$RC" 0
+  assert_eq "script installed and executable" "$(test -x "$T/home/.local/bin/zshenv-to-launchd" && echo yes)" yes
+  assert_has "plist points at this HOME" "$(cat "$T/home/Library/LaunchAgents/com.agentry-labs.zshenv-env.plist")" "$T/home/.local/bin/zshenv-to-launchd"
+  assert_has "agent bootstrapped" "$(logged)" "launchctl bootstrap gui/"
+  assert_eq "CONTEXT7_API_KEY reached launchd" "$(cat "$T/bin/.launchd-env/CONTEXT7_API_KEY")" abc123
+  assert_eq "HINDSIGHT_MCP_HARNESS reached launchd" "$(cat "$T/bin/.launchd-env/HINDSIGHT_MCP_HARNESS")" opencode
+  assert_eq "PATH is not copied" "$(test -e "$T/bin/.launchd-env/PATH" && echo yes)" ""
+  assert_eq "manifest records the label and two files" "$(node -p 'const e = require(process.argv[1]).parts.env; e.label + " " + e.files.length' "$MF")" "com.agentry-labs.zshenv-env 2"
+  assert_has "verify checks launchd" "$OUT" "launchd has CONTEXT7_API_KEY"
+  ENVX="SETUP_OS=Darwin" run --source "$REPO" status --only env
+  assert_has "status installed" "$OUT" "env: installed"
+  : > "$T/log"
+  ENVX="SETUP_OS=Darwin" run --source "$REPO" install --only env
+  assert_has "second run says already installed" "$OUT" "already installed"
+  assert_lacks "second run loads nothing" "$(logged)" "launchctl bootstrap"
+  ENVX="SETUP_OS=Darwin" run --source "$REPO" uninstall --only env --yes
+  assert_eq "uninstall exit 0" "$RC" 0
+  assert_has "agent unloaded" "$(logged)" "launchctl bootout gui/"
+  assert_eq "script removed" "$(test -e "$T/home/.local/bin/zshenv-to-launchd" && echo yes)" ""
+  assert_eq "plist removed" "$(test -e "$T/home/Library/LaunchAgents/com.agentry-labs.zshenv-env.plist" && echo yes)" ""
+  assert_eq "variables unset again" "$(test -e "$T/bin/.launchd-env/CONTEXT7_API_KEY" && echo yes)" ""
+  assert_eq "manifest forgets the part" "$(node -p 'Object.keys(require(process.argv[1]).parts).join(" ")' "$MF" 2>/dev/null || true)" ""
+  done_env
+
+  echo "env part: a script setup did not write is left alone"
+  new_env x npm realnode git launchctl
+  printf 'export CONTEXT7_API_KEY=abc123\n' > "$T/home/.zshenv"
+  mkdir -p "$T/home/.local/bin"
+  printf '#!/bin/sh\necho mine\n' > "$T/home/.local/bin/zshenv-to-launchd"; chmod +x "$T/home/.local/bin/zshenv-to-launchd"
+  ENVX="SETUP_OS=Darwin" run --source "$REPO" install --only env
+  assert_eq "exit 0" "$RC" 0
+  assert_has "says it was left alone" "$OUT" "differs: left alone"
+  assert_eq "the user's script is untouched" "$(cat "$T/home/.local/bin/zshenv-to-launchd")" "$(printf '#!/bin/sh\necho mine')"
+  assert_lacks "nothing loaded" "$(logged)" "launchctl bootstrap"
+  done_env
+
+  echo "env part: no exports in ~/.zshenv"
+  new_env x npm realnode git launchctl
+  ENVX="SETUP_OS=Darwin" run --source "$REPO" install --only env
+  assert_has "skipped with a reason" "$OUT" "no export lines in ~/.zshenv"
+  done_env
+else
+  echo "  skip env part: zsh is not installed"
+fi
+
 echo "---"
 echo "$PASS passed, $FAILN failed"
 [ "$FAILN" -eq 0 ]

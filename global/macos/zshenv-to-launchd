@@ -1,0 +1,16 @@
+#!/usr/bin/env zsh
+# Copies every `export NAME=...` line of ~/.zshenv into launchd's environment, so apps launched from the Dock or
+# Spotlight (OpenCode Desktop, Claude Desktop) see the same variables as a terminal. PATH is skipped.
+# Run at login by ~/Library/LaunchAgents/com.agentry-labs.zshenv-env.plist. `--unset` removes those names again.
+file="$HOME/.zshenv"
+[[ -r $file ]] || exit 0
+names=(${(f)"$(sed -nE 's/^[[:space:]]*export[[:space:]]+([A-Za-z_][A-Za-z0-9_]*)=.*/\1/p' "$file")"})
+if [[ ${1:-} == --unset ]]; then
+  for n in $names; do [[ $n == PATH ]] || launchctl unsetenv "$n"; done
+  exit 0
+fi
+source "$file"
+for n in $names; do
+  [[ $n == PATH ]] && continue
+  launchctl setenv "$n" "${(P)n}"
+done
