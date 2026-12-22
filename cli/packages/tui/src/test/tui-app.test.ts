@@ -37,12 +37,13 @@ describe("navigation", () => {
   });
 
   test("moves between rows and shows the selected row's details", async () => {
-    assert.match(ui.frame()!, />▸ audit/);
-    await ui.press(KEYS.down);
+    // Heaviest bundle first.
     assert.match(ui.frame()!, />▸ video/);
-    assert.match(ui.frame()!, /library bundle: video/);
-    await ui.press(KEYS.up);
+    await ui.press(KEYS.down);
+    assert.match(ui.frame()!, />▸ audit/);
     assert.match(ui.frame()!, /library bundle: audit/);
+    await ui.press(KEYS.up);
+    assert.match(ui.frame()!, /library bundle: video/);
   });
 
   test("? opens the key map and esc closes it", async () => {
@@ -80,9 +81,10 @@ describe("skills tab", () => {
   });
 
   test("space toggles a row in this project, g toggles it for all projects, and enter expands the bundle", async () => {
-    await ui.press(KEYS.down, KEYS.enter);
+    await ui.press(KEYS.enter);
     await ui.until(/trim/);
-    await ui.press(KEYS.down, KEYS.down, KEYS.space);
+    await ui.moveTo(/^>\s+trim/);
+    await ui.press(KEYS.space);
     await ui.until(/video\/trim on in/);
     assert.ok(
       lstatSync(join(ui.fx.repo, ".claude/skills/trim")).isSymbolicLink()
@@ -100,6 +102,7 @@ describe("skills tab", () => {
   });
 
   test("space on a group links all its skills; the real home is untouched", async () => {
+    await ui.moveTo(/^>.* audit/);
     await ui.press(KEYS.space);
     await ui.until(/audit on in/);
     assert.deepEqual(

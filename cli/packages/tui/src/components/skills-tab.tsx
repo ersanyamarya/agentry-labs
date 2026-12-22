@@ -10,7 +10,7 @@ import { startRemove } from "../remove-flow.js";
 import { skillKeys, skillRows } from "../rows.js";
 import type { Row, TabProps } from "../types.js";
 import { type Step, useFlow } from "../use-flow.js";
-import { useList } from "../use-list.js";
+import { sortRows, useList } from "../use-list.js";
 import { Panes } from "./list.js";
 
 const { flows, skills } = messages();
@@ -31,7 +31,11 @@ export const SkillsTab = ({
   copy,
 }: TabProps) => {
   const [expanded, setExpanded] = React.useState<Set<string>>(() => new Set());
-  const all = React.useMemo(() => skillRows(data, expanded), [data, expanded]);
+  // Heaviest first, as in the web UI; `o` picks another order.
+  const all = React.useMemo(
+    () => sortRows(skillRows(data, expanded), { by: "cost", desc: true }),
+    [data, expanded]
+  );
   const list = useList({ rows: all, lock });
   const { rows, cursor, row, move } = list;
 

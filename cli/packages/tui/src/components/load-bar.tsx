@@ -56,6 +56,25 @@ export const barWidths = (parts: LoadPart[], width: number): number[] => {
   );
 };
 
+const legendText = (part: LoadPart) =>
+  ` ${part.name ?? T.sources[part.source]} ${part.tokens.toLocaleString("en-US")}`;
+
+// How many legend entries fit in `width` columns, heaviest first, leaving room for "+N more" when some do not.
+export const legendCount = (parts: LoadPart[], width: number) => {
+  const sizes = parts.map((part) => [...legendText(part)].length + 3); // two spaces and the colour mark
+  let count = parts.length;
+  const used = () => sizes.slice(0, count).reduce((sum, one) => sum + one, 0);
+  while (
+    count > 0 &&
+    used() +
+      (count < parts.length ? T.more(parts.length - count).length + 2 : 0) >
+      width
+  ) {
+    count -= 1;
+  }
+  return count;
+};
+
 export const LoadBar = ({
   load,
   width,
@@ -68,6 +87,13 @@ export const LoadBar = ({
   const fill = (part: LoadPart) =>
     ascii ? ASCII[part.source] : color ? "█" : FILL[part.source];
   const widths = barWidths(load.parts, Math.max(width - 1, 1));
+  const total = load.total > 0 ? T.total(load.total) : T.nothing;
+  const unmeasured =
+    load.unmeasured > 0 ? `  ${T.unmeasuredShort(load.unmeasured)}` : "";
+  const fits = legendCount(
+    load.parts,
+    width - 1 - total.length - unmeasured.length
+  );
   return (
     <Box flexDirection="column" marginBottom={1}>
       <Text wrap="truncate-end">
@@ -81,18 +107,19 @@ export const LoadBar = ({
         ))}
       </Text>
       <Text wrap="truncate-end">
-        <Text bold>{load.total > 0 ? T.total(load.total) : T.nothing}</Text>
+        <Text bold>{total}</Text>
         {/* Before the legend: a narrow terminal cuts the end, and the total is wrong without this. */}
-        {load.unmeasured > 0 ? (
-          <Text dimColor>{`  ${T.unmeasuredShort(load.unmeasured)}`}</Text>
-        ) : null}
-        {load.parts.map((part) => (
+        {unmeasured ? <Text dimColor>{unmeasured}</Text> : null}
+        {load.parts.slice(0, fits).map((part) => (
           <Text key={part.name ?? part.source}>
             {"  "}
             <Text {...style(partStyle(part, load.parts))}>{fill(part)}</Text>
-            {` ${part.name ?? T.sources[part.source]} ${part.tokens.toLocaleString("en-US")}`}
+            {legendText(part)}
           </Text>
         ))}
+        {fits < load.parts.length ? (
+          <Text dimColor>{`  ${T.more(load.parts.length - fits)}`}</Text>
+        ) : null}
       </Text>
     </Box>
   );

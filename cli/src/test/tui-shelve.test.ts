@@ -110,7 +110,7 @@ describe("unshelve and why a row cannot be toggled", () => {
   });
 
   test("m on a shelved skill offers only moving it out; y moves it back to ~/.claude/skills", async () => {
-    await ui.press(KEYS.down, KEYS.enter);
+    await ui.press(KEYS.enter);
     await ui.moveTo(/^>\s+ffmpeg-install/);
     await ui.press("m");
     await ui.until(/Where should ffmpeg-install go\?/);
@@ -134,7 +134,7 @@ describe("unshelve and why a row cannot be toggled", () => {
   });
 
   test("unshelve is refused while the skill is linked", async () => {
-    await ui.press(KEYS.down, KEYS.enter);
+    await ui.press(KEYS.enter);
     await ui.moveTo(/^>\s+ffmpeg-install/);
     await ui.press(KEYS.space);
     await ui.until(/video\/ffmpeg-install on in/);
@@ -154,7 +154,7 @@ describe("unshelve and why a row cannot be toggled", () => {
   });
 
   test("s and u on a library skill show the notice naming m", async () => {
-    await ui.press(KEYS.down, KEYS.enter);
+    await ui.press(KEYS.enter);
     await ui.moveTo(/^>\s+ffmpeg-install/);
     await ui.press("u");
     await ui.until(/Moves now live under m/);

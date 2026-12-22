@@ -1351,6 +1351,7 @@ export const en = {
         `~${n.toLocaleString("en-US")} tokens at session start`,
       unmeasured: (n: number) =>
         `${n} MCP ${n === 1 ? "server" : "servers"} not measured; run agentry mcp cost`,
+      more: (n: number) => `+${n} more`,
       unmeasuredShort: (n: number) => `${n} not measured`,
       nothing: "Nothing measured loads at session start.",
     },

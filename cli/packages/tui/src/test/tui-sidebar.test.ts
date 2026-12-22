@@ -128,9 +128,9 @@ describe("keys", () => {
     await ui.ready();
     await ui.press(KEYS.tab, KEYS.down, KEYS.up);
     await ui.untilRail(/› Skills/);
-    assert.match(ui.frame(), />▸ audit/);
+    assert.match(ui.frame(), />▸ video/);
     await ui.press(KEYS.tab, KEYS.down);
-    await ui.until(/>▸ video/);
+    await ui.until(/>▸ audit/);
   });
 
   test("1-8 and the arrows follow the sidebar order", async () => {
@@ -192,9 +192,10 @@ describe("other agents", () => {
     ui = createUi({ setup: withCopilot });
     await ui.ready();
     await ui.untilRail(/Copilot: in sync/);
-    await ui.press(KEYS.down, KEYS.enter);
+    await ui.press(KEYS.enter);
     await ui.until(/trim/);
-    await ui.press(KEYS.down, KEYS.down, "g");
+    await ui.moveTo(/^>\s+trim/);
+    await ui.press("g");
     await ui.until(/video\/trim on in/);
     await ui.until(/Copilot: link skill trim/);
   });

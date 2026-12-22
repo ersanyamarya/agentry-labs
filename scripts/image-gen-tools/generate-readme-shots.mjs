@@ -51,7 +51,7 @@ await png('/tmp/web-ui.raw.png', path.join(out, 'web-ui.png'));
 const COLS = 118;
 const ROWS = 34;
 const SHOWN_ROWS = 28; // the frame is shorter than the terminal: leave the empty lines under it out of the picture
-execFileSync('python3', [path.join(here, 'capture-tui.py'), '/tmp/tui.bin', String(COLS), String(ROWS), '9', '\x1b[B|\r' + '|\x1b[B'.repeat(4)], { cwd: proj, env });
+execFileSync('python3', [path.join(here, 'capture-tui.py'), '/tmp/tui.bin', String(COLS), String(ROWS), '9', '\r|\x1b[B'], { cwd: proj, env });
 const bytes = fs.readFileSync('/tmp/tui.bin').toString('base64');
 const xterm = (f) => fs.readFileSync(path.join(here, 'node_modules/@xterm/xterm', f), 'utf8');
 const html = `<!doctype html><meta charset="utf-8"><style>${xterm('css/xterm.css')}

@@ -109,6 +109,24 @@ export const rowLine = (
   return `${marker}${markText(row)}${nameText(row, width)}${row.cells ? `${" ".repeat(GAP)}${row.cells.map((cell) => cellText(cell, color)).join(" ".repeat(GAP))}` : ""}`;
 };
 
+// The rows in view from `start`. When the column titles have scrolled away, the first line shows them again, under the name
+// of the section that line is in.
+export const windowRows = (rows: Row[], start: number, height: number) => {
+  const shown = rows.slice(start, start + height);
+  const above = rows
+    .slice(0, start + 1)
+    .filter((row) => row.header && !row.blank);
+  const titles = above.findLast((row) => row.cells);
+  const section = above.at(-1);
+  if (start === 0 || !titles || !section || rows[start] === titles) {
+    return shown;
+  }
+  return [
+    { ...titles, label: section.label, labelStyle: section.labelStyle },
+    ...shown.slice(1),
+  ];
+};
+
 interface ListPaneProps {
   cursor: number;
   height: number;
@@ -134,7 +152,7 @@ export const ListPane = ({
     0,
     Math.min(cursor - Math.floor(height / 2), rows.length - height)
   );
-  const shown = rows.slice(start, start + height);
+  const shown = windowRows(rows, start, height);
   return (
     <Box flexDirection="column" flexShrink={0} width={boxWidth}>
       {rows.length === 0 ? <Text dimColor>{"  (nothing here)"}</Text> : null}

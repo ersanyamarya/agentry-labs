@@ -145,7 +145,7 @@ describe("* marks and bulk actions", () => {
   test("space on two marked library bundles loads both for this project after one y", async () => {
     ui = createUi();
     await ui.ready();
-    await ui.moveTo(/^>.* audit/);
+    await ui.moveTo(/^>.* video/);
     await ui.press("*", KEYS.down, "*", KEYS.space);
     await ui.until(/Load for this project: 2 of 2 \(preview\)/);
     await ui.press("y");
