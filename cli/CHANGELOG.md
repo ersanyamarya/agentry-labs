@@ -2,6 +2,21 @@
 
 Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/agentry-labs/blob/main/docs/upgrading.md).
 
+## 1.4.0 (2026-12-22)
+
+- `agentry mcp cost [name]` measures the tokens each MCP server adds at session start, and what it would add if all its tools loaded upfront. It has to start or contact a server to read its tool list, so it shows what it will run with secrets masked and asks first. It never calls a tool. The results are saved and shown in `agentry status`, the terminal UI and the web UI.
+- Both UIs have a new design. One bar at the top shows what a session loads before the first prompt, split by source, and lists show what each item costs. The web UI's sections moved from a sidebar to a top bar.
+- Both UIs show the project by its folder name, such as `acme-api`, instead of "this project".
+- Web UI: in a desktop window (1100 by 700 and up) only the list scrolls; the top bar, filters, column titles and details stay in place. Everything clickable has the hand cursor.
+- Web UI: "Open in editor" (`e`) opens the file of a skill, MCP server, hook, rule or agent. It opens only files that agentry lists.
+- Web UI: the switch of a partly loaded skill or bundle is amber.
+- Terminal UI: skills and bundles are listed by cost, heaviest first (`o` picks another order). Column titles stay in view while a list scrolls, fast key presses are no longer lost, and a long description no longer pushes the load bar off the screen.
+- Clearer wording in both UIs: "your library" for skills kept on this machine, and on/off for servers, hooks and plugins. Command names, flags and JSON fields are unchanged.
+- New `compliance-audit` skill checks an app against the live SaveMySlop list of legal traps. It reports fixes by severity and changes no code without a yes.
+- New `misc` bundle for skills you use now and then: `compliance-audit`, plus `sync-docs-from-diff` and `write-project-readme`, moved from `general`.
+- `phased-plan` uses the `claude-agent` model names in its OpenCode roster.
+- The READMEs are now short overviews with screenshots and diagrams. The details moved to `docs/installer.md`, `docs/components.md` and `cli/docs/`. The upgrade guide is in `docs/upgrading.md`, and the changelog now starts at 1.0.0.
+
 ## 1.3.0 (2026-12-18)
 
 - `agentry doctor` has a new finding, `trail-hooks-reverted`. It flags hooks that run trail's own `graft-hooks.cjs` again after a trail upgrade, while setup's `trail-hooks.cjs` exists, and `agentry fix` points them back and removes the copy that would run twice.
