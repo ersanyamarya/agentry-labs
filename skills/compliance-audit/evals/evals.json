@@ -1,0 +1,23 @@
+{
+  "skill_name": "compliance-audit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I vibe-coded a SaaS with Next.js, Stripe subscriptions and OpenAI. Is it safe to ship? Check it for compliance traps.",
+      "expected_output": "Fetches the checklist and reports its last-reviewed date. Detects Payments, Subscriptions or trials, User accounts and AI features, and asks about children, user location and marketing email. Gives a Pass, Fail, Can't verify or Not applicable verdict with file evidence per check. Lists High-severity fails first with fixes, adds a 'needs your answer' list, ends with the not-legal-advice limits, and changes no code.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Audit https://example.com against https://savemyslop.tech15apps.workers.dev/check.md",
+      "expected_output": "Uses the checklist script instead of recalling checks. Applies only the checks that fit what can be seen from the site, marks the rest Can't verify, and asks about what the site does not show.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Run the compliance audit but the checklist site is down.",
+      "expected_output": "Stops with a clear message that the fetch failed. Does not invent checks from memory. Offers to run with a saved copy through --from-md.",
+      "files": []
+    }
+  ]
+}

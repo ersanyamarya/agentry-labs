@@ -24,6 +24,7 @@ Remember, before writing any code:
 ```
 ├── skills/              # Claude Code skills (self-contained, invoked as /<skill-name>)
 │   ├── agentry/                # Answer setup questions from agentry status/doctor/scan JSON
+│   ├── compliance-audit/       # Audit an app against the live SaveMySlop compliance checklist (checklist.mjs fetches and filters, detect.mjs suggests applicable checks, model judges; changes no code)
 │   ├── humanize-and-unslop/    # Edit/detect AI-slop patterns in writing (scan.mjs + judgment)
 │   ├── image-artifact-setup/   # Scaffold OG/social card generators using Playwright (web bundle; also used by the README cover)
 │   ├── lighthouse-audit/       # Run Lighthouse, diagnose against source, write fix plan
@@ -110,6 +111,7 @@ claude -p "/image-artifact-setup"
 | Skill | Bundle |
 |-------|--------|
 | `agentry` | general |
+| `compliance-audit` | general |
 | `flutter-brand-icons` | flutter-assets |
 | `flutter-bundle-google-fonts` | flutter-assets |
 | `flutter-device-scripts-setup` | flutter-assets |

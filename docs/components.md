@@ -10,6 +10,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | Skill | Description |
 |-------|-------------|
 | `agentry` | Answer "what loads here", slow-session and duplicate MCP or skill questions from `agentry status`, `doctor` and `scan --json`; fixes go through `agentry fix`. |
+| `compliance-audit` | Audit an app against the SaveMySlop checklist of legal traps AI-built apps ship with (trackers before consent, exposed keys, privacy policy, subscriptions, AI disclosure, app stores). Fetches the live checklist, judges each applicable check with file evidence, reports fixes by severity, changes no code. |
 | `generate-commit-message` | Write a Conventional Commit message in this repo's style (type(scope): Capitalized summary) from staged or unstaged changes. |
 | `humanize-and-unslop` | Edit drafts into plain, specific, human-sounding writing by removing AI tells (banned vocabulary, em dashes, curly quotes, puffery, chatbot phrases, formulaic structures) |
 | `phased-plan` | Write a short phased implementation plan where every phase ships something testable and each task row names the cheapest model tier that does it, mapped to whatever models the harness offers |
