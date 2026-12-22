@@ -28,11 +28,11 @@ Model IDs are `provider/model`, optionally with `#variant`, exactly as `opencode
 
 | Tier | Example ID |
 |---|---|
-| small | `opencode/deepseek-v4.1-flash-free` |
-| mid | `anthropic/claude-sonnet-5-5` |
-| large | `openai/gpt-5` |
+| small | `claude-agent/haiku` |
+| mid | `claude-agent/sonnet` |
+| large | `claude-agent/opus` |
 
-The `subagent` tool takes the same string in its `model` parameter.
+The `claude-agent` provider uses the same aliases as Claude Code and tracks the current version. The `subagent` tool takes the same string in its `model` parameter. For a non-Anthropic roster, use whatever `opencode models` lists.
 
 ## GitHub Copilot
 
