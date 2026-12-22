@@ -66,6 +66,7 @@ export const Sidebar = ({
   width = WIDE_RAIL,
   focused = false,
   agents = [],
+  showTokens = true,
 }: {
   // The other agents that are present, with how many Claude user items each differs on (load().otherAgents).
   agents?: { name: "copilot" | "opencode"; differ: number }[];
@@ -75,6 +76,7 @@ export const Sidebar = ({
   summary?: TabSummary;
   width?: number;
   focused?: boolean;
+  showTokens?: boolean;
 }) => {
   const style = useStyle();
   const { error, warning, countText } = useCounts(counts, summary);
@@ -103,7 +105,7 @@ export const Sidebar = ({
       <Text dimColor wrap="truncate-end">
         {middle(project, inner)}
       </Text>
-      {summary ? (
+      {summary && showTokens ? (
         <Text dimColor wrap="truncate-end">
           {T.tokens(compactTokens(summary.tokens))}
         </Text>

@@ -18,7 +18,7 @@ import { BackupsScreen } from "../components/backups-screen.js";
 import { CatalogScreen } from "../components/catalog-screen.js";
 import { DoctorScreen } from "../components/doctor-screen.js";
 import { HooksScreen } from "../components/hooks-screen.js";
-import { McpScreen } from "../components/mcp-screen.js";
+import { McpScreen, mcpRows } from "../components/mcp-screen.js";
 import { RulesScreen } from "../components/rules-screen.js";
 import { ScopeProvider } from "../lib/scope.js";
 import { loadFixture } from "./fixtures.js";
@@ -51,7 +51,36 @@ const mount = (ui: ReactElement) =>
 const inTable = () => within(screen.getByRole("table"));
 const dialog = () => screen.findByRole("dialog");
 
+describe("Open in editor", () => {
+  test("the button and the e key open the selected rule's file", async () => {
+    mount(<RulesScreen />);
+    const button = await screen.findByRole("button", {
+      name: /Open in editor/,
+    });
+    await userEvent.click(button);
+    const [first] = loadFixture().rules.items;
+    const call = mockClient.openFile.mock.calls.at(-1) as unknown[];
+    expect(call[0]).toMatchObject({ dir: "/work/app" });
+    expect(first?.path.startsWith("/")).toBe(true);
+    await userEvent.keyboard("e");
+    expect(mockClient.openFile).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe("MCP", () => {
+  test("each server is labelled by where it comes from", () => {
+    const load = loadFixture();
+    const [first] = load.status.mcp.servers;
+    load.status.mcp.servers = (
+      ["user", "local", "plugin", "desktop-config"] as const
+    ).map((scope) => ({ ...first, scope }));
+    expect(
+      mcpRows(load)
+        .slice(0, 4)
+        .map((row) => row.scope)
+    ).toEqual(["All projects", "This project", "Plugin", "Claude Desktop"]);
+  });
+
   test("lists servers; turning one off previews, then applies only after Apply", async () => {
     mount(<McpScreen />);
     await inTable().findByText("demo");
@@ -83,7 +112,7 @@ describe("MCP", () => {
     mount(<McpScreen />);
     await userEvent.click(await inTable().findByText("demo"));
     expect(inTable().getByText("~711")).toBeTruthy();
-    expect(screen.getByText("~3030 tokens")).toBeTruthy();
+    expect(screen.getByText("~3,030 tokens")).toBeTruthy();
     expect(
       screen.getByText(/2026-12-22, 3 tools; the config changed/)
     ).toBeTruthy();
@@ -181,13 +210,13 @@ describe("Sorting", () => {
     mount(<RulesScreen />);
     await inTable().findByText("commit-attribution");
     const first = () => screen.getAllByRole("row")[1]?.textContent ?? "";
-    const size = screen.getByRole("button", { name: "Sort by Size" });
-    await userEvent.click(size);
+    const own = first();
+    const file = screen.getByRole("button", { name: "Sort by File" });
+    await userEvent.click(file);
+    await userEvent.click(file);
     expect(first()).toContain("trail");
-    await userEvent.click(size);
-    expect(first()).toContain("CLAUDE.md");
-    await userEvent.click(size);
-    expect(first()).toContain("commit-attribution");
+    await userEvent.click(file);
+    expect(first()).toBe(own);
   });
 });
 

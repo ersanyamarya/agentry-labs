@@ -211,7 +211,7 @@ describe("token total", () => {
   test("the Skills tab ends with a total row listing all projects, this project and plugins", async () => {
     ui = createUi();
     await ui.ready();
-    await ui.moveTo(/^>\s+Token total/);
+    await ui.moveTo(/^>\s+Skills total/);
     const frame = stripAnsi(ui.frame()!);
     assert.match(frame, /total: ~\d+ tokens/);
     assert.match(frame, /in all projects: ~\d+/);

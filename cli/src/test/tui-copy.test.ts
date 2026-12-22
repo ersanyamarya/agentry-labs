@@ -54,7 +54,7 @@ describe("c copies a preview or a result", () => {
     await ui.press("m", KEYS.enter);
     await ui.until(/choose a bundle/);
     await ui.press(KEYS.enter);
-    await ui.until(/Move to the library: preview/);
+    await ui.until(/Move to your library: preview/);
     assert.match(ui.frame()!, /Apply\?\s+y yes\s+n no\s+c copy/);
     await ui.press("c");
     await ui.until(/Copied to the clipboard/);

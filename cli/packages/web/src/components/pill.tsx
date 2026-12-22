@@ -1,4 +1,5 @@
 // The small rounded labels: scope, state, severity. Colours are the design file's meaning colours.
+import { messages } from "@agentry/core/messages";
 import { Badge } from "./ui/badge.js";
 
 export type Tone = "on" | "project" | "error" | "muted";
@@ -23,6 +24,13 @@ export const Pill = ({
   >
     {children}
   </Badge>
+);
+
+const { states } = messages().web.common;
+
+// The badge for an MCP server's or hook's state.
+export const StatePill = ({ state }: { state: string }) => (
+  <Pill tone={stateTone(state)}>{states[state] ?? state}</Pill>
 );
 
 // State words used across MCP, hooks and plugins.

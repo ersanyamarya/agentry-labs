@@ -23,7 +23,9 @@ afterEach(() => ui?.stop());
 test("the rail shows the project, tokens and problems, and the Skills tab explains its colours", () => {
   const rail = stripAnsi(ui.rail());
   assert.match(rail, /^agentry\s/);
-  assert.match(rail, /~[\d.]+k? tokens/);
+  // The load sheet above the list has the total, so the rail does not repeat a smaller one.
+  assert.doesNotMatch(rail, /tokens/);
+  assert.match(ui.frame()!, /~[\d,]+ tokens at session start/);
   assert.match(rail, /● 1 problem\b/);
   assert.doesNotMatch(ui.frame()!, /skill-description/);
   assert.doesNotMatch(ui.frame()!, /cost: ~<100/);
@@ -62,7 +64,7 @@ test("scope badges tag the rows", async () => {
   assert.match(ui.frame()!, /^Skills for this project only\s*$/m);
   assert.doesNotMatch(ui.frame()!, /notes\s+personal/);
   await ui.press("1");
-  await ui.until(/demo:\*\s+1 skills/);
+  await ui.until(/demo:\*\s+1 skill/);
   await ui.press("2");
   await ui.until(/demo\s+project\s+stdio\s+pending-approval/);
 });
@@ -80,13 +82,9 @@ test("the footer lists only the keys of the current tab", async () => {
   assert.doesNotMatch(ui.frame()!, /space this project/);
 });
 
-test("a skill's details show its frontmatter fields", async () => {
+test("a skill's details show its description (stacked, the title has the name)", async () => {
   await ui.moveTo(/^>\s+notes/);
-  await ui.until(/frontmatter:/);
-  const frame = stripAnsi(ui.frame()!);
-  assert.match(frame, /frontmatter:/);
-  assert.match(frame, /name: notes/);
-  assert.match(frame, /description: z{8}/);
+  await ui.until(/description: z{8}/);
 });
 
 test("a long path in the details is cut in the middle with an ellipsis, keeping both ends", async () => {
@@ -175,9 +173,9 @@ test("when the footer is short of room, `tab sidebar` goes first and `? help` st
 test("Skills: This project and All projects hold only a mark, the token total closes the list, and there is no colour legend", () => {
   const frame = stripAnsi(ui.frame()!);
   assert.match(frame, /Library\s+Skills\s+Cost\s+This project\s+All projects/);
-  assert.match(frame, /▸ audit\s+1 skills\s+~\d+\s+○\s+○/);
+  assert.match(frame, /▸ audit\s+1 skill\s+~\d+\s+○\s+○/);
   assert.doesNotMatch(frame, /\bon\b.*\boff\b.*\bpartial\b/);
-  assert.match(frame, /Token total \(every session\)\s+~\d+\s*$/m);
+  assert.match(frame, /Skills total \(every session\)\s+~\d+\s*$/m);
   assert.doesNotMatch(frame, /^Totals/m);
 });
 

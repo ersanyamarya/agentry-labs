@@ -235,7 +235,7 @@ describe("agentry hook remove", () => {
     hook(["disable", id, "--yes"]);
     assert.match(
       hook(["remove", id, "--dry-run"]).stdout,
-      /would delete the parked copy/
+      /would delete the saved copy/
     );
     assert.equal(hook(["remove", id]).status, 1);
     assert.equal(hook(["remove", id, "--yes"]).status, 0);

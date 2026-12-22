@@ -1,15 +1,18 @@
-// The page frame: sidebar on the left, the section on the right using the whole width (no containers, no max width).
+// The page frame: the top bar, the load sheet, then the section, all using the whole width.
 
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { useShortcuts } from "../hooks/use-shortcuts.js";
 import { useAppData } from "../lib/app-data.js";
 import { ScopeProvider } from "../lib/scope.js";
-import { AppSidebar } from "./app-sidebar.js";
+import { AppHeader } from "./app-header.js";
 import { HelpDialog } from "./help-dialog.js";
-import { SidebarInset, SidebarProvider } from "./ui/sidebar.js";
+import { LoadBar } from "./load-bar.js";
 import { Toaster } from "./ui/sonner.js";
 import { TooltipProvider } from "./ui/tooltip.js";
+
+// The sections whose items load into a session; Catalog, Doctor and Backups have no load to weigh.
+const LOADS = new Set(["", "skills", "mcp", "hooks", "rules", "agents"]);
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
   const { data, version } = useAppData();
@@ -21,16 +24,11 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   return (
     <ScopeProvider>
       <TooltipProvider>
-        <SidebarProvider
-          style={{ "--sidebar-width": "15rem" } as React.CSSProperties}
-        >
-          <AppSidebar
-            data={data}
-            onHelp={() => setHelp(true)}
-            version={version}
-          />
-          <SidebarInset className="min-w-0">{children}</SidebarInset>
-        </SidebarProvider>
+        <AppHeader data={data} onHelp={() => setHelp(true)} version={version} />
+        <main className="min-w-0">
+          {LOADS.has(screen ?? "") ? <LoadBar data={data} /> : null}
+          {children}
+        </main>
         <HelpDialog onOpenChange={setHelp} open={help} screen={screen} />
         <Toaster />
       </TooltipProvider>

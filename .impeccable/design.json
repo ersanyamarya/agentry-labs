@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T00:00:00Z",
+  "title": "Design System: agentry",
+  "extensions": {
+    "colorMeta": {
+      "mcp-orange": { "role": "secondary", "displayName": "MCP Orange", "canonical": "#ff7a1a" },
+      "loaded-teal": { "role": "primary", "displayName": "Loaded Teal", "canonical": "#46c2a5" },
+      "rules-yellow": { "role": "tertiary", "displayName": "Rules Yellow", "canonical": "#ffd166" },
+      "graphite": { "role": "neutral", "displayName": "Graphite", "canonical": "#101317" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "The session total and the section heading." },
+      "data": { "displayName": "Data", "purpose": "Names, paths, keys and numbers only." }
+    },
+    "shadows": [],
+    "motion": [{ "name": "load-shift", "value": "flex-grow 300ms ease-out", "purpose": "The load bar when something is loaded or taken off." }],
+    "breakpoints": [
+      { "name": "md", "value": "768px" },
+      { "name": "details", "value": "1100px" },
+      { "name": "xl", "value": "1280px" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Load bar",
+      "kind": "custom",
+      "refersTo": "mcp-orange",
+      "description": "What a session loads, split by source.",
+      "html": "<div class=\"ds-load\"><i style=\"flex:1240;background:#ff7a1a\"></i><i style=\"flex:891;background:#46c2a5\"></i><i style=\"flex:60;background:#ffd166\"></i></div>",
+      "css": ".ds-load{display:flex;gap:2px;height:28px;border-radius:4px;overflow:hidden}.ds-load i{min-width:4px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Load Sheet",
+    "overview": "A session's context is a payload; the screen is its weight-and-balance sheet."
+  }
+}

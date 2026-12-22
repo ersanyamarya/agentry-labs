@@ -58,7 +58,7 @@ describe("agentry mcp disable", () => {
     assert.equal(status, 0, stderr);
     assert.match(
       stdout,
-      /Park user MCP server demo \(stdio echo hi; env API_KEY=<masked>\)/
+      /Turn off user MCP server demo \(stdio echo hi; env API_KEY=<masked>\)/
     );
     assert.match(stdout, /run: claude mcp remove demo --scope user/);
     assert.doesNotMatch(stdout + stderr, new RegExp(SECRET));
@@ -83,7 +83,7 @@ describe("agentry mcp disable", () => {
       JSON.parse(readFileSync(parkedFile(), "utf8")).servers.demo.config,
       DEMO
     );
-    assert.match(stdout, /demo is parked/);
+    assert.match(stdout, /demo is off \(saved/);
     assert.match(stdout, /verify \[mcp-toggle\].*gone/);
     assert.doesNotMatch(stdout + stderr, new RegExp(SECRET));
     assert.equal(backups().length, 1);
@@ -107,7 +107,7 @@ describe("agentry mcp disable", () => {
     assert.equal(preview.status, 0);
     assert.match(
       preview.stdout,
-      /Add back user MCP server demo \(stdio echo hi; env API_KEY=<masked>\)/
+      /Turn on user MCP server demo \(stdio echo hi; env API_KEY=<masked>\)/
     );
     assert.match(
       preview.stdout,
@@ -124,7 +124,7 @@ describe("agentry mcp disable", () => {
       JSON.parse(readFileSync(parkedFile(), "utf8")).servers,
       {}
     );
-    assert.match(stdout, /demo is back in user scope/);
+    assert.match(stdout, /demo is on for all projects/);
     assert.doesNotMatch(stdout + stderr, new RegExp(SECRET));
     const [, add] = fake.argv();
     assert.deepEqual(add.slice(0, 3), ["mcp", "add-json", "demo"]);
@@ -162,7 +162,7 @@ describe("agentry mcp disable", () => {
     );
     const { status, stdout, stderr } = mcp(["disable", "demo", "--yes"]);
     assert.equal(status, 1);
-    assert.match(stdout + stderr, /could not save the parked copy/);
+    assert.match(stdout + stderr, /could not save the config/);
     assert.deepEqual(servers().demo, DEMO);
     assert.deepEqual(fake.argv(), []);
   });
@@ -177,7 +177,7 @@ describe("refusals and usage", () => {
     assert.equal(mcp(["disable", "nope"]).status, 1);
     assert.match(
       mcp(["enable", "demo"]).stderr,
-      /refused: demo is not parked. Parked: none/
+      /refused: demo is not turned off. Turned off: none/
     );
     mcp(["disable", "demo", "--yes"]);
     const servers2 = JSON.parse(readFileSync(claudeJson(), "utf8"));
@@ -188,7 +188,7 @@ describe("refusals and usage", () => {
     assert.match(stderr, /already exists; not overwriting/);
     assert.match(
       mcp(["disable", "demo", "--yes"]).stderr,
-      /already parked with a different config/
+      /already off, with a different saved config/
     );
   });
 

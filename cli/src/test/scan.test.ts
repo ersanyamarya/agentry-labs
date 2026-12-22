@@ -116,7 +116,7 @@ describe("scan", () => {
     newRepo("one");
     const { status, stdout } = fx.run(["scan", ws]);
     assert.equal(status, 0);
-    assert.match(stdout, /^Global \(user-level\):/);
+    assert.match(stdout, /^All projects \(~\/\.claude\):/);
     assert.match(
       stdout,
       /repo +skills +mcp +hooks +plugins +~tokens +findings/

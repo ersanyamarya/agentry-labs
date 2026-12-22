@@ -6,9 +6,12 @@ import { useMemo } from "react";
 import type { LoadData } from "../contract/index.js";
 import { useListState } from "../hooks/use-list-state.js";
 import { useAppData } from "../lib/app-data.js";
+import { heaviest, maxWeight } from "../lib/format.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
+import { OpenInEditor, useOpenFile } from "./open-in-editor.js";
 import { Pill } from "./pill.js";
+import { Weight } from "./weight.js";
 
 const m = messages();
 const t = m.web.agents;
@@ -23,13 +26,18 @@ const FILTERS = {
 
 export const AgentsScreen = () => {
   const { data } = useAppData();
-  const rows = useMemo(() => data?.agents.items ?? [], [data]);
+  const rows = useMemo(
+    () => heaviest(data?.agents.items ?? [], (item) => item.tokens),
+    [data]
+  );
+  const max = maxWeight(rows, (item) => item.tokens);
 
+  const openFile = useOpenFile();
   const list = useListState(rows, {
     id: (item) => item.id,
     text: (item) => `${item.name} ${item.description} ${item.model ?? ""}`,
     filters: FILTERS,
-    keys: {},
+    keys: { e: (item) => openFile(item?.path) },
   });
   const current = list.selected;
 
@@ -52,7 +60,7 @@ export const AgentsScreen = () => {
         },
         {
           header: m.web.common.model,
-          className: "w-28",
+          className: "hidden w-28 md:table-cell",
           sortValue: (item) => item.model ?? "",
           cell: (item) => (
             <span className="text-muted-text font-mono text-xs">
@@ -62,10 +70,10 @@ export const AgentsScreen = () => {
         },
         {
           header: m.web.common.scope,
-          className: "w-28",
+          className: "hidden w-28 md:table-cell",
           sortValue: (item) => item.scope,
           cell: (item) => (
-            <Pill tone={item.scope === "user" ? "on" : "project"}>
+            <Pill tone="muted">
               {item.scope === "user"
                 ? m.web.common.scopeGlobal
                 : m.web.common.scopeProject}
@@ -74,20 +82,19 @@ export const AgentsScreen = () => {
         },
         {
           header: m.web.common.cost,
-          className: "w-24",
+          className: "w-20 md:w-56",
           sortValue: (item) => item.tokens,
           cell: (item) => (
-            <span className="text-muted-text font-mono text-xs">
-              ~{item.tokens}
-            </span>
+            <Weight max={max} source="agents" tokens={item.tokens} />
           ),
         },
       ]}
       details={
         current ? (
           <DetailsPanel
+            actions={<OpenInEditor file={current.path} />}
             badge={
-              <Pill tone={current.scope === "user" ? "on" : "project"}>
+              <Pill tone="muted">
                 {current.scope === "user"
                   ? m.web.common.scopeGlobal
                   : m.web.common.scopeProject}

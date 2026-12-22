@@ -445,7 +445,7 @@ export const createScan = (
 
     const g = data.global;
     out(
-      `Global (user-level): ${g.counts.skills} skills (~${g.tokens} tokens), ${g.counts.mcp} MCP, ${g.counts.hooks} hooks, ${g.counts.plugins} plugins; ${problems(g.summary) === "-" ? "no findings" : problems(g.summary)}`
+      `All projects (~/.claude): ${g.counts.skills} skills (~${g.tokens} tokens), ${g.counts.mcp} MCP, ${g.counts.hooks} hooks, ${g.counts.plugins} plugins; ${problems(g.summary) === "-" ? "no findings" : problems(g.summary)}`
     );
     for (const item of g.findings) {
       out(`  ${item.severity}  [${item.id}]  ${tilde(item.message)}`);
@@ -680,7 +680,7 @@ export const createScan = (
       : undefined;
 
   const describeHit = (hit: SkillHit): string =>
-    `${paths.home ? hit.path.replaceAll(`${paths.home}/`, "~/") : hit.path}${hit.link ? "  (link into the shelf: use agentry shelf off)" : hit.global ? "  (global)" : hit.tracked ? "  (git-tracked)" : "  (not tracked by git)"}`;
+    `${paths.home ? hit.path.replaceAll(`${paths.home}/`, "~/") : hit.path}${hit.link ? "  (link into your library: use agentry shelf off)" : hit.global ? "  (all projects)" : hit.tracked ? "  (git-tracked)" : "  (not tracked by git)"}`;
 
   // Lists the hits. Returns the exit code (2 for a bad name or root).
   const runFindSkill = ({

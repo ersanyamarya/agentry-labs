@@ -97,11 +97,11 @@ describe("MCP tab: park and add back user-scope servers", () => {
 
     await ui.press(KEYS.up);
     await ui.moveTo(/^>○\s+userdemo\s+all projects/);
-    await ui.until(/adds it back/);
+    await ui.until(/turns it on again/);
     await ui.press(KEYS.space);
-    await ui.until(/Add back userdemo \(preview\)/);
+    await ui.until(/Turn on userdemo \(preview\)/);
     await ui.press("y");
-    await ui.until(/userdemo is back in user scope/);
+    await ui.until(/userdemo is on for all projects/);
     assert.deepEqual(servers().userdemo, USER_SERVER);
     await ui.until(/●\s+userdemo\s+all projects/);
   });

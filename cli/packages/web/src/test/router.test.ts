@@ -415,3 +415,11 @@ describe("otherAgents", () => {
     expect(loaded.otherAgents.map((agent) => agent.name)).toEqual(["opencode"]);
   });
 });
+
+test("openFile refuses a path load does not list", async () => {
+  const file = join(fx.home, "private.txt");
+  writeFileSync(file, "x");
+  const result = await client.openFile({ dir: fx.repo, file });
+  expect(result.ok).toBe(false);
+  expect(result.text).toContain("not a file agentry shows");
+});

@@ -9,11 +9,13 @@ import { messages } from "@agentry/core/messages";
 import { Box } from "ink";
 import React from "react";
 import {
+  clipDetails,
   clipLines,
   end,
   middle,
   pad,
   STACKED_DETAILS_LINES,
+  STACKED_PREVIEW_LINES,
 } from "../layout.js";
 import {
   seg,
@@ -248,6 +250,9 @@ const frontmatterLines = (frontmatter: Record<string, string> | undefined) =>
       ]
     : [];
 
+// Explanations (why a row cannot be toggled, advice) wrap; paths and values are cut in the middle.
+const WRAPPING = ["toggle", "note", "advice"];
+
 const DetailLine = ({
   line,
   plain,
@@ -272,8 +277,7 @@ const DetailLine = ({
       </Text>
     );
   }
-  // Explanations (why a row cannot be toggled, advice) and frontmatter wrap; paths and values are cut in the middle.
-  const wraps = wrapped || ["toggle", "note", "advice"].includes(match[1]);
+  const wraps = wrapped || WRAPPING.includes(match[1]);
   // Cut by hand (middle …) to the room left after the label: Ink's own truncation of nested text can overrun the border.
   const value = wraps
     ? match[2]
@@ -364,20 +368,35 @@ export const DetailsPane = ({
 }: DetailsPaneProps) => {
   const style = useStyle();
   const { ascii } = React.useContext(ThemeContext);
-  const frontmatter = lines ? [] : frontmatterLines(row?.frontmatter);
-  const raw = [...(lines ?? row?.details ?? []), ...frontmatter].map((line) =>
-    line.replaceAll("\t", "  ")
-  );
-  const frontmatterSet = new Set(
-    frontmatter.map((line) => line.replaceAll("\t", "  "))
-  );
-  const wrapsLine = (line: string) => !lines && frontmatterSet.has(line);
   const { stacked } = layout;
   const inner = stacked ? layout.cols : layout.detailsWidth - 4; // minus border and padding
-  const shown = clipLines(
-    raw,
-    stacked ? (lines ? 16 : STACKED_DETAILS_LINES) : Math.max(height, 8)
-  );
+  const clean = (some: string[]) =>
+    some.map((line) => line.replaceAll("\t", "  "));
+  // Stacked there is room for the description only; the title already has the name.
+  const frontmatter = clean(
+    lines ? [] : frontmatterLines(row?.frontmatter)
+  ).filter((line) => !stacked || line.startsWith("description: "));
+  const frontmatterSet = new Set(frontmatter);
+  const own = clean(lines ?? row?.details ?? []);
+  const room = stacked
+    ? lines
+      ? STACKED_PREVIEW_LINES
+      : STACKED_DETAILS_LINES
+    : Math.max(height, 8);
+  const shown = lines
+    ? clipLines(own, room, inner)
+    : clipDetails(
+        [...own, ...frontmatter],
+        room,
+        inner,
+        (line) => frontmatterSet.has(line) || WRAPPING.includes(labelOf(line))
+      );
+  // A cut line is not in the set any more, but it is still the start of one that is.
+  const wrapsLine = (line: string) =>
+    !lines &&
+    (frontmatterSet.has(line) ||
+      (line.endsWith(" …") &&
+        frontmatter.some((one) => one.startsWith(line.slice(0, -2)))));
   // Stacked, a row's details name it with its group in the title, and short `label: value` pairs share a line.
   const named =
     stacked &&
@@ -466,7 +485,15 @@ export const Panes = ({
   <Box flexDirection={layout.stacked ? "column" : "row"}>
     <ListPane
       cursor={cursor}
-      height={height}
+      // A stacked preview takes more lines than details do; the list gives them up, so the frame still fits.
+      height={
+        layout.stacked && lines
+          ? Math.max(
+              height - (STACKED_PREVIEW_LINES - STACKED_DETAILS_LINES),
+              3
+            )
+          : height
+      }
       marked={marked}
       rows={rows}
       status={[status, row?.why].filter(Boolean).join("  ·  ")}

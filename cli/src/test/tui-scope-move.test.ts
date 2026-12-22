@@ -23,7 +23,7 @@ describe("move skills between project and global scope", () => {
     assert.match(ui.frame()!, /m move/);
     await ui.press("m");
     await ui.until(/Where should notes go\?/);
-    assert.match(ui.frame()!, /> Move to the library/);
+    assert.match(ui.frame()!, /> Unload and keep in your library/);
     assert.match(ui.frame()!, /Move to this project only/);
     assert.doesNotMatch(ui.frame()!, /Move to all projects/);
     await ui.press(KEYS.down, KEYS.enter);
@@ -40,7 +40,7 @@ describe("move skills between project and global scope", () => {
     assert.match(ui.frame()!, /m move/);
     await ui.press("m");
     await ui.until(/Where should proj go\?/);
-    assert.match(ui.frame()!, /> Move to the library/);
+    assert.match(ui.frame()!, /> Unload and keep in your library/);
     assert.match(ui.frame()!, /Move to all projects/);
     assert.doesNotMatch(ui.frame()!, /Move to this project only/);
     await ui.press(KEYS.down, KEYS.enter);
@@ -59,7 +59,7 @@ describe("move skills between project and global scope", () => {
   test("m then library moves a skill for this project only to the library: pick a bundle, preview, y moves it", async () => {
     await ui.moveTo(/^>\s+proj/);
     await ui.press("m", KEYS.enter);
-    await ui.until(/Move proj to the library: choose a bundle/);
+    await ui.until(/Move proj to your library: choose a bundle/);
     await ui.press(KEYS.enter);
     await ui.until(/would move proj into the library bundle audit/);
     assert.ok(existsSync(projectProj()), "a preview moves nothing");

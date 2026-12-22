@@ -68,7 +68,9 @@ for (const cols of [80, 100, 130]) {
       await ui.resize(cols, 36);
       const all = lines();
       const rail = stripAnsi(ui.rail());
-      assert.match(rail, /~[\d.]+k? tokens/);
+      assert.ok(
+        all.some((line) => /~[\d,]+ tokens at session start/.test(line))
+      );
       assert.match(rail, /(● \d+ problems?|● no problems)/);
       const footer = all.findLast((line) => /\? help/.test(line));
       assert.ok(

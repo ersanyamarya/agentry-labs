@@ -60,7 +60,7 @@ export const loadFixture = (): LoadData =>
             command: "echo",
             args: ["hi"],
             env: { API_KEY: "<masked>" },
-            loadsIn: [],
+            loadsIn: ["cli", "desktop"],
             cost: {
               atStart: 711,
               measuredAt: "2026-12-22T10:00:00.000Z",
@@ -76,7 +76,7 @@ export const loadFixture = (): LoadData =>
             state: "active",
             transport: "stdio",
             command: "run",
-            loadsIn: [],
+            loadsIn: ["cli", "desktop"],
             source: "/work/app/.mcp.json",
           },
         ],

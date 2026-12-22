@@ -79,7 +79,7 @@ describe("the Skills screen", () => {
     expect(inTable().getByText("run-fallow")).toBeTruthy();
     expect(inTable().getByText("proj-only")).toBeTruthy();
     expect(
-      screen.getByText("4 skills · 3 loaded · 1 in the library")
+      screen.getByText("4 skills · 3 loaded · 1 in your library")
     ).toBeTruthy();
   });
 
@@ -264,7 +264,9 @@ describe("the Skills screen", () => {
     await userEvent.keyboard("m");
     let box = await screen.findByRole("dialog");
     expect(
-      within(box).getByRole("button", { name: /Move to the library/ })
+      within(box).getByRole("button", {
+        name: /Unload and keep in your library/,
+      })
     ).toBeTruthy();
     expect(
       within(box).getByRole("button", { name: /Move to this project only/ })
@@ -285,10 +287,12 @@ describe("the Skills screen", () => {
     await userEvent.keyboard("m");
     box = await screen.findByRole("dialog");
     expect(
-      within(box).getByRole("button", { name: /Move out of the library/ })
+      within(box).getByRole("button", { name: /Move out of your library/ })
     ).toBeTruthy();
     expect(
-      within(box).queryByRole("button", { name: /Move to the library/ })
+      within(box).queryByRole("button", {
+        name: /Unload and keep in your library/,
+      })
     ).toBeNull();
   });
 

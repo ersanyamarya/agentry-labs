@@ -53,9 +53,9 @@ export const DoctorScreen = () => {
   useShortcuts({ u: undo });
 
   return (
-    <section className="flex flex-col gap-8 px-8 py-7">
+    <section className="flex flex-col gap-5 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-semibold tracking-tight">{t.heading}</h1>
           <p className="text-muted-text text-sm">
             {whileLoading(
@@ -69,14 +69,14 @@ export const DoctorScreen = () => {
           <Kbd>u</Kbd>
         </Button>
       </div>
-      <dl className="flex flex-wrap gap-x-12 gap-y-4">
+      <dl className="flex flex-wrap gap-x-6 gap-y-1">
         {(["error", "warning", "info"] as const).map((severity) => (
-          <div className="flex flex-col gap-1" key={severity}>
+          <div className="flex items-baseline gap-2" key={severity}>
             <dt className="text-muted-foreground text-sm">
               {t.plural(SEVERITY[severity].label)}
             </dt>
             <dd
-              className={`font-mono text-3xl font-semibold ${STAT_COLOUR[severity]}`}
+              className={`order-first font-mono text-base font-semibold ${STAT_COLOUR[severity]}`}
             >
               {summary[severity]}
             </dd>
@@ -93,7 +93,7 @@ export const DoctorScreen = () => {
               <Pill tone={SEVERITY[finding.severity].tone}>
                 {SEVERITY[finding.severity].label}
               </Pill>
-              <h2 className="min-w-0 flex-1 text-base font-medium">
+              <h2 className="min-w-0 flex-1 basis-60 text-base font-medium wrap-anywhere">
                 {finding.message}
               </h2>
               <span className="text-muted-foreground font-mono text-xs">
@@ -105,7 +105,7 @@ export const DoctorScreen = () => {
               {finding.line ? `:${finding.line}` : ""}
             </p>
             <div className="flex flex-wrap items-center gap-3">
-              <code className="bg-muted text-body min-w-0 flex-1 basis-72 rounded-md px-3 py-2 font-mono text-xs break-words">
+              <code className="bg-muted text-body min-w-0 flex-1 basis-72 rounded-md px-3 py-2 font-mono text-xs wrap-anywhere">
                 {finding.fix ?? t.noFix}
               </code>
               <Button

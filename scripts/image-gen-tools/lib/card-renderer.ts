@@ -47,11 +47,11 @@ export type Theme = {
 
 // Terminal-green palette chosen for Agentry Labs (the repo has no brand tokens of its own).
 export const THEME: Theme = {
-  primary: 'oklch(0.8 0.19 150)',
-  background: 'oklch(0.15 0.012 160)',
-  foreground: 'oklch(0.96 0.01 150)',
-  muted: 'oklch(0.66 0.03 155)',
-  surface: 'oklch(0.19 0.014 160)',
+  primary: '#46c2a5',
+  background: '#101317',
+  foreground: '#eef1f4',
+  muted: '#98a2ad',
+  surface: '#1a1f26',
   fontDisplay: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",
   fontBody: "'Inter', ui-sans-serif, system-ui, sans-serif",
   fontMono: "'JetBrains Mono', ui-monospace, SFMono-Regular, monospace",

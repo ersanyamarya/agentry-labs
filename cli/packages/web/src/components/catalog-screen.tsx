@@ -151,9 +151,9 @@ export const CatalogScreen = () => {
   const fetched = data?.catalog.fetched ?? false;
 
   return (
-    <section className="flex flex-col gap-5 px-8 py-7">
+    <section className="flex flex-col gap-5 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-semibold tracking-tight">{t.heading}</h1>
           <p className="text-muted-text text-sm">
             {fetched ? t.summary(entries.length) : t.notFetched}
@@ -201,12 +201,15 @@ export const CatalogScreen = () => {
                 key={entry.id}
               >
                 <div className="flex items-center gap-2.5">
-                  <h2 className="min-w-0 flex-1 font-mono text-sm font-semibold break-all">
+                  <h2 className="min-w-0 flex-1 font-mono text-sm font-semibold break-words">
                     {entry.name}
                   </h2>
                   <Pill tone="muted">{entry.bundle}</Pill>
                 </div>
-                <p className="text-body flex-1 text-sm leading-relaxed">
+                <p
+                  className="text-body line-clamp-4 flex-1 text-sm leading-relaxed"
+                  title={entry.description}
+                >
                   {entry.description}
                 </p>
                 <p className="text-muted-foreground text-xs">

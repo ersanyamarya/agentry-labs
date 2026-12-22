@@ -10,6 +10,7 @@ import { hooksContract } from "./hooks.js";
 import { info } from "./info.js";
 import { load } from "./load.js";
 import { mcpContract } from "./mcp.js";
+import { openFile } from "./open-file.js";
 import { pluginsContract } from "./plugins.js";
 import { rulesContract } from "./rules.js";
 import { skillsContract } from "./skills.js";
@@ -17,6 +18,7 @@ import { skillsContract } from "./skills.js";
 export const contract = {
   info,
   load,
+  openFile,
   skills: skillsContract,
   mcp: mcpContract,
   hooks: hooksContract,

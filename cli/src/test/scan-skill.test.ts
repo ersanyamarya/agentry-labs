@@ -80,7 +80,7 @@ describe("scan --find-skill", () => {
     );
     assert.match(
       text(),
-      /link\/\.claude\/skills\/old {2}\(link into the shelf/
+      /link\/\.claude\/skills\/old {2}\(link into your library/
     );
     assert.doesNotMatch(text(), /none\//);
     assert.match(text(), /3 projects with/);
@@ -175,7 +175,7 @@ describe("scan --global", () => {
     assert.doesNotMatch(text(), /\(global\)/);
     lines = [];
     scan().runFindSkill({ roots: [ws], name: "old", global: true });
-    assert.match(text(), /~\/\.claude\/skills\/old {2}\(global\)/);
+    assert.match(text(), /~\/\.claude\/skills\/old {2}\(all projects\)/);
     assert.match(text(), /4 projects with/);
   });
 

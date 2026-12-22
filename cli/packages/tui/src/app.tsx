@@ -1,6 +1,7 @@
 // The UI shell: project, tabs, overlays (help, picker) and the key map. Tabs get data and actions as props, so the
 // whole tree runs on injected data in tests. Every action goes through the api (src/tui/data.ts), i.e. through lib/.
 
+import { contextLoad } from "@agentry/core/context-load";
 import { messages } from "@agentry/core/messages";
 import { Box, useApp, useInput, useStdin, useStdout } from "ink";
 import React from "react";
@@ -14,6 +15,7 @@ import { DoctorTab } from "./components/doctor-tab.js";
 import { Footer } from "./components/footer.js";
 import { Help } from "./components/help.js";
 import { InventoryTab } from "./components/inventory-tab.js";
+import { LOAD_LINES, LoadBar } from "./components/load-bar.js";
 import type { PickerRow } from "./components/picker.js";
 import { Picker, pickerRows } from "./components/picker.js";
 import { RulesTab } from "./components/rules-tab.js";
@@ -205,10 +207,14 @@ export const App = ({
   // The tabs lay out in what the rail leaves.
   const layout = layoutFor(totalCols - railWidth);
   // Chrome takes about 9 lines beside the rail (10 with the one-line section header); stacked, the details block under the list takes about 10 more.
+  const totalRows = size?.rows ?? dims.rows ?? 30;
+  // The load sheet needs room above the list; a short terminal keeps its rows for the list.
+  const showLoad = totalRows >= 28;
   const height = Math.max(
     6,
-    (size?.rows ?? dims.rows ?? 30) -
+    totalRows -
       (railWidth > 0 ? 9 : 10) -
+      (showLoad ? LOAD_LINES : 0) -
       (layout.stacked ? STACKED_DETAILS_LINES + 2 : 0)
   );
   const counts = data
@@ -219,7 +225,8 @@ export const App = ({
         Rules: data.rules.length,
         Agents: data.agents.length,
         ...(data.catalog.fetched && { Catalog: data.catalog.entries.length }),
-        Doctor: data.doctor.findings.length,
+        // Errors and warnings, the same number as the problems line; info notes are only in the list.
+        Doctor: data.doctor.summary.error + data.doctor.summary.warning,
         Backups: data.backups.length,
       }
     : {};
@@ -300,6 +307,8 @@ export const App = ({
             counts={counts}
             focused={focus === "rail"}
             project={dir}
+            // The load sheet has the whole total; the rail's skills-only number shows when the sheet does not fit.
+            showTokens={!showLoad}
             summary={summary}
             tab={tab}
             width={railWidth}
@@ -320,6 +329,17 @@ export const App = ({
           ) : null}
           {data ? (
             <Box display={overlay ? "none" : "flex"} flexDirection="column">
+              {showLoad ? (
+                <LoadBar
+                  load={contextLoad({
+                    agents: data.agents,
+                    rules: data.rules,
+                    servers: data.status.mcp.servers,
+                    skills: data.status.skills.items,
+                  })}
+                  width={layout.cols}
+                />
+              ) : null}
               {tabs.map((content, index) => (
                 <Box
                   display={index === tab ? "flex" : "none"}

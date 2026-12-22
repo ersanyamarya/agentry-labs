@@ -4,6 +4,7 @@
 
 export const STACK_BELOW = 110;
 export const STACKED_DETAILS_LINES = 10;
+export const STACKED_PREVIEW_LINES = 16;
 
 export const layoutFor = (cols = 100) => {
   const stacked = cols < STACK_BELOW;
@@ -55,12 +56,74 @@ export const pad = (
   return align === "right" ? " ".repeat(gap) + text : text + " ".repeat(gap);
 };
 
-// Long text keeps its first lines and its last two (the question and the keys) when cut.
-export const clipLines = (lines: string[], max: number) =>
-  lines.length <= max
-    ? lines
-    : [
-        ...lines.slice(0, Math.max(max - 3, 1)),
-        `… ${lines.length - (max - 1)} more lines`,
-        ...lines.slice(-2),
-      ];
+// Screen rows a line takes when it wraps at words, as Ink does (a word longer than the width is broken).
+export const wrappedRows = (line: string, width: number) => {
+  let rows = 1;
+  let used = 0;
+  for (const word of line.split(" ")) {
+    const size = [...word].length;
+    if (used > 0 && used + 1 + size > width) {
+      rows += 1;
+      used = 0;
+    }
+    used += (used > 0 ? 1 : 0) + size;
+    while (used > width) {
+      rows += 1;
+      used -= width;
+    }
+  }
+  return rows;
+};
+
+// A preview that needs more than `max` rows keeps its first lines and its last two (the question and the keys).
+export const clipLines = (lines: string[], max: number, width: number) => {
+  const rowsOf = (some: string[]) =>
+    some.reduce((sum, line) => sum + wrappedRows(line, width), 0);
+  if (rowsOf(lines) <= max) {
+    return lines;
+  }
+  const tail = lines.slice(-2);
+  const head = lines.slice(0, -2);
+  const room = Math.max(max - rowsOf(tail) - 1, 1);
+  while (head.length > 1 && rowsOf(head) > room) {
+    head.pop();
+  }
+  return [
+    ...head,
+    `… ${lines.length - head.length - tail.length} more lines`,
+    ...tail,
+  ];
+};
+
+// Details that need more than `max` rows stop there: the line that does not fit ends in … (`e` opens the whole file).
+export const clipDetails = (
+  lines: string[],
+  max: number,
+  width: number,
+  wraps: (line: string) => boolean
+) => {
+  const out: string[] = [];
+  let left = max;
+  for (const line of lines) {
+    if (left <= 0) {
+      break;
+    }
+    let text = line;
+    if (wraps(line)) {
+      while (wrappedRows(text, width) > left) {
+        const cut = text.lastIndexOf(" ", text.length - 3);
+        // No space left to cut at: cut by length.
+        text =
+          cut > width
+            ? `${text.slice(0, cut)} …`
+            : `${[...text].slice(0, width * left - 2).join("")} …`;
+        if (cut <= width) {
+          break;
+        }
+      }
+    }
+    out.push(text);
+    left -= wraps(line) ? wrappedRows(text, width) : 1;
+  }
+  return out;
+};

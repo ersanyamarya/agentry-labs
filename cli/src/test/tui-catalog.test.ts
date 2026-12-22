@@ -57,14 +57,14 @@ describe("Catalog tab", () => {
     await ui.until(/web bundle/);
     await ui.moveTo(/^>\s+\S\s+alpha/);
     await ui.press("a");
-    await ui.until(/Add alpha to the library \(preview\)/);
+    await ui.until(/Add alpha to your library \(preview\)/);
     assert.match(ui.frame()!, /would add alpha to library bundle web/);
     assert.ok(
       !existsSync(join(ui.fx.configDir, "skill-shelf/web")),
       "a preview copies nothing"
     );
     await ui.press("y");
-    await ui.until(/Added alpha to the library, not loaded/);
+    await ui.until(/Added alpha to your library, not loaded/);
     assert.ok(
       existsSync(join(ui.fx.configDir, "skill-shelf/web/alpha/SKILL.md"))
     );
@@ -120,7 +120,7 @@ describe("remove from the Skills tab", () => {
 
   test("x on a shelved skill removes it from the library; on a bundle row it explains", async () => {
     await ui.press("x");
-    await ui.until(/x removes a skill folder from the library, all proj/);
+    await ui.until(/x removes a skill folder from your library, all/);
     await ui.moveTo(/^>.* video/);
     await ui.press(KEYS.enter);
     await ui.moveTo(/^>\s+trim/);

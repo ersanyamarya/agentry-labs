@@ -9,16 +9,16 @@ if pid == 0:
     for k in ('NO_COLOR', 'AGENTRY_ASCII', 'CI'): os.environ.pop(k, None)
     os.execvp('agentry', ['agentry', 'tui'])
 fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack('HHHH', rows, cols, 0, 0))
-data, start, sent = b'', time.time(), False
+data, start, sent = b'', time.time(), 0
 while time.time() - start < secs:
     r, _, _ = select.select([fd], [], [], 0.2)
     if r:
         try: data += os.read(fd, 65536)
         except OSError: break
-    if keys and not sent and time.time() - start > secs / 2:
-        for k in keys:
-            os.write(fd, k.encode()); time.sleep(0.5)
-        sent = True
+    # One key every half second from halfway, reading in between: an unread terminal stalls the app, which then gets all keys at once.
+    if sent < len(keys) and time.time() - start > secs / 2 + sent * 0.5:
+        os.write(fd, keys[sent].encode())
+        sent += 1
 os.kill(pid, 15)
 open(out, 'wb').write(data)
 print(len(data), 'bytes')

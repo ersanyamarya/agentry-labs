@@ -132,9 +132,9 @@ export const ListScreen = <T,>({
   // Until `load` answers every list would read "0 rows"; say it is loading instead.
   const { loading } = useAppData();
   return (
-    <section className="flex flex-col gap-5 px-8 py-7">
+    <section className="flex flex-col gap-4 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-col gap-1">
+        <div className="flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="text-muted-text text-sm">
             {whileLoading(loading, summary)}
@@ -150,7 +150,7 @@ export const ListScreen = <T,>({
           />
           <Input
             aria-label={search.placeholder}
-            className="h-auto border-0 bg-transparent p-0 shadow-none focus-visible:ring-0"
+            className="h-auto border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 dark:bg-transparent"
             onChange={(event) => search.onChange(event.target.value)}
             placeholder={search.placeholder}
             ref={search.inputRef}
@@ -160,7 +160,7 @@ export const ListScreen = <T,>({
         </label>
         <ToggleGroup
           aria-label={t.filterAria}
-          className="flex-wrap"
+          className="max-w-full overflow-x-auto"
           onValueChange={(value) => value && filter.onChange(value)}
           type="single"
           value={filter.value}
@@ -168,7 +168,7 @@ export const ListScreen = <T,>({
         >
           {filter.options.map((option) => (
             <ToggleGroupItem
-              className="h-11 px-3"
+              className="h-11 shrink-0 px-3"
               key={option.value}
               value={option.value}
             >

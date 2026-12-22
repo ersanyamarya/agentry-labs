@@ -772,6 +772,12 @@ const MCP_WHY: Record<string, string> = {
   "desktop-extension": X.why.desktopExtension,
 };
 
+// Measured servers first, heaviest on top; the others keep their order.
+const heaviestFirst = (servers: Data["status"]["mcp"]["servers"]) =>
+  [...servers].sort(
+    (a, b) => (b.cost?.atStart ?? -1) - (a.cost?.atStart ?? -1)
+  );
+
 export const mcpRows = (data: Data): Row[] => [
   ...(data.status.mcp.servers.length > 0 || data.parked?.length
     ? [
@@ -783,7 +789,7 @@ export const mcpRows = (data: Data): Row[] => [
         ]),
       ]
     : []),
-  ...data.status.mcp.servers.map((server) => {
+  ...heaviestFirst(data.status.mcp.servers).map((server) => {
     const target =
       server.url ?? [server.command, ...(server.args ?? [])].join(" ");
     const env = Object.entries(server.env ?? {}).map(([key, value]) =>

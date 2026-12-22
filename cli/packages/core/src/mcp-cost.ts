@@ -109,7 +109,7 @@ const pad = (cells: string[], widths: number[]): string =>
 
 const whyOff = (server: McpServerItem): string => {
   if (!server.loadsIn.includes("cli")) {
-    return "it loads only in Claude desktop";
+    return "it loads only in Claude Desktop";
   }
   return server.state === "pending-approval"
     ? "it is not approved in this project; approve it in Claude first"

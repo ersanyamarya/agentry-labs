@@ -69,10 +69,10 @@ types) of the five covered documents, so an accidental change fails CI.
   `<config>/skill-shelf/<bundle>/agents/<name>.md`. `<config>` is `CLAUDE_CONFIG_DIR`, else `~/.claude`.
 - `shelf on` makes symlinks: `.claude/skills/<skill>` and `.claude/agents/<name>.md` in the git root of this project,
   or in `<config>` with `--global`. Project links are listed in `.git/info/exclude`, never in `.gitignore`. `shelf
-  off` removes only links that point into the library.
+  off` removes only links that point into your library.
 - `bundles.tsv` at the repo root: one `<bundle><TAB><path>` line per component; lines starting with `#` and blank
   lines are ignored. `<path>` is `skills/<name>`, `agents/<name>.agent.md`, `rules/<name>.md` or
-  `claude-md-files/<name>.md`. The bundles are `general`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video` and `linkedin`.
+  `claude-md-files/<name>.md`. The bundles are `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video` and `linkedin`.
   New bundles can be added; a bundle is not renamed or removed in a minor release. `scripts/check-bundles.mjs` checks
   the file and `agentry catalog` reads it to pick a skill's bundle.
 

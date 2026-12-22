@@ -36,7 +36,7 @@ describe("agentry plugin disable|enable", () => {
       "--dry-run",
     ]);
     assert.equal(status, 0);
-    assert.match(stdout, /Disable demo@mkt in user settings/);
+    assert.match(stdout, /Turn off demo@mkt in user settings/);
     assert.match(stdout, /-\t\t"demo@mkt": true,\n\+\t\t"demo@mkt": false,/);
     assert.match(stdout, /Dry run: nothing written/);
     assert.match(stdout, /sessions started after this/);
@@ -67,9 +67,8 @@ describe("agentry plugin disable|enable", () => {
     assert.equal(fx.run(["fix", "--undo", "--yes"]).status, 0);
     assert.equal(settings(), ON);
     assert.equal(
-      fx
-        .run(["plugin", "enable", "demo", "--yes"])
-        .stdout.match(/already enabled/)?.length,
+      fx.run(["plugin", "enable", "demo", "--yes"]).stdout.match(/already on/)
+        ?.length,
       1
     );
   });
@@ -82,7 +81,7 @@ describe("agentry plugin disable|enable", () => {
     assert.equal(settings(), ON);
     const again = fx.run(["plugin", "enable", "demo", "--yes"]);
     assert.equal(again.status, 0);
-    assert.match(again.stdout, /demo@mkt is already enabled \(user settings\)/);
+    assert.match(again.stdout, /demo@mkt is already on \(user settings\)/);
     assert.equal(backups().length, 1);
   });
 
@@ -105,7 +104,7 @@ describe("agentry plugin disable|enable", () => {
     addPlugin(fx, { enabled: null });
     assert.match(
       fx.run(["plugin", "disable", "demo"]).stdout,
-      /already disabled \(by default\)/
+      /already off \(by default\)/
     );
   });
 

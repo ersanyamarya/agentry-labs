@@ -14,11 +14,11 @@ Every skill, rule and MCP server you load costs tokens in every session. Agentry
 
 The terminal UI (`agentry tui`):
 
-![agentry tui: the skill library with bundles, token costs and what is loaded](docs/images/tui.png)
+![agentry tui: the load bar, then your library with its bundles, their token cost and where each is loaded](docs/images/tui.png)
 
-The web UI (`agentry ui`), local to your machine:
+The web UI (`agentry ui`) shows the same things in the browser. It runs only on your machine:
 
-![agentry ui: the Skills page with a skill's frontmatter in the details pane](docs/images/web-ui.png)
+![agentry ui: what a session loads as one bar split by source, above the skills with their cost](docs/images/web-ui.png)
 
 ## Quick start
 
@@ -38,15 +38,15 @@ Pick the skills you want afterwards: setup adds none. Open `agentry tui`, or run
 
 ## How it fits together
 
-![Skills move from the catalog into a library of bundles, are loaded for all projects or one project, and are mirrored to Copilot and OpenCode by agentry sync](docs/images/how-it-fits.png)
+![A skill is copied from the catalog into your library on this machine, where it costs nothing, then loaded, where it costs tokens; Claude Code reads it and Copilot and OpenCode are kept in sync](docs/images/how-it-fits.png)
 
-The catalog is this repo. `agentry catalog add` copies a skill into a local library of topic bundles, where it costs nothing. `agentry shelf on <bundle>` loads a bundle for all projects or one, and that is when it starts to cost tokens. `agentry sync` mirrors what Claude loads to Copilot and OpenCode.
+The catalog is this repo. `agentry catalog add` copies a skill into your library: a folder of topic bundles on your machine, where it costs nothing and is never published. `agentry shelf on <bundle>` loads a bundle for this project (`--global` for all projects), and that is when it starts to cost tokens. Copilot and OpenCode follow every change, and `agentry sync` catches up on anything changed outside agentry.
 
 ## What is in the repo
 
 | | |
 |---|---|
-| `skills/` | Claude Code skills in seven topic bundles: `general`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video`, `linkedin` |
+| `skills/` | Claude Code skills in eight topic bundles: `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video`, `linkedin` |
 | `rules/` | `context7` and `trail`, installed as user-level rules |
 | `claude-md-files/` | A starting template for project guidance |
 | `global/` | The settings, MCP and plugin config that setup merges into Claude, Copilot and OpenCode |
@@ -60,7 +60,7 @@ The full list with one line per skill is in [docs/components.md](docs/components
 - [Setup guide](docs/setup-guide.md): a new machine, Hindsight and the environment variables
 - [The installer](docs/installer.md): every `setup.sh` option and what each part changes
 - [Upgrading and rolling back](docs/upgrading.md) and [troubleshooting](docs/troubleshooting.md)
-- [agentry CLI](cli/README.md): commands, the two UIs, the [stability contract](cli/docs/stability.md) (from 1.0, commands, flags, exit codes and `--json` shapes change only in a major release) and the [changelog](cli/CHANGELOG.md)
+- [agentry CLI](cli/README.md): commands, the two UIs, the [stability contract](cli/docs/stability.md) (from 1.0, commands, flags, exit codes and `--json` shapes change only in a major release) the [words it uses](cli/docs/glossary.md) and the [changelog](cli/CHANGELOG.md)
 
 ## Contributing
 

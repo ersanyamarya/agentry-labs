@@ -5,13 +5,15 @@ import { useMemo } from "react";
 import type { LoadData } from "../contract/index.js";
 import { useListState } from "../hooks/use-list-state.js";
 import { useAppData } from "../lib/app-data.js";
-import { formatBytes } from "../lib/format.js";
+import { formatBytes, heaviest, maxWeight } from "../lib/format.js";
 import { client } from "../lib/orpc.js";
 import { ActionButton } from "./action-button.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
+import { OpenInEditor, useOpenFile } from "./open-in-editor.js";
 import { Pill } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
+import { Weight } from "./weight.js";
 
 const m = messages();
 const t = m.web.rules;
@@ -27,7 +29,11 @@ const FILTERS = {
 export const RulesScreen = () => {
   const { data, dir } = useAppData();
   const flow = usePreviewFlow();
-  const rows = useMemo(() => data?.rules.items ?? [], [data]);
+  const rows = useMemo(
+    () => heaviest(data?.rules.items ?? [], (item) => item.tokens),
+    [data]
+  );
+  const max = maxWeight(rows, (item) => item.tokens);
 
   // x keeps a copy in the backups; X (keepCopy false) keeps none.
   const remove = (target: RuleRow | undefined, keepCopy = true) => {
@@ -54,11 +60,16 @@ export const RulesScreen = () => {
 
   const deleteRule = (target: RuleRow | undefined) => remove(target, false);
 
+  const openFile = useOpenFile();
   const list = useListState(rows, {
     id: (item) => item.id,
     text: (item) => `${item.label} ${item.title}`,
     filters: FILTERS,
-    keys: { x: (item) => remove(item), X: deleteRule },
+    keys: {
+      e: (item) => openFile(item?.path),
+      x: (item) => remove(item),
+      X: deleteRule,
+    },
   });
   const current = list.selected;
 
@@ -82,7 +93,7 @@ export const RulesScreen = () => {
           },
           {
             header: t.kind,
-            className: "w-28",
+            className: "hidden w-28 md:table-cell",
             sortValue: (item) => item.kind,
             cell: (item) => (
               <Pill tone="muted">
@@ -92,10 +103,10 @@ export const RulesScreen = () => {
           },
           {
             header: m.web.common.scope,
-            className: "w-28",
+            className: "hidden w-28 md:table-cell",
             sortValue: (item) => item.scope,
             cell: (item) => (
-              <Pill tone={item.scope === "user" ? "on" : "project"}>
+              <Pill tone="muted">
                 {item.scope === "user"
                   ? m.web.common.scopeGlobal
                   : m.web.common.scopeProject}
@@ -103,13 +114,11 @@ export const RulesScreen = () => {
             ),
           },
           {
-            header: t.size,
-            className: "w-24",
-            sortValue: (item) => item.bytes,
+            header: m.web.common.cost,
+            className: "w-20 md:w-56",
+            sortValue: (item) => item.tokens,
             cell: (item) => (
-              <span className="text-muted-text font-mono text-xs">
-                {formatBytes(item.bytes)}
-              </span>
+              <Weight max={max} source="rules" tokens={item.tokens} />
             ),
           },
         ]}
@@ -118,6 +127,7 @@ export const RulesScreen = () => {
             <DetailsPanel
               actions={
                 <>
+                  <OpenInEditor file={current.path} />
                   <ActionButton
                     danger
                     keyHint="x"
@@ -135,7 +145,7 @@ export const RulesScreen = () => {
                 </>
               }
               badge={
-                <Pill tone={current.scope === "user" ? "on" : "project"}>
+                <Pill tone="muted">
                   {current.scope === "user"
                     ? m.web.common.scopeGlobal
                     : m.web.common.scopeProject}

@@ -7,11 +7,13 @@ import { useMemo, useState } from "react";
 import type { LoadData } from "../contract/index.js";
 import { useListState } from "../hooks/use-list-state.js";
 import { useAppData } from "../lib/app-data.js";
+import { heaviest, loadedFirst, maxWeight } from "../lib/format.js";
 import { client } from "../lib/orpc.js";
 import { ActionButton } from "./action-button.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
-import { Pill, stateTone } from "./pill.js";
+import { OpenInEditor, useOpenFile } from "./open-in-editor.js";
+import { Pill, StatePill } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
 import { Button } from "./ui/button.js";
 import {
@@ -26,6 +28,7 @@ import { Input } from "./ui/input.js";
 import { Label } from "./ui/label.js";
 import { Switch } from "./ui/switch.js";
 import { Textarea } from "./ui/textarea.js";
+import { Weight } from "./weight.js";
 
 const m = messages();
 const t = m.web.mcp;
@@ -49,10 +52,7 @@ export const mcpRows = (load: LoadData): McpRow[] => [
   ...load.status.mcp.servers.map((server) => ({
     id: `${server.scope}:${server.name}`,
     name: server.name,
-    scope:
-      server.scope === "user"
-        ? m.web.common.scopeGlobal
-        : m.web.common.scopeProject,
+    scope: t.scopes[server.scope],
     state: server.state,
     transport: server.transport,
     detail:
@@ -103,7 +103,15 @@ export const McpScreen = () => {
     url: "",
     headers: "",
   });
-  const rows = useMemo(() => (data ? mcpRows(data) : []), [data]);
+  const rows = useMemo(
+    () =>
+      loadedFirst(
+        heaviest(data ? mcpRows(data) : [], (item) => item.cost?.atStart),
+        (item) => item.state === "active"
+      ),
+    [data]
+  );
+  const max = maxWeight(rows, (item) => item.cost?.atStart);
 
   const turn = (target: McpRow | undefined) => {
     if (!target) {
@@ -145,6 +153,8 @@ export const McpScreen = () => {
     }
   };
 
+  const openFile = useOpenFile();
+  const fileOf = (item?: McpRow) => (item?.parked ? undefined : item?.source);
   const list = useListState(rows, {
     id: (item) => item.id,
     text: (item) => `${item.name} ${item.detail}`,
@@ -155,6 +165,7 @@ export const McpScreen = () => {
         event.preventDefault();
         turn(item);
       },
+      e: (item) => openFile(fileOf(item)),
       x: remove,
       a: () => setForm("add"),
       s: (item) => edit(item),
@@ -280,27 +291,28 @@ export const McpScreen = () => {
             ),
           },
           {
-            header: m.web.common.cost,
-            className: "w-24",
-            sortValue: (item) => item.cost?.atStart ?? -1,
-            cell: (item) => (
-              <span className="text-muted-text font-mono text-xs">
-                {item.cost ? `~${item.cost.atStart}` : "-"}
-              </span>
-            ),
-          },
-          {
             header: m.web.common.scope,
-            className: "w-28",
+            className: "hidden w-36 md:table-cell",
             sortValue: (item) => item.scope,
             cell: (item) => <Pill tone="muted">{item.scope}</Pill>,
           },
           {
             header: m.web.common.state,
-            className: "w-40",
+            className: "hidden w-40 md:table-cell",
             sortValue: (item) => item.state,
+            cell: (item) => <StatePill state={item.state} />,
+          },
+          {
+            header: m.web.common.cost,
+            className: "w-20 md:w-56",
+            sortValue: (item) => item.cost?.atStart ?? -1,
             cell: (item) => (
-              <Pill tone={stateTone(item.state)}>{item.state}</Pill>
+              <Weight
+                dim={item.state !== "active"}
+                max={max}
+                source="mcp"
+                tokens={item.cost?.atStart}
+              />
             ),
           },
         ]}
@@ -309,6 +321,7 @@ export const McpScreen = () => {
             <DetailsPanel
               actions={
                 <>
+                  <OpenInEditor file={fileOf(row)} />
                   {row.userScope ? (
                     <ActionButton keyHint="space" onClick={() => turn(row)}>
                       {row.parked ? t.addBack : m.web.common.turnOff}
@@ -330,7 +343,7 @@ export const McpScreen = () => {
                   ) : null}
                 </>
               }
-              badge={<Pill tone={stateTone(row.state)}>{row.state}</Pill>}
+              badge={<StatePill state={row.state} />}
               fields={[
                 [t.transport, row.transport],
                 [

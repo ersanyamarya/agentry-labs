@@ -716,10 +716,10 @@ const shelfDuplicate: Rule = {
           finding(
             "shelf-duplicate",
             "warning",
-            `Global skill "${skill.name}" is identical to the shelved copy ${copies.map((group) => `${group}/${skill.name}`).join(", ")}; the global copy is always loaded`,
+            `Skill "${skill.name}" in ~/.claude/skills is identical to the library copy ${copies.map((group) => `${group}/${skill.name}`).join(", ")}; the one in ~/.claude/skills always loads`,
             skill.source,
             {
-              fix: `Remove the global copy, since the shelf keeps the same skill: rm -r "${skill.source}"; then turn the shelf copy on when you want it: agentry shelf on ${copies[0]}/${skill.name}`,
+              fix: `Remove the one in ~/.claude/skills, since your library keeps the same skill: rm -r "${skill.source}"; then load the library copy when you want it: agentry shelf on ${copies[0]}/${skill.name}`,
             }
           ),
         ];

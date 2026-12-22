@@ -16,8 +16,8 @@ export const DetailsPanel = ({
   title: string;
 }) => (
   <div className="flex flex-col gap-5">
-    <div className="flex items-center gap-2.5">
-      <span className="flex-1 font-mono text-base font-semibold break-all">
+    <div className="flex flex-col items-start gap-2">
+      <span className="font-mono text-base font-semibold wrap-anywhere">
         {title}
       </span>
       {badge}
@@ -26,13 +26,15 @@ export const DetailsPanel = ({
       {fields.map(([label, value]) => (
         <div className="contents" key={label}>
           <dt className="text-muted-foreground">{label}</dt>
-          <dd className="text-body break-all">{value}</dd>
+          <dd className="text-body wrap-anywhere">{value}</dd>
         </div>
       ))}
     </dl>
     {actions ? <div className="flex flex-wrap gap-2">{actions}</div> : null}
     {note ? (
-      <p className="text-muted-foreground text-xs leading-relaxed">{note}</p>
+      <p className="text-muted-foreground text-xs leading-relaxed wrap-anywhere">
+        {note}
+      </p>
     ) : null}
   </div>
 );

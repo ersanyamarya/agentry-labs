@@ -23,13 +23,23 @@ export const stepCursor = (
 };
 
 export const useCursor = (rows: Row[]) => {
-  const [at, setAt] = React.useState(() => firstSelectable(rows));
+  // The row the user moved to: the cursor follows it when a refresh reorders the list, and keeps its place in the list
+  // when that row is gone.
+  const [{ index, id }, setSpot] = React.useState<{
+    id?: string;
+    index: number;
+  }>(() => ({ index: firstSelectable(rows) }));
+  const found = id === undefined ? -1 : rows.findIndex((row) => row.id === id);
+  const at = found === -1 ? index : found;
   const clamped = Math.min(at, rows.length - 1);
   const cursor = selectable(rows[clamped])
     ? clamped
     : stepCursor(rows, clamped, -1) === clamped
       ? firstSelectable(rows)
       : stepCursor(rows, clamped, -1);
-  const move = (delta: number) => setAt(stepCursor(rows, cursor, delta));
-  return { cursor, row: rows[cursor], move, home: () => setAt(0) };
+  const move = (delta: number) => {
+    const next = stepCursor(rows, cursor, delta);
+    setSpot({ index: next, id: rows[next]?.id });
+  };
+  return { cursor, row: rows[cursor], move, home: () => setSpot({ index: 0 }) };
 };

@@ -134,7 +134,7 @@ describe("rows carry the styles", () => {
         .find((part) => part.text.startsWith("~"))!.style,
       { color: "yellow" }
     );
-    assert.match(group!.note!, /1 skills\s+~240\s+○\s+○/);
+    assert.match(group!.note!, /1 skill\s+~240\s+○\s+○/);
   });
 
   test("doctor headers carry the severity icon and colour; the row colours only its [id]", () => {

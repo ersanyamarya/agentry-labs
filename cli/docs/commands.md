@@ -10,8 +10,8 @@ agentry shelf on video --global           # ~/.claude/skills, all projects (defa
 agentry shelf off video                   # remove those links
 agentry shelf off --all                   # unload every library link in this project (add --global for all projects)
 agentry shelf on audit --dry-run          # print the links and exclude lines it would change; write nothing
-agentry shelf shelve pdf docs             # move ~/.claude/skills/pdf into the library as bundle docs
-agentry shelf unshelve pdf                # move it back out of the library to ~/.claude/skills (all projects)
+agentry shelf shelve pdf docs             # move ~/.claude/skills/pdf into your library as bundle docs
+agentry shelf unshelve pdf                # move it back out of your library to ~/.claude/skills (all projects)
 agentry shelf promote my-skill            # move this project's .claude/skills/my-skill to ~/.claude/skills (every project)
 agentry shelf demote my-skill             # the reverse: ~/.claude/skills/my-skill into this project (add --dry-run to preview)
 agentry shelf remove docs/pdf             # delete it; a copy is kept in ~/.claude/backups/agentry/removed/<time>/
@@ -25,7 +25,7 @@ agentry scan ~/ws --find-skill pdf        # every repo/worktree with .claude/ski
 agentry scan ~/ws --remove-skill pdf --dry-run   # delete that folder from each (no copy; library links are skipped)
 agentry catalog refresh                   # fetch the agentry-labs skill catalog (shallow git clone, cached)
 agentry catalog list [--json]             # skills, agents, rules, CLAUDE.md files and MCP servers (kind/name), where each is added, "outdated" when it differs
-agentry catalog add run-fallow --group dev # a skill goes into the library (not loaded); never overwrites
+agentry catalog add run-fallow --group dev # a skill goes into your library (not loaded); never overwrites
 agentry catalog add agent/super-planner [--project]   # agent -> ~/.claude/agents (or .claude/agents)
 agentry catalog add rule/context7          # rule -> ~/.claude/rules
 agentry catalog add claude-md/BASIC_CLAUDE # -> ./CLAUDE.md, refused when the project has one
@@ -47,7 +47,7 @@ A bundle's agents sit in `~/.claude/skill-shelf/<bundle>/agents/*.md` (the `audi
 agentry --help                 # commands and options
 agentry shelf list             # library bundles, their token cost and whether each is loaded
 agentry shelf on video         # also: off <bundle>, off --all, shelve, unshelve; --global for all projects, --dry-run to preview
-agentry mcp disable context7   # park a user-scope MCP server (also: enable, list-parked; --dry-run, --yes); undo with agentry fix --undo
+agentry mcp disable context7   # turn off an all-projects MCP server and save its config (also: enable, list-parked; --dry-run, --yes); undo with agentry fix --undo
 agentry mcp disable plugin:context-mode:context-mode   # plugin, project (.mcp.json) and local servers: off for this project only (disabledMcpServers)
 agentry mcp cost               # tokens each MCP server loaded here adds: at start, and if loaded upfront ([name], --dry-run, --yes, --json with --yes)
 agentry mcp add files --command npx --arg=-y --arg @scope/files --env FILES_TOKEN=abc   # add a server (--url U --header K:V for http; --scope user|project; --dry-run, --yes)
@@ -86,7 +86,7 @@ Claude's user-level config stays the source of truth. Copilot and OpenCode are d
 - **Refusals are notes:** a step an agent refuses is printed as "Copilot: skipped mcp/foo: <why>" and the Claude change still exits `0`. Exit `1` means a write failed.
 - **Ownership:** agentry only changes or removes copies it recorded in `copilot-shares.json` or `opencode-shares.json` that still match. Items written by hand (state `other`), items setup manages, and copies edited outside agentry (drift `changed`) are never touched; `agentry sync` lists them.
 - **Undo:** each agent write keeps its own backup set, marked `origin: "reconcile"`. A bare `agentry fix --undo` skips those sets, undoes the newest other set and then syncs the agents, so they stay derived from Claude. `agentry fix --undo --list` marks them "agents"; pass a timestamp to undo one of them directly.
-- **Status and UIs:** `agentry status` and the terminal and web UI sidebars show one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ"). `agentry status --json` adds `agents` (`name` and `differ` per present agent, `[]` without any) and `copilot.signedIn` and `copilot.shared` as before.
+- **Status and UIs:** `agentry status` and the terminal UI (sidebar) and the web UI (top bar) show one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ"). `agentry status --json` adds `agents` (`name` and `differ` per present agent, `[]` without any) and `copilot.signedIn` and `copilot.shared` as before.
 
 To check what an agent holds, read its status line or run `agentry sync --dry-run`. The OpenCode design and the decision log are in `docs/opencode-support.md` and `docs/decisions.md` (the "one action, every agent" section).
 

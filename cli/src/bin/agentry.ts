@@ -49,7 +49,7 @@ Commands:
                                       List every repo and worktree under the roots with .claude/skills/<name>,
                                       marking the ones git tracks; --global adds ~/.claude/skills/<name>
   scan [roots...] --remove-skill <name> [--global] [--no-backup] [--dry-run] [--yes]
-                                      Delete that folder from each of them (previewed; no copy kept; shelf links are
+                                      Delete that folder from each of them (previewed; no copy kept; library links are
                                       skipped). --global also deletes ~/.claude/skills/<name>, keeping a copy under
                                       ~/.claude/backups/agentry/removed/ unless --no-backup. Without a terminal it
                                       only previews unless --yes
@@ -69,13 +69,13 @@ Commands:
                                       claude). Previewed, the scope's settings file backed up first. fix --undo
                                       restores that file only; undo an install with uninstall and the reverse
   mcp disable|enable <name> [--dry-run] [--yes]   (plugin, project and local servers: off for this project only)
-                                      Park a user-scope MCP server (save its config, then claude mcp remove) or add
-                                      it back (claude mcp add-json) from the parked copy. Previewed with secrets
+                                      Turn a user-scope MCP server off (save its config, then claude mcp remove) or
+                                      on again (claude mcp add-json) from the saved copy. Previewed with secrets
                                       masked, ~/.claude.json backed up first, undo with fix --undo. Other scopes are
-                                      refused. Parked configs hold secrets in <config>/agentry/parked-mcp.json (0600)
+                                      refused. Saved configs hold secrets in <config>/agentry/parked-mcp.json (0600)
   mcp remove <name> [--dry-run] [--yes]
-                                      Delete a user, local or project (.mcp.json) server for good, or a parked copy.
-  mcp list-parked                     List the parked servers (names and masked summaries only)
+                                      Delete a user, local or project (.mcp.json) server for good, or a saved copy.
+  mcp list-parked                     List the servers turned off (names and masked summaries only)
   mcp cost [name] [--dry-run] [--yes] [--json]
                                       Estimate what each MCP server loaded here adds to a session: at start, and if all
                                       its tools load upfront. Starts or contacts them (after asking) to read their tool
@@ -90,7 +90,7 @@ Commands:
   hook list [--json]                  List every hook with its id (hash of event + matcher + command), scope and state,
                                       plus hooks that were turned off
   hook disable|enable|remove <id> [--scope user|project|local] [--dry-run] [--yes]
-                                      Turn a settings hook off (parked in <config>/agentry/parked-hooks.json, 0600) and
+                                      Turn a settings hook off (saved in <config>/agentry/parked-hooks.json, 0600) and
                                       back on, or delete it. Previewed as a diff, backed up, undoable with fix --undo.
                                       Plugin hooks are refused: they belong to the plugin
   sync [--dry-run] [--yes] [--json] [--quiet]
@@ -102,19 +102,19 @@ Commands:
                                       nothing to do and one line when it changed something (with --dry-run: nothing)
   tui                                 Open the terminal UI (needs a terminal); a bare agentry in a terminal opens it too
   ui [--port <n>] [--no-open]         Serve the web UI on 127.0.0.1 behind a one-time token and open it in the browser
-  shelf list                          List the library's bundles, their token cost and whether each is on
+  shelf list                          List your library's bundles, their token cost and whether each is on
   shelf status [--json]               Show what is on in this project and in all projects, plus broken links
   shelf on <target>... [--global]     Link bundles or skills into this project (--global: all projects, ~/.claude)
   shelf off <target>... [--global]    Remove those links
   shelf off --all [--global]          Remove every library link in this project (--global: all projects, ~/.claude)
   shelf shelve <skill> <group> [--project]
-                                      Move ~/.claude/skills/<skill> (--project: .claude/skills/<skill> here) into the library
-  shelf unshelve <skill>              Move a skill out of the library back to ~/.claude/skills
+                                      Move ~/.claude/skills/<skill> (--project: .claude/skills/<skill> here) into your library (stays on this machine)
+  shelf unshelve <skill>              Move a skill out of your library back to ~/.claude/skills
   shelf promote <skill> [--dry-run]   Move .claude/skills/<skill> of this project to ~/.claude/skills (every project)
   shelf demote <skill> [--dry-run]    Move ~/.claude/skills/<skill> into this project's .claude/skills
                                       (real folders only, never overwrites, no copy kept: it is a move)
   shelf remove <skill> [--project] [--no-backup]
-                                      Delete a skill in the library or ~/.claude/skills/<skill> (--project: .claude/skills/<skill> here), keeping a copy under
+                                      Delete a skill in your library or ~/.claude/skills/<skill> (--project: .claude/skills/<skill> here), keeping a copy under
                                       ~/.claude/backups/agentry/removed/<time>/ unless --no-backup (refuses while it is linked)
   backups list [--json]               List the fix backup sets and the removed-skill copies with size and age
   backups restore <id> [--dry-run]    Move a removed skill's copy back where it came from (never overwrites)
@@ -124,21 +124,21 @@ Commands:
                                       that is not undone ends fix --undo for it
   catalog refresh                     Fetch the agentry-labs skill catalog (shallow git clone, cached)
   catalog list [--json]               List the catalog's skills, agents, rules, CLAUDE.md files and MCP servers (kind/name),
-                                      with where each is installed and "outdated" when the installed copy differs
+                                      with where each is added and "outdated" when your copy differs
   catalog add <item>... [--group G] [--project] [--dry-run] [--yes]
-                                      Install from the catalog; never overwrites. A skill goes into the library (default bundle:
+                                      Copy from the catalog to this machine; never overwrites. A skill goes into your library (default bundle:
                                       its bundle), off; an agent to ~/.claude/agents (--project: .claude/agents); a rule to
                                       ~/.claude/rules; a CLAUDE.md file to this project as CLAUDE.md (refused when it has
                                       one); an MCP server through mcp add (user scope, --project: .mcp.json; --yes skips
                                       its question). Items are kind/name (agent/super-planner); a bare name works if unique
   catalog update <item>... | --all [--dry-run] [--yes]
-                                      Replace outdated installed skills, agents, rules and CLAUDE.md files with the catalog's
+                                      Replace outdated added skills, agents, rules and CLAUDE.md files with the catalog's
                                       copy: lists each file it overwrites or adds, saves the current copy under
                                       ~/.claude/backups/agentry/updated/, then asks (or --yes). An MCP server (user scope) gets
                                       the catalog's args and any env key it lacks, through mcp set (masked, backed up, undoable).
                                       Without a terminal it only previews unless --yes
   catalog remove agent/<name>... [--project] [--no-backup] [--dry-run] [--yes]
-                                      Remove an installed agent (~/.claude/agents, or --project: .claude/agents), keeping a copy
+                                      Remove an added agent (~/.claude/agents, or --project: .claude/agents), keeping a copy
                                       under ~/.claude/backups/agentry/removed/ unless --no-backup; previews, then asks (or --yes)
   agents list [--json]                List the agents installed for the user and this project, with their model and
                                       listing cost (add or remove them with catalog add|remove agent/<name>)

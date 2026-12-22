@@ -8,6 +8,7 @@ import { Fragment, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useShortcuts } from "../hooks/use-shortcuts.js";
 import { useAppData, useReload } from "../lib/app-data.js";
+import { heaviest, loadedFirst, maxWeight } from "../lib/format.js";
 import { client, orpc } from "../lib/orpc.js";
 import { useScope } from "../lib/scope.js";
 import {
@@ -21,6 +22,7 @@ import {
   skillRows,
 } from "../lib/skill-rows.js";
 import { ListScreen } from "./list-screen.js";
+import { OpenInEditor, useOpenFile } from "./open-in-editor.js";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -44,13 +46,14 @@ import {
 import { Input } from "./ui/input.js";
 import { Kbd } from "./ui/kbd.js";
 import { Switch } from "./ui/switch.js";
+import { Weight } from "./weight.js";
 
 const m = messages();
 const t = m.web.skills;
 
 const SCOPE_BADGE: Record<string, string> = {
   [t.scope.global]: "bg-on-bg text-on",
-  [t.scope.project]: "bg-project-bg text-project",
+  [t.scope.project]: "bg-on-bg text-on",
   [t.scope.globalAndProject]: "bg-on-bg text-on",
   [t.scope.library]: "bg-muted text-muted-text",
   [t.scope.plugin]: "bg-muted text-muted-text",
@@ -92,13 +95,16 @@ const MOVE_LABELS: Record<Move, string> = {
   project: m.skills.notices.moveToProject,
 };
 
+// Loads here, from this project or from all projects.
+const loads = (row: SkillRow) => isOn(row, "project") || isOn(row, "global");
+
 const tokensText = (tokens: number | null) =>
   tokens === null ? t.tokensNotMeasured : t.tokens(tokens);
 
-// Partly on (a bundle with some skills loaded, or a skill loaded here only through all projects): amber with
-// the thumb half way, so it reads as neither on nor off.
+// Partly on (a bundle with some skills loaded, or a skill loaded here only through all projects): amber, and
+// the thumb stays at off, its real position in this scope.
 const PARTIAL_SWITCH =
-  "data-[state=unchecked]:bg-project dark:data-[state=unchecked]:bg-project [&_[data-slot=switch-thumb]]:translate-x-[7px]!";
+  "data-[state=unchecked]:bg-project dark:data-[state=unchecked]:bg-project";
 
 export const SkillsScreen = () => {
   const { data, dir } = useAppData();
@@ -118,9 +124,14 @@ export const SkillsScreen = () => {
 
   const all = useMemo(() => (data ? skillRows(data) : []), [data]);
   const rows = useMemo(
-    () => filterRows(all, filter, query),
+    () =>
+      loadedFirst(
+        heaviest(filterRows(all, filter, query), (row) => row.tokens),
+        loads
+      ),
     [all, filter, query]
   );
+  const max = maxWeight(all, (row) => row.tokens);
   const counts = filterCounts(all);
   const selected = rows.find((row) => row.id === selectedId) ?? rows[0];
   const groups = useMemo(() => groupSummaries(all, scope), [all, scope]);
@@ -265,6 +276,9 @@ export const SkillsScreen = () => {
       setSelectedId(next.id);
     }
   };
+  const openFile = useOpenFile();
+  const fileOf = (row?: SkillRow) =>
+    row && !row.broken ? `${row.source}/SKILL.md` : undefined;
   const deleteSelected = () => askRemove(false);
   const busy = shelving || removing || moving;
   useShortcuts(
@@ -291,6 +305,7 @@ export const SkillsScreen = () => {
       x: () => askRemove(true),
       X: deleteSelected,
       m: askMove,
+      e: () => openFile(fileOf(selected)),
       "*": () => selected && toggleChecked(selected.id),
       s: () => toast.message(m.skills.notices.nowPressM),
       o: () => toast.message(m.skills.notices.nowPressM),
@@ -303,8 +318,8 @@ export const SkillsScreen = () => {
 
   const details = selected ? (
     <div className="flex flex-col gap-5">
-      <div className="flex items-center gap-2.5">
-        <span className="flex-1 font-mono text-base font-semibold break-all">
+      <div className="flex flex-col items-start gap-2">
+        <span className="font-mono text-base font-semibold wrap-anywhere">
           {selected.group ? `${selected.group}/` : ""}
           {selected.name}
         </span>
@@ -331,11 +346,11 @@ export const SkillsScreen = () => {
         ) : null}
       </dl>
       {selected.frontmatter && Object.keys(selected.frontmatter).length > 0 ? (
-        <div className="flex flex-col gap-2">
-          <h3 className="text-muted-foreground text-xs font-semibold tracking-wide uppercase">
+        <details>
+          <summary className="text-muted-text hover:text-foreground cursor-pointer py-1 text-sm">
             {t.frontmatter}
-          </h3>
-          <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
+          </summary>
+          <dl className="mt-2 grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-xs">
             {Object.entries(selected.frontmatter).map(([key, value]) => (
               <Fragment key={key}>
                 <dt className="text-muted-foreground font-mono">{key}</dt>
@@ -345,9 +360,10 @@ export const SkillsScreen = () => {
               </Fragment>
             ))}
           </dl>
-        </div>
+        </details>
       ) : null}
       <div className="flex flex-wrap gap-2">
+        <OpenInEditor file={fileOf(selected)} />
         {movesFor(selected).length > 0 ? (
           <Button className="h-11 flex-1" onClick={askMove} variant="outline">
             {t.move} <Kbd>m</Kbd>
@@ -372,7 +388,7 @@ export const SkillsScreen = () => {
           </Button>
         ) : null}
       </div>
-      <p className="text-muted-foreground text-xs leading-relaxed">
+      <p className="text-muted-foreground text-xs leading-relaxed wrap-anywhere">
         {t.note(data?.paths.configDir, data?.paths.backupsDir)}
       </p>
     </div>
@@ -396,7 +412,7 @@ export const SkillsScreen = () => {
         columns={[
           {
             header: t.columns.on,
-            className: "w-14",
+            className: "w-20",
             sortValue: (row) => (isOn(row, scope) ? 1 : 0),
             cell: (row) => {
               const on = isOn(row, scope);
@@ -426,30 +442,30 @@ export const SkillsScreen = () => {
                 <span className="truncate font-mono text-sm font-medium">
                   {row.name}
                 </span>
-                <span className="text-muted-text truncate text-xs">
-                  {tokensText(row.tokens)}
+                <span className="text-muted-text truncate font-mono text-xs">
+                  {row.group ?? "-"}
                 </span>
               </div>
             ),
           },
           {
-            header: t.columns.group,
-            className: "w-40",
-            sortValue: (row) => row.group ?? "",
-            cell: (row) =>
-              row.group ? (
-                <span className="text-body truncate font-mono text-xs">
-                  {row.group}
-                </span>
-              ) : (
-                <span className="text-muted-foreground text-xs">-</span>
-              ),
-          },
-          {
             header: t.columns.scope,
-            className: "w-56",
+            className: "hidden w-48 md:table-cell",
             sortValue: (row) => scopeLabel(row),
             cell: (row) => <ScopeBadge row={row} />,
+          },
+          {
+            header: m.web.common.cost,
+            className: "w-20 md:w-56",
+            sortValue: (row) => row.tokens ?? -1,
+            cell: (row) => (
+              <Weight
+                dim={!loads(row)}
+                max={max}
+                source="skills"
+                tokens={row.tokens}
+              />
+            ),
           },
         ]}
         details={details}

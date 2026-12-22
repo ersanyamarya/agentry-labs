@@ -10,6 +10,7 @@ const preview = () =>
 export const mockClient = {
   info: vi.fn(async () => ({ dir: "/work/app", version: "0.1.0" })),
   load: vi.fn(async () => loadFixture()),
+  openFile: write(),
   skills: {
     toggleShelf: write(),
     shelveSkill: write(),

@@ -2,7 +2,10 @@
 // (the glossary), so renaming a word is one edit here. A message with a value is a function. Sections are filled in as
 // each area moves over from its component.
 const terms = {
+  // Skills kept on this machine (<config dir>/skill-shelf), not loaded until switched on. Say "your library": "the library"
+  // was read as the catalog, which is the published agentry-labs repo that items are copied from.
   library: "library",
+  // A named group of skills, in the catalog and in the library.
   bundle: "bundle",
   thisProject: "this project",
   allProjects: "all projects",
@@ -24,6 +27,9 @@ const installed = "installed";
 const notInstalled = "not installed";
 // Said after most changes; the preview already told the user what is written.
 const appliesUndo = "Applies to new sessions; undo with agentry fix --undo";
+// "1 skill", "2 skills".
+const howMany = (n: number, noun: string): string =>
+  `${n} ${noun}${n === 1 ? "" : "s"}`;
 // A glossary word with a capital ("Bundles:"), so the glossary word still drives it.
 const capital = (word: string): string =>
   `${word.charAt(0).toUpperCase()}${word.slice(1)}`;
@@ -46,9 +52,14 @@ const skillsForAll = `Skills for ${allProjects}`;
 const skillsForProject = `Skills for ${thisProject} only`;
 
 // Text only the web UI shows; what it shares with the terminal UI is read from the sections above in the components.
+const OPEN_FILE: [string, string] = [
+  "e",
+  "open the file in your editor ($VISUAL, $EDITOR or the default)",
+];
 const web = {
   common: {
     cancel: "Cancel",
+    openInEditor: "Open in editor",
     remove: "Remove",
     delete: "Delete",
     deleteNoCopy: "Delete (no copy)",
@@ -67,6 +78,19 @@ const web = {
     turnOff: `Turn ${off}`,
     scopeGlobal: capital(allProjects),
     scopeProject: capital(thisProject),
+    // The state of an MCP server or hook, in the words of its switch where it has one.
+    states: {
+      active: capital(on),
+      disabled: capital(off),
+      off: capital(off),
+      "pending-approval": "Waiting for approval",
+      rejected: "Rejected",
+      shadowed: "Replaced by another",
+      untrusted: "Folder not trusted",
+      "not-here": "Other projects only",
+      "not-installed": "Plugin not installed",
+      broken: "Broken",
+    } as Record<string, string>,
     noSelection: (what: string) => `Select ${what} to see its details.`,
   },
   skills: {
@@ -80,7 +104,7 @@ const web = {
     tokensNotMeasured: "tokens not measured",
     tokens: (n: number) => `~${n} tokens`,
     installedAlwaysOn: (name: string) =>
-      `${name} is ${added}, so it is always ${loaded}. Move it to the ${library} to unload it.`,
+      `${name} always loads from where it is. To unload it, press m and keep it in your ${library}.`,
     bulkFailed: (label: string, ok: number, failed: number, names: string) =>
       `${label}: ${ok} done, ${failed} failed (${names})`,
     bulkDone: (label: string, ok: number) => `${label}: ${ok} done`,
@@ -88,7 +112,7 @@ const web = {
     turnOff: "Unload",
     turnedOn: "Loaded",
     turnedOff: "Unloaded",
-    shelved: `Moved to the ${library}`,
+    shelved: `Moved to your ${library}`,
     moved: "Moved",
     removed: "Removed",
     path: "Path",
@@ -97,9 +121,8 @@ const web = {
     group: capital(bundle),
     state: "State",
     brokenLink: "broken link",
-    shelve: `Move to the ${library}`,
-    unshelve: `Move out of the ${library}`,
-    onlyThisProject: `Only ${thisProject}`,
+    shelve: "Unload and keep",
+    unshelve: `Move out of your ${library}`,
     allProjects: capital(allProjects),
     note: (configDir: string | undefined, backupsDir: string | undefined) =>
       `Changes apply to ${configDir ?? "~/.claude"} or ${thisProject}. Every removal keeps a copy under ${backupsDir ?? "the backups folder"} that Backups can restore.`,
@@ -122,26 +145,26 @@ const web = {
     emptyNone: "No skills yet. Add one from the catalog.",
     emptyNoMatch: "No skills match.",
     filters: { all: "All", on: capital(loaded) },
-    hint: `↑↓ move · space ${loaded}/${notLoaded} · g ${allProjects} · * mark · m move · x remove (copy kept) · X delete (no copy) · / search`,
+    hint: `↑↓ move · space ${loaded}/${notLoaded} · g ${allProjects} · * mark · m move · e open in editor · x remove (copy kept) · X delete (no copy) · / search`,
     nowPressStar:
       "Marking all rows now uses the checkbox in the header; * marks one row.",
     move: "Move",
-    moveDialogDescription: `Pick where it goes. Moving to the ${library} asks for a ${bundle} next.`,
+    moveDialogDescription: `Pick where it goes. Your ${library} keeps skills on this machine without loading them.`,
     moveNone: "Nothing to move here: plugin skills move with their plugin.",
     deleteTitle: (what: string) => `Delete ${what}?`,
     deleteDescription: (what: string) =>
       `This deletes ${what} and keeps no copy. It cannot be restored from Backups.`,
     searchPlaceholder: "Search skills",
     summary: (all: number, loadedCount: number, inLibrary: number) =>
-      `${all} skills · ${loadedCount} ${loaded} · ${inLibrary} in the ${library}`,
+      `${howMany(all, "skill")} · ${loadedCount} ${loaded} · ${inLibrary} in your ${library}`,
     title: "Skills",
     groupsAria: `${capital(library)} ${bundle}s`,
     groups: `${capital(bundle)}s`,
     bulkAria: "Bulk actions",
     selected: (n: number) => `${n} selected`,
-    count: (n: number) => `${n} skills`,
-    shelveTitle: (what: string) => `Move ${what} to the ${library}`,
-    shelveDescription: `The skill moves to the ${library}, ${notLoaded}. Pick an existing ${bundle} or type a new name.`,
+    count: (n: number) => howMany(n, "skill"),
+    shelveTitle: (what: string) => `Unload ${what} and keep in your ${library}`,
+    shelveDescription: `It stays on this machine, in ~/.claude/skill-shelf, and stops loading. Nothing is published. Pick a ${bundle} or type a new name.`,
     shelveGroupAria: `${capital(library)} ${bundle}`,
     groupPlaceholder: `${capital(bundle)} name`,
     removeTitle: (what: string) => `Remove ${what}?`,
@@ -150,8 +173,8 @@ const web = {
       single: boolean,
       backupsDir: string | undefined
     ) =>
-      `This deletes ${what}. A copy${single ? "" : " of each"} is kept under ${backupsDir ?? ""}, and Backups can restore it.`,
-    folders: (n: number) => `${n} skill folders`,
+      `This removes ${what}. A copy${single ? "" : " of each"} is kept under ${backupsDir ?? ""}, and Backups can restore it.`,
+    folders: (n: number) => howMany(n, "skill folder"),
   },
   catalog: {
     all: "All",
@@ -161,13 +184,13 @@ const web = {
     installed: capital(added),
     addedIn: (where: string) => `${capital(added)} in ${where}`,
     title: (action: string, name: string) => `${action} ${name}`,
-    note: `Skills go to the ${library}, ${notLoaded}. An update keeps a copy of the old one in the backups.`,
+    note: `Skills go to your ${library}, ${notLoaded}. An update keeps a copy of the old one in the backups.`,
     removeAgentTitle: (name: string) => `Remove agent ${name}`,
     deleteAgentTitle: (name: string) => `Delete agent ${name} (no copy)`,
     addChoiceDescription: `Where should it go? ${capital(allProjects)}, or ${thisProject} only.`,
     heading: "Catalog",
     summary: (n: number) =>
-      `${n} items from agentry-labs, ready to add to ${thisProject} or ${allProjects}`,
+      `${howMany(n, "item")} published in agentry-labs. Adding one copies it to this machine.`,
     notFetched: "Not fetched yet.",
     refresh: "Refresh",
     fetch: "Fetch the catalog",
@@ -186,9 +209,9 @@ const web = {
     selectOne: "an agent",
     detailsLabel: "Agent details",
     empty: "No agents.",
-    hint: "↑↓ move · / search",
+    hint: "↑↓ move · e open in editor · / search",
     searchPlaceholder: "Search agents",
-    summary: (n: number) => `${n} agents`,
+    summary: (n: number) => howMany(n, "agent"),
     title: "Agents",
   },
   rules: {
@@ -203,10 +226,10 @@ const web = {
     selectOne: "a file",
     detailsLabel: "Rule details",
     empty: "No CLAUDE.md or rule files.",
-    hint: "↑↓ move · x remove (copy kept) · X delete (no copy) · / search",
+    hint: "↑↓ move · e open in editor · x remove (copy kept) · X delete (no copy) · / search",
     deleteTitle: (label: string) => `Delete ${label} (no copy)`,
     searchPlaceholder: "Search rules",
-    summary: (n: number) => `${n} files`,
+    summary: (n: number) => howMany(n, "file"),
     heading: "Rules",
   },
   hooks: {
@@ -215,7 +238,7 @@ const web = {
     nothingToApply: "Nothing to apply.",
     title: (action: string, id: string, event: string) =>
       `${action} hook ${id}: ${event}`,
-    note: "A backup of the settings file is made first, and agentry fix --undo restores it.",
+    note: "A backup is made first. To undo, use Undo last fix in Doctor.",
     turnAria: (event: string, currentlyOn: boolean) =>
       `Turn hook ${event} ${currentlyOn ? off : on}`,
     hook: "Hook",
@@ -229,39 +252,11 @@ const web = {
     selectOne: "a hook",
     detailsLabel: "Hook details",
     empty: "No hooks.",
-    hint: `↑↓ move · space ${off}/${on} · x remove (undo: agentry fix --undo) · / search`,
+    hint: `↑↓ move · space ${off}/${on} · e open in editor · x remove (undo in Doctor) · / search`,
     searchPlaceholder: "Search hooks",
-    summary: (n: number, onCount: number) => `${n} hooks · ${onCount} ${on}`,
+    summary: (n: number, onCount: number) =>
+      `${howMany(n, "hook")} · ${onCount} ${on}`,
     pageTitle: "Hooks",
-  },
-  plugins: {
-    note: "Plugin changes apply to new sessions (undo: agentry fix --undo).",
-    uninstall: "Uninstall",
-    installTitle: (name: string) => `Install ${name}`,
-    uninstallTitle: (id: string) => `Uninstall ${id}`,
-    turnTitle: (action: string, id: string) => `${action} ${id}`,
-    installPlugin: "Install plugin",
-    turnAria: (id: string, currentlyOn: boolean) =>
-      `Turn ${id} ${currentlyOn ? off : on}`,
-    plugin: "Plugin",
-    version: (version: string) => ` · ${version}`,
-    cellTokens: (n: number) => ` · ~${n} tokens`,
-    id: "Id",
-    versionLabel: "Version",
-    skills: "Skills",
-    skillTokens: (n: number) => `~${n} tokens`,
-    turnedOnBy: `Turned ${on} by`,
-    selectOne: "a plugin",
-    detailsLabel: "Plugin details",
-    empty: "No plugins.",
-    hint: `↑↓ move · space ${off}/${on} · a install plugin · x uninstall · / search`,
-    searchPlaceholder: "Search plugins",
-    summary: (n: number, onCount: number) => `${n} plugins · ${onCount} ${on}`,
-    title: "Plugins",
-    dialogTitle: "Install a plugin",
-    dialogDescription: "Use name@marketplace. You will see a preview first.",
-    namePlaceholder: "name@marketplace",
-    preview: "Preview",
   },
   backups: {
     fixBackup:
@@ -286,50 +281,61 @@ const web = {
     filters: { removed: "Removed", updated: "Updated", fix: "Fixes" },
     hint: "↑↓ move · u restore · X delete (no copy) · d delete 30+ days old · / search",
     searchPlaceholder: "Search backups",
-    summary: (n: number) => `${n} backups`,
+    summary: (n: number) => howMany(n, "backup"),
     title: "Backups",
   },
   doctor: {
     severity: { error: "Error", warning: "Warning", info: "Info" },
-    plural: (label: string) => `${label}s`,
+    plural: (label: string) => (label === "Info" ? "Info notes" : `${label}s`),
     fixTitle: (message: string) => `Fix: ${message}`,
     fixNote: "A backup is made first, and Undo last fix restores it.",
     undoTitle: "Undo the last fix set",
     heading: "Doctor",
     noProblems: "No problems found.",
-    findings: (n: number) => `${n} findings in ~/.claude and ${thisProject}`,
+    findings: (n: number) =>
+      `${howMany(n, "finding")} in ~/.claude and ${thisProject}`,
     undo: "Undo last fix",
     hint: "u undo last fix",
     noFix: "No automatic fix. Change it by hand.",
     fixIt: "Fix it",
   },
   mcp: {
-    parkedSource: "parked in agentry's config",
+    // Where a server comes from: only "user" is for all projects, and Claude Desktop's own never load in a session here.
+    scopes: {
+      user: capital(allProjects),
+      project: capital(thisProject),
+      local: capital(thisProject),
+      plugin: "Plugin",
+      "desktop-config": "Claude Desktop",
+      "desktop-extension": "Claude Desktop",
+    },
+    parkedSource: "turned off; agentry keeps its config",
     managedElsewhere: (name: string, source: string) =>
       `${name} is managed in ${source}. Only servers for ${allProjects} can be turned off here.`,
     turnTitle: (enable: boolean, name: string) =>
-      `${enable ? "Add back" : "Turn off"} ${name}`,
+      `${enable ? "Turn on" : "Turn off"} ${name}`,
     removeTitle: (name: string) => `Remove ${name}`,
-    removeNote: "A backup of ~/.claude.json is made first.",
+    removeNote: "A backup is made first. To undo, use Undo last fix in Doctor.",
     addTitle: (name: string) => `Add ${name}`,
     editTitle: (name: string) => `Edit ${name}`,
     addServer: "Add server",
     turnAria: (name: string, currentlyOn: boolean) =>
       `Turn ${name} ${currentlyOn ? off : on}`,
     server: "Server",
-    addBack: "Add back",
-    edit: "Edit",
+    addBack: "Turn on",
+    edit: "Edit env and args",
     transport: "Transport",
     command: "Command",
     env: "Env",
     source: "Source",
-    note: "Secrets stay masked here. Turning a server off keeps its config under agentry's folder, so it can be added back.",
+    note: "Secrets stay masked here. Turning a server off keeps its config under agentry's folder, so it can be turned on again.",
     selectOne: "a server",
     detailsLabel: "Server details",
     empty: "No MCP servers.",
-    hint: `↑↓ move · space ${off}/${on} · a add server · s edit env/args · x remove (undo: agentry fix --undo) · / search`,
+    hint: `↑↓ move · space ${off}/${on} · a add server · s edit env/args · e open in editor · x remove (undo in Doctor) · / search`,
     searchPlaceholder: "Search servers",
-    summary: (n: number, onCount: number) => `${n} servers · ${onCount} ${on}`,
+    summary: (n: number, onCount: number) =>
+      `${howMany(n, "server")} · ${onCount} ${on}`,
     title: "MCP",
     dialogAddTitle: "Add an MCP server",
     dialogAddDescription:
@@ -385,37 +391,36 @@ const web = {
     // Keys that only work on one screen, by section id (the route name).
     screens: {
       skills: [
+        OPEN_FILE,
         [
           "space",
-          `${loaded}/${notLoaded} the selected skill, in the scope chosen in the sidebar`,
+          `${loaded}/${notLoaded} the selected skill, in the scope chosen at the top`,
         ],
         ["g", `${loaded}/${notLoaded} for ${allProjects}`],
         ["*", "mark a row; the next key then applies to all marked rows"],
         ["esc", "clear the marks"],
-        ["m", `move: ${allProjects}, ${thisProject} only, or the ${library}`],
+        ["m", `move: ${allProjects}, ${thisProject} only, or your ${library}`],
         ["x", "remove (a copy is kept in the backups)"],
         ["X", "delete (no copy kept)"],
       ],
       mcp: [
+        OPEN_FILE,
         ["a", "add a server"],
-        ["space", `turn a server ${off} (saved) or add it back`],
+        ["space", `turn a server ${off} (saved) or ${on} again`],
         ["s", `edit env/args of a server for ${allProjects}`],
-        ["x", "remove a server (undo: agentry fix --undo)"],
+        ["x", "remove a server (undo in Doctor)"],
       ],
       hooks: [
+        OPEN_FILE,
         ["space", `turn a hook ${off} (saved) or ${on} again`],
-        ["x", "remove a hook (undo: agentry fix --undo)"],
-      ],
-      plugins: [
-        ["space", `${on}/${off} (applies to new sessions)`],
-        ["a", "install a plugin"],
-        ["x", "uninstall the plugin"],
+        ["x", "remove a hook (undo in Doctor)"],
       ],
       rules: [
+        OPEN_FILE,
         ["x", "remove the file (a copy is kept in the backups)"],
         ["X", "delete the file (no copy kept)"],
       ],
-      agents: [],
+      agents: [OPEN_FILE],
       catalog: [
         [
           "a",
@@ -469,13 +474,13 @@ export const en = {
       globalToggleShort: allProjects,
       expand: "expand",
       move: "move",
-      pluginToggle: "enable/disable plugin",
+      pluginToggle: `turn plugin ${on}/${off}`,
       pluginToggleShort: `${on}/${off}`,
     },
     catalog: {
       fetch: "fetch catalog",
       fetchShort: "fetch",
-      addToLibrary: `add to the ${library}`,
+      addToLibrary: `add to your ${library}`,
       addMenu: `add (${allProjects} or ${thisProject})`,
       addRule: `add to ${allProjects} (~/.claude/rules)`,
       addClaudeMd: `add as ${thisProject}'s CLAUDE.md`,
@@ -492,7 +497,7 @@ export const en = {
       addShort: "add",
       edit: "edit env/args",
       turnOnHere: "turn on here",
-      addBack: "add back",
+      addBack: "turn on",
       turnOffHere: "turn off here",
       turnOffSaved: "turn off (saved)",
       on,
@@ -505,7 +510,7 @@ export const en = {
       off,
     },
     plugins: {
-      toggle: "enable/disable",
+      toggle: `turn ${on}/${off}`,
       toggleShort: `${on}/${off}`,
       install: "install plugin",
       installShort: "install",
@@ -544,14 +549,14 @@ export const en = {
           `${loaded}/${notLoaded} for ${thisProject}; plugin: ${on}/${off}`,
         ],
         ["g", `${loaded}/${notLoaded} for ${allProjects}`],
-        ["m", `move: ${allProjects}, ${thisProject} only, or the ${library}`],
+        ["m", `move: ${allProjects}, ${thisProject} only, or your ${library}`],
         ["x", "remove (a copy is kept in the backups)"],
         ["X", "delete (no copy kept)"],
         ["enter", `expand a ${bundle}, show details`],
       ],
       MCP: [
         ["a", "add a server"],
-        ["space", `turn a server ${off} (saved) or add it back`],
+        ["space", `turn a server ${off} (saved) or ${on} again`],
         ["s", `edit env/args of a server for ${allProjects}`],
         ["x", "remove a server (undo: agentry fix --undo)"],
       ],
@@ -607,20 +612,20 @@ export const en = {
     notices: {
       badGroupName: (name: string) =>
         `Not a usable ${bundle} name: "${name}" (no slash, no leading dot, not "agents")`,
-      shelvePreviewTitle: `Move to the ${library}: preview (dry run)`,
+      shelvePreviewTitle: `Move to your ${library}: preview (dry run)`,
       shelved: (skill: string, name: string) =>
         `Moved ${skill} into the ${library} ${bundle} ${name}; it is ${notLoaded}, toggle it with space.`,
       newGroupTitle: (skill: string) =>
-        `Move ${skill} to the ${library}: new ${bundle}`,
+        `Move ${skill} to your ${library}: new ${bundle}`,
       newGroupLabel: `${capital(bundle)} name`,
       newGroupIntro: `Type the name of the new ${library} ${bundle}.`,
       chooseTitle: (skill: string) =>
-        `Move ${skill} to the ${library}: choose a ${bundle}`,
+        `Move ${skill} to your ${library}: choose a ${bundle}`,
       chooseIntro: (skill: string) =>
-        `Move ${skill} to the ${library}, in which ${bundle}?`,
-      unshelvePreviewTitle: `Move out of the ${library}: preview (dry run)`,
+        `Move ${skill} to your ${library}, in which ${bundle}?`,
+      unshelvePreviewTitle: `Move out of your ${library}: preview (dry run)`,
       unshelved: (target: string) =>
-        `Moved ${target} out of the ${library} into ~/.claude/skills.`,
+        `Moved ${target} out of your ${library} into ~/.claude/skills.`,
       agentsSwitch: `Agents switch with their ${bundle}: toggle the ${bundle} row.`,
       markedNotSwitchable: `Marked rows are not ${library} ${bundle}s or skills: nothing to switch.`,
       whereGlobal: `for ${allProjects}`,
@@ -631,16 +636,16 @@ export const en = {
         `${isOn ? "Link" : "Unlink"} ${target} ${where}.`,
       turned: (isOn: boolean, where: string) =>
         `${isOn ? "Loaded" : "Unloaded"} ${where}`,
-      markedNotRemovable: `Marked rows cannot be removed here (only skills in the ${library}, for ${allProjects} or for ${thisProject} only).`,
-      moveHint: `m moves a skill between ${allProjects}, ${thisProject} only and the ${library}: select a skill or a skill folder.`,
+      markedNotRemovable: `Marked rows cannot be removed here (only skills in your ${library}, for ${allProjects} or for ${thisProject} only).`,
+      moveHint: `m moves a skill between ${allProjects}, ${thisProject} only and your ${library}: select a skill or a skill folder.`,
       nowPressM: "Moves now live under m: press m to move this skill.",
       moveTitle: (skill: string) => `Move ${skill}`,
       moveIntro: (skill: string) => `Where should ${skill} go?`,
-      moveToLibrary: `Move to the ${library}`,
-      moveOutOfLibrary: `Move out of the ${library} (to ${allProjects})`,
+      moveToLibrary: `Unload and keep in your ${library}`,
+      moveOutOfLibrary: `Move out of your ${library} (to ${allProjects})`,
       moveToAll: `Move to ${allProjects} (~/.claude/skills)`,
       moveToProject: `Move to ${thisProject} only`,
-      removeHint: `x removes a skill folder from the ${library}, ${allProjects} or ${thisProject} only (X keeps no copy): select one.`,
+      removeHint: `x removes a skill folder from your ${library}, ${allProjects} or ${thisProject} only (X keeps no copy): select one.`,
       projectLabel: (skill: string | undefined) => `${skill} (${thisProject})`,
       globalLabel: (skill: string | undefined) => `${skill} (${allProjects})`,
     },
@@ -653,7 +658,7 @@ export const en = {
     },
     noGroups: `  (no ${library} ${bundle}s)`,
     noGroupsDetail: `${capital(library)} skills live in <config dir>/skill-shelf/<${bundle}>/<skill>.`,
-    count: (n: number) => `${n} skills`,
+    count: (n: number) => howMany(n, "skill"),
     agentWord: "agent",
     agentSuffix: " (agent)",
     group: {
@@ -661,7 +666,7 @@ export const en = {
       thisProject: (state: string) => `${thisProject}: ${state}`,
       allProjects: (state: string) => `${allProjects}: ${state}`,
       contains: (skills: number, agents: number) =>
-        `contains: ${skills} skills${agents > 0 ? `, ${agents} agent${agents > 1 ? "s" : ""}` : ""}`,
+        `contains: ${howMany(skills, "skill")}${agents > 0 ? `, ${howMany(agents, "agent")}` : ""}`,
       cost: (tokens: string) => `cost when ${loaded}: ${tokens} tokens`,
       toggle: `space = ${thisProject}, g = ${allProjects}; enter expands`,
     },
@@ -669,7 +674,7 @@ export const en = {
       title: (isSkill: boolean, name: string) =>
         `${isSkill ? "skill" : "agent"}: ${name}`,
       bundle: (name: string) => `${bundle}: ${name}`,
-      toggleSkill: `${library} skill (opt-in): space = ${thisProject}, g = ${allProjects}; m moves it out of the ${library}`,
+      toggleSkill: `${library} skill (opt-in): space = ${thisProject}, g = ${allProjects}; m moves it out of your ${library}`,
       toggleAgent: `agents switch with their ${bundle}`,
     },
     detail: {
@@ -681,10 +686,10 @@ export const en = {
       frontmatter: "frontmatter:",
     },
     whyFixed: {
-      project: `skill for ${thisProject} (this repo's .claude/skills): e opens it, m moves it to the ${library} or ${allProjects}`,
-      global: `Folder in ~/.claude/skills, loaded in ${allProjects}. m moves it to the ${library} or ${thisProject} only.`,
+      project: `skill for ${thisProject} (this repo's .claude/skills): e opens it, m moves it to your ${library} or ${allProjects}`,
+      global: `Folder in ~/.claude/skills, loaded in ${allProjects}. m moves it to your ${library} or ${thisProject} only.`,
       broken: "broken skill: see the Doctor tab",
-      symlink: `skill for ${allProjects} is a symlink, not a folder: only folders move to the ${library}`,
+      symlink: `skill for ${allProjects} is a symlink, not a folder: only folders move to your ${library}`,
     },
     sections: {
       global: skillsForAll,
@@ -696,7 +701,7 @@ export const en = {
       toggle: "plugin skill (comes with a plugin): space toggles the plugin",
     },
     total: {
-      label: "  Token total (every session)",
+      label: "  Skills total (every session)",
       total: (n: number) =>
         `total: ~${n} tokens of skill descriptions loaded in every session`,
       global: (n: number) => `in ${allProjects}: ~${n}`,
@@ -708,7 +713,7 @@ export const en = {
   catalog: {
     notices: {
       added: {
-        skill: `to the ${library}, ${notLoaded}. Load it from the Skills tab`,
+        skill: `to your ${library}, ${notLoaded}. Load it from the Skills tab`,
         agent: "as an agent",
         rule: "to ~/.claude/rules",
         claudeMd: `as ${thisProject}'s CLAUDE.md`,
@@ -717,7 +722,7 @@ export const en = {
       outdatedCount: (n: number) => `${n} outdated (u updates)`,
       fetching: "Fetching the catalog...",
       addSkillTitle: (name: string) =>
-        `Add ${name} to the ${library} (preview)`,
+        `Add ${name} to your ${library} (preview)`,
       addTitle: (item: string | undefined, project: boolean) =>
         `Add ${item}${project ? ` to ${thisProject}` : ""} (preview)`,
       addDone: (name: string, where: string | undefined) =>
@@ -728,8 +733,7 @@ export const en = {
       bulkTitle: (title: string, n: number) => `${title} ${n} (preview)`,
       bulkAdd: "Add",
       bulkUpdate: "Update",
-      bulkAddDone:
-        "Added the marked items (agents and MCP servers to all projects).",
+      bulkAddDone: `Added the marked items (agents and MCP servers to ${allProjects}).`,
       bulkUpdateDone:
         "Updated the marked items; the old copies are in ~/.claude/backups/agentry/updated/.",
       removeUnsupported:
@@ -747,10 +751,10 @@ export const en = {
     },
     toggle: {
       skillInstalled: "x removes it (a copy is kept in the backups)",
-      skill: `a copies it into the ${library}, ${notLoaded}; load it from the Skills tab`,
+      skill: `a copies it into your ${library}, ${notLoaded}; load it from the Skills tab`,
       agent: `a copies it to ~/.claude/agents (${allProjects}) or ${thisProject}'s .claude/agents; never overwrites`,
       rule: `a copies it to ~/.claude/rules (${allProjects}); never overwrites`,
-      claudeMd: `a copies it to ${thisProject} as CLAUDE.md, only when the ${thisProject} has none`,
+      claudeMd: `a copies it to ${thisProject} as CLAUDE.md, only when ${thisProject} has none`,
       mcp: `a adds it to your config for ${allProjects} (claude mcp add-json) or to ${thisProject}'s .mcp.json; the preview masks secrets`,
       removeSuffix: "; x removes it (a copy is kept in the backups)",
       outdatedMcp:
@@ -801,8 +805,8 @@ export const en = {
       project:
         "project server (.mcp.json): managed by the repo, approval is in Claude Code",
       local: `local-scope server: this tool only handles servers for ${allProjects}`,
-      desktopConfig: "desktop server: managed by Claude desktop",
-      desktopExtension: "desktop extension: managed by Claude desktop",
+      desktopConfig: "desktop server: managed by Claude Desktop",
+      desktopExtension: "desktop extension: managed by Claude Desktop",
     },
     columns: { server: "SERVER", transport: "TRANSPORT" },
     detail: {
@@ -818,11 +822,11 @@ export const en = {
       parkedState: (badge: string) => `state: ${badge} (config saved)`,
       config: (summary: string) => `config: ${summary}`,
       turnedOff: (when: string) => `turned ${off}: ${when}`,
-      parkedToggle: `space adds it back to ${allProjects} (claude mcp add-json from the saved copy)`,
+      parkedToggle: `space turns it ${on} again for ${allProjects} (claude mcp add-json from the saved copy)`,
     },
   },
   hooks: {
-    why: "plugin hook: the plugin manages it; turn the plugin off in the Plugins tab",
+    why: "plugin hook: the plugin manages it; turn the plugin off with agentry plugin disable <name>",
     columns: { eventMatcher: "EVENT  MATCHER" },
     detail: {
       id: (id: string) => `id: ${id}`,
@@ -853,10 +857,10 @@ export const en = {
         here: boolean
       ) =>
         `install: ${scope}${projectPath ? ` ${projectPath}` : ""}${here ? "" : " (another project)"}`,
-      enabledBy: (source: string) => `enabled by: ${source}`,
+      enabledBy: (source: string) => `turned ${on} by: ${source}`,
       notInstalled,
       toggle: (active: boolean) =>
-        `space ${active ? "disables" : "enables"} it; x uninstalls it, i installs another`,
+        `space turns it ${active ? off : on}; x uninstalls it, a installs another`,
     },
   },
   rules: {
@@ -883,7 +887,7 @@ export const en = {
   agents: {
     empty: "  (no agents)",
     emptyDetail: "No ~/.claude/agents/*.md or .claude/agents/*.md was found.",
-    emptyNote: `the Catalog tab can add an agent (~/.claude/agents, or o for ${thisProject} only).`,
+    emptyNote: `the Catalog tab can add an agent for ${allProjects} or ${thisProject}.`,
     headers: { agents: "Agents", cost: "Cost", model: "Model" },
     detail: {
       agent: (name: string) => `agent: ${name}`,
@@ -924,10 +928,10 @@ export const en = {
       made: (date: string) => `made: ${date}`,
       size: (size: string) => `size: ${size}`,
       from: (from: string) => `from: ${from}`,
-      toggleFix: "x deletes it for good",
+      toggleFix: "X deletes it for good",
       toggleFixNotUndone: " (fix --undo can then no longer restore it)",
       toggleRemoved: (restorable: boolean) =>
-        `${restorable ? "u moves it back (never overwrites), " : ""}x deletes it for good`,
+        `${restorable ? "u moves it back (never overwrites), " : ""}X deletes it for good`,
     },
   },
   doctor: {
@@ -940,8 +944,8 @@ export const en = {
       undoTitle: "Undo preview",
       fixTitle: "Fix preview (dry run)",
       details: "Details",
-      errors: (n: number) => `${n} errors`,
-      warnings: (n: number) => `${n} warnings`,
+      errors: (n: number) => howMany(n, "error"),
+      warnings: (n: number) => howMany(n, "warning"),
       info: (n: number) => `${n} info`,
     },
     headings: { error: "Errors", warning: "Warnings", info: "Info" },
@@ -1024,9 +1028,9 @@ export const en = {
     },
     plugin: {
       toggleTitle: (enable: boolean, plugin: string) =>
-        `${enable ? "Enable" : "Disable"} ${plugin} (preview)`,
+        `Turn ${enable ? on : off} ${plugin} (preview)`,
       toggled: (plugin: string, enable: boolean) =>
-        `${plugin} ${enable ? "enabled" : "disabled"}. ${appliesUndo}.`,
+        `${plugin} is ${enable ? on : off}. ${appliesUndo}.`,
       installTitle: (install: boolean, name: string, scope: string) =>
         `${install ? "Install" : "Uninstall"} ${name} at ${scope} scope (preview)`,
       installDone: (name: string, install: boolean, scope: string) =>
@@ -1043,9 +1047,9 @@ export const en = {
     },
     mcp: {
       toggleTitle: (enable: boolean, name: string) =>
-        `${enable ? "Add back" : "Turn off"} ${name} (preview)`,
+        `${enable ? "Turn on" : "Turn off"} ${name} (preview)`,
       toggled: (name: string, enable: boolean) =>
-        `${name} ${enable ? `is back in ${allProjects}` : `is turned ${off}`}. ${appliesUndo}.`,
+        `${name} ${enable ? `is ${on} for ${allProjects}` : `is turned ${off}`}. ${appliesUndo}.`,
       removeTitle: (name: string) => `Remove ${name} (preview)`,
       removed: (name: string) => `${name} is removed. ${appliesUndo}.`,
       add: {
@@ -1160,7 +1164,7 @@ export const en = {
       statusLine: (name: string, state: string) =>
         `${name.padEnd(16)} ${state}`,
       scopeHeading: (scope: string, base: string) => `\n${scope} (${base})`,
-      nothingFromShelf: `  nothing from the ${library}`,
+      nothingFromShelf: `  nothing from your ${library}`,
       itemLine: (group: string, name: string, agent: boolean) =>
         `  ${group}/${name}${agent ? " (agent)" : ""}`,
       brokenLine: (kind: string, name: string, target: string) =>
@@ -1181,16 +1185,16 @@ export const en = {
       shelved: (skill: string, group: string) =>
         `moved ${skill} into the ${library} ${bundle} ${group}`,
       unshelveNeedsSkill: (target: string) =>
-        `"${target}" is a ${bundle}; moving a skill out of the ${library} takes a skill name or ${bundle}/skill`,
+        `"${target}" is a ${bundle}; moving a skill out of your ${library} takes a skill name or ${bundle}/skill`,
       stillLinked: (label: string, links: string) =>
         `${label} is still linked: ${links}. Unload it first.`,
       wouldUnshelve: (label: string, dir: string, from: string, to: string) =>
-        `would move ${label} out of the ${library} into ${dir}: ${from} -> ${to}`,
+        `would move ${label} out of your ${library} into ${dir}: ${from} -> ${to}`,
       unshelved: (label: string, dir: string) =>
-        `moved ${label} out of the ${library} into ${dir}`,
+        `moved ${label} out of your ${library} into ${dir}`,
       badSkillName: (skill: string) => `Not a usable skill name: "${skill}"`,
       isLink: (from: string, scopeName: string) =>
-        `${from} is a link, not a ${scopeName} skill folder (links belong to the ${library}; unload it instead)`,
+        `${from} is a link, not a ${scopeName} skill folder (links belong to your ${library}; unload it instead)`,
       noScopeFolder: (scopeName: string, skill: string, dir: string) =>
         `No ${scopeName} skill folder "${skill}" in ${dir}`,
       wouldMove: (direction: string, skill: string, from: string, to: string) =>
@@ -1204,7 +1208,7 @@ export const en = {
       noSkillFolder: (target: string, dir: string) =>
         `No skill folder "${target}" in ${dir}`,
       isShelfLink: (target: string) =>
-        `${target} is a link into the ${library}, not a skill folder for ${thisProject}. Unload it instead.`,
+        `${target} is a link into your ${library}, not a skill folder for ${thisProject}. Unload it instead.`,
       removeNeedsSkill: (target: string) =>
         `"${target}" is a ${bundle}; remove takes a skill name or ${bundle}/skill`,
       wouldRemove: (label: string, from: string, backup: boolean, to: string) =>
@@ -1290,8 +1294,8 @@ export const en = {
         plugin: "managed by its plugin",
         project: "a project server (.mcp.json)",
         local: "a local-scope server",
-        "desktop-config": "managed by Claude desktop",
-        "desktop-extension": "managed by Claude desktop",
+        "desktop-config": "managed by Claude Desktop",
+        "desktop-extension": "managed by Claude Desktop",
       } as Record<string, string>,
       aServer: (scope: string) => `a ${scope} server`,
       exactlyOne: "Give exactly one of --command and --url.",
@@ -1326,22 +1330,46 @@ export const en = {
         `Edit user MCP server ${name}: ${parts}`,
       updated: (name: string) => `${name} is updated. ${appliesNewSessions}`,
     },
+    openFile: {
+      opened: (name: string) => `Opened ${name} in your editor.`,
+      notListed: (file: string) =>
+        `${file} is not a file agentry shows here; not opening it.`,
+      missing: (file: string) => `${file} does not exist or is not a file.`,
+      failed: (command: string, error: string) =>
+        `${command} could not start (${error}). Set $VISUAL or $EDITOR to an editor with its own window (for example: export EDITOR=code) and start agentry again.`,
+    },
+    load: {
+      aria: "What loads at session start",
+      // Names of the sources that are one part each; MCP parts are named after their server.
+      sources: {
+        agents: "agents",
+        mcp: "MCP",
+        rules: "rules",
+        skills: "skills",
+      },
+      total: (n: number) =>
+        `~${n.toLocaleString("en-US")} tokens at session start`,
+      unmeasured: (n: number) =>
+        `${n} MCP ${n === 1 ? "server" : "servers"} not measured; run agentry mcp cost`,
+      unmeasuredShort: (n: number) => `${n} not measured`,
+      nothing: "Nothing measured loads at session start.",
+    },
     mcpCost: {
       atStart: "At start",
       upfront: "If loaded upfront",
       measured: "Measured",
-      tokens: (n: number) => `~${n} tokens`,
+      tokens: (n: number) => `~${n.toLocaleString("en-US")} tokens`,
       when: (date: string, tools: number, stale: boolean) =>
         `${date}, ${tools} ${tools === 1 ? "tool" : "tools"}${stale ? "; the config changed since, run agentry mcp cost" : ""}`,
       // The terminal UI's one line, so a short details pane still shows both numbers.
       line: (atStart: number, upfront: number, date: string, stale: boolean) =>
-        `cost: ~${atStart} tokens at start, ~${upfront} if loaded upfront (${stale ? "config changed since " : ""}${date})`,
+        `cost: ~${atStart.toLocaleString("en-US")} tokens at start, ~${upfront.toLocaleString("en-US")} if loaded upfront (${stale ? "config changed since " : ""}${date})`,
       none: "not measured; run agentry mcp cost",
     },
     mcpToggle: {
       managedBy: {
-        "desktop-config": "managed by Claude desktop",
-        "desktop-extension": "managed by Claude desktop",
+        "desktop-config": "managed by Claude Desktop",
+        "desktop-extension": "managed by Claude Desktop",
       } as Record<string, string>,
       alreadyOffHere: (name: string) =>
         `${name} is already turned ${off} in ${thisProject}.`,
@@ -1350,9 +1378,9 @@ export const en = {
         `a ${scope} server this tool does not manage`,
       noUserServer: (name: string) => `No user-scope MCP server "${name}".`,
       alreadyParked: (name: string, file: string) =>
-        `${name} is already parked with a different config; enable it first or remove the parked entry by hand (${file}).`,
+        `${name} is already ${off}, with a different saved config; turn it ${on} first or remove the saved entry by hand (${file}).`,
       notParked: (name: string, parked: string) =>
-        `${name} is not parked. Parked: ${parked || "none"}`,
+        `${name} is not turned ${off}. Turned ${off}: ${parked || "none"}`,
       alreadyExists: (name: string) =>
         `A user-scope server named ${name} already exists; not overwriting it.`,
       describeProject: (enable: boolean, name: string, key: string) =>
@@ -1360,16 +1388,16 @@ export const en = {
       projectState: (name: string, enable: boolean, key: string) =>
         `${name} is ${enable ? on : off} for ${key}. ${appliesNewSessions}`,
       describePark: (enable: boolean, name: string, summary: string) =>
-        `${enable ? "Add back" : "Park"} user MCP server ${name} (${summary})`,
-      saveFailed: "could not save the parked copy, so nothing was removed",
+        `${enable ? "Turn on" : "Turn off"} user MCP server ${name} (${summary})`,
+      saveFailed: "could not save the config, so nothing was removed",
       backInUserScope: (name: string) =>
-        `${name} is back in user scope; its parked copy is deleted. ${appliesNewSessions}`,
+        `${name} is ${on} for ${allProjects} again; its saved copy is deleted. ${appliesNewSessions}`,
       parked: (name: string, file: string) =>
-        `${name} is parked (saved in ${file}, mode 0600, secrets included). Switch it back with agentry mcp enable ${name}. ${appliesNewSessions}`,
+        `${name} is ${off} (saved in ${file}, mode 0600, secrets included). Turn it ${on} again with agentry mcp enable ${name}. ${appliesNewSessions}`,
       wouldDeleteParked: (name: string, summary: string, file: string) =>
-        `would delete the parked copy of ${name} (${summary}) from ${file}`,
-      addYes: "Add --yes to delete the parked copy.",
-      parkedDeleted: (name: string) => `${name}: parked copy deleted.`,
+        `would delete the saved copy of ${name} (${summary}) from ${file}`,
+      addYes: "Add --yes to delete the saved copy.",
+      parkedDeleted: (name: string) => `${name}: saved copy deleted.`,
       noServer: (name: string) => `refused: No MCP server "${name}".`,
       refusedManaged: (name: string, who: string, plugin: boolean) =>
         `refused: ${name} is ${who}${plugin ? " (remove the plugin, or turn the server off with agentry mcp disable)" : ""}.`,
@@ -1393,9 +1421,9 @@ export const en = {
       existsIn: (selector: string, scopes: string) =>
         `${selector} exists in ${scopes} settings; pick one with --scope.`,
       wouldDeleteParked: (described: string, file: string) =>
-        `would delete the parked copy of ${described} from ${file}`,
-      addYes: "Add --yes to delete the parked copy.",
-      parkedDeleted: (selector: string) => `${selector}: parked copy deleted.`,
+        `would delete the saved copy of ${described} from ${file}`,
+      addYes: "Add --yes to delete the saved copy.",
+      parkedDeleted: (selector: string) => `${selector}: saved copy deleted.`,
       notInFile: (selector: string, file: string) =>
         `refused: ${selector} is not in ${file} any more; run agentry hook list.`,
       alreadyInFile: (selector: string, file: string, scope: string) =>
@@ -1410,7 +1438,7 @@ export const en = {
       describe: (verb: string, id: string, label: string, scope: string) =>
         `${verb} hook ${id}: ${label} (${scope} settings)`,
       isOff: (id: string, file: string) =>
-        `hook ${id} is ${off} (saved in ${file}, mode 0600). Switch it back with agentry hook enable ${id}. ${appliesNewSessions}`,
+        `hook ${id} is ${off} (saved in ${file}, mode 0600). Turn it ${on} again with agentry hook enable ${id}. ${appliesNewSessions}`,
       backIn: (id: string, scope: string) =>
         `hook ${id} is back in ${scope} settings; its saved copy is deleted. ${appliesNewSessions}`,
       removedFrom: (id: string, scope: string) =>
@@ -1434,9 +1462,9 @@ export const en = {
       noDir: (dir: string, scope: string) =>
         `${dir} does not exist, so ${scope} settings cannot be created there.`,
       already: (id: string, enable: boolean, by: string) =>
-        `${id} is already ${enable ? "enabled" : "disabled"}${by === "default" ? " (by default)" : ` (${by} settings)`}.`,
+        `${id} is already ${enable ? on : off}${by === "default" ? " (by default)" : ` (${by} settings)`}.`,
       describe: (enable: boolean, id: string, scope: string) =>
-        `${enable ? "Enable" : "Disable"} ${id} in ${scope} settings`,
+        `Turn ${enable ? on : off} ${id} in ${scope} settings`,
     },
     pluginInstall: {
       usage:

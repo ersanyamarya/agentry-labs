@@ -528,7 +528,7 @@ describe("--dry-run", () => {
     const beforeUnshelve = snapshot(fx.root);
     const unshelved = fx.run(["shelf", "unshelve", "pdf", "--dry-run"]);
     assert.equal(unshelved.status, 0);
-    assert.match(unshelved.stdout, /would move docs\/pdf out of the library/);
+    assert.match(unshelved.stdout, /would move docs\/pdf out of your library/);
     assert.equal(snapshot(fx.root), beforeUnshelve);
   });
 

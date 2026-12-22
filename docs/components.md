@@ -5,17 +5,22 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 
 ## Skills (`.claude/skills/`)
 
-**`general`** (any project; install once into `~/.claude`):
+**`general`** (any project, most working days; load once for all projects):
 
 | Skill | Description |
 |-------|-------------|
 | `agentry` | Answer "what loads here", slow-session and duplicate MCP or skill questions from `agentry status`, `doctor` and `scan --json`; fixes go through `agentry fix`. |
-| `compliance-audit` | Audit an app against the SaveMySlop checklist of legal traps AI-built apps ship with (trackers before consent, exposed keys, privacy policy, subscriptions, AI disclosure, app stores). Fetches the live checklist, judges each applicable check with file evidence, reports fixes by severity, changes no code. |
 | `generate-commit-message` | Write a Conventional Commit message in this repo's style (type(scope): Capitalized summary) from staged or unstaged changes. |
 | `humanize-and-unslop` | Edit drafts into plain, specific, human-sounding writing by removing AI tells (banned vocabulary, em dashes, curly quotes, puffery, chatbot phrases, formulaic structures) |
 | `phased-plan` | Write a short phased implementation plan where every phase ships something testable and each task row names the cheapest model tier that does it, mapped to whatever models the harness offers |
 | `release-prep` | Prepare a release in any git repo: check the version files are ahead of the last tag, read the commits since it, and draft the root and per-package changelog entries; written only after you confirm, and it never bumps, and commits, tags or pushes only after you say yes to each |
 | `skill-architect` | Create, improve, or review Claude Code skills so they are portable, token-efficient, and spec-compliant, with scripts doing the exact work and the model doing the judgmen |
+
+**`misc`** (any project, now and then; load it when you need it):
+
+| Skill | Description |
+|-------|-------------|
+| `compliance-audit` | Audit an app against the SaveMySlop checklist of legal traps AI-built apps ship with (trackers before consent, exposed keys, privacy policy, subscriptions, AI disclosure, app stores). Fetches the live checklist, judges each applicable check with file evidence, reports fixes by severity, changes no code. |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |
 | `write-project-readme` | Draft or refresh a project README from Product.md, Brand.md, and the repository structure. |
 

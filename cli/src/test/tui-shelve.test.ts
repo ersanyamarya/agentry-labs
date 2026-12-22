@@ -25,7 +25,7 @@ describe("shelve from the Skills tab", () => {
     await ui.until(/choose a bundle/);
     assert.match(ui.frame()!, /> audit/);
     await ui.press(KEYS.down, KEYS.enter);
-    await ui.until(/Move to the library: preview \(dry run\)/);
+    await ui.until(/Move to your library: preview \(dry run\)/);
     assert.match(ui.frame()!, /would move notes into the library bundle video/);
     assert.ok(existsSync(personal()), "a preview moves nothing");
     await ui.press("y");
@@ -63,7 +63,7 @@ describe("shelve from the Skills tab", () => {
     await ui.press("m", KEYS.enter);
     await ui.until(/choose a bundle/);
     await ui.press(KEYS.enter);
-    await ui.until(/Move to the library: preview/);
+    await ui.until(/Move to your library: preview/);
     await ui.press("n");
     await ui.until(/Cancelled; nothing changed/);
     assert.ok(existsSync(personal()));
@@ -114,19 +114,19 @@ describe("unshelve and why a row cannot be toggled", () => {
     await ui.moveTo(/^>\s+ffmpeg-install/);
     await ui.press("m");
     await ui.until(/Where should ffmpeg-install go\?/);
-    assert.match(ui.frame()!, /> Move out of the library \(to all projects\)/);
+    assert.match(ui.frame()!, /> Move out of your library \(to all projects\)/);
     assert.doesNotMatch(
       ui.frame()!,
-      /Move to this project only|Move to the library$/m
+      /Move to this project only|Unload and keep in your library/
     );
     await ui.press(KEYS.enter);
-    await ui.until(/Move out of the library: preview \(dry run\)/);
+    await ui.until(/Move out of your library: preview \(dry run\)/);
     assert.match(
       ui.frame()!,
-      /would move video\/ffmpeg-install out of the library/
+      /would move video\/ffmpeg-install out of your library/
     );
     await ui.press("y");
-    await ui.until(/Moved video\/ffmpeg-install out of the library/);
+    await ui.until(/Moved video\/ffmpeg-install out of your library/);
     assert.ok(existsSync(join(ui.fx.configDir, "skills/ffmpeg-install")));
     assert.ok(
       !existsSync(join(ui.fx.configDir, "skill-shelf/video/ffmpeg-install"))
@@ -147,7 +147,7 @@ describe("unshelve and why a row cannot be toggled", () => {
     await gotoNotes();
     await ui.press(KEYS.space);
     await ui.until(
-      /Folder in ~\/\.claude\/skills, loaded in all projects\. m moves it to the library/
+      /Folder in ~\/\.claude\/skills, loaded in all projects\. m moves it to your library/
     );
     await ui.press(KEYS.down, KEYS.space);
     await ui.until(/skill for this project \(this repo.s \.claude\/skills\)/);

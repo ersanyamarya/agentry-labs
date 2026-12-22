@@ -10,7 +10,8 @@ import { client } from "../lib/orpc.js";
 import { ActionButton } from "./action-button.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
-import { Pill, stateTone } from "./pill.js";
+import { OpenInEditor, useOpenFile } from "./open-in-editor.js";
+import { Pill, StatePill } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
 import { Switch } from "./ui/switch.js";
 
@@ -116,6 +117,7 @@ export const HooksScreen = () => {
   const toggle = (target: HookRow | undefined) =>
     run(target, target?.parked ? "enable" : "disable");
 
+  const openFile = useOpenFile();
   const list = useListState(rows, {
     id: (item) => item.id,
     text: (item) => `${item.event} ${item.matcher} ${item.command}`,
@@ -126,6 +128,7 @@ export const HooksScreen = () => {
         event.preventDefault();
         toggle(item);
       },
+      e: (item) => openFile(item?.source),
       x: (item) => run(item, "remove"),
     },
   });
@@ -167,7 +170,7 @@ export const HooksScreen = () => {
           },
           {
             header: m.web.common.scope,
-            className: "w-28",
+            className: "w-36",
             sortValue: (item) => scopeWord(item.scope),
             cell: (item) => <Pill tone="muted">{scopeWord(item.scope)}</Pill>,
           },
@@ -175,38 +178,37 @@ export const HooksScreen = () => {
             header: m.web.common.state,
             className: "w-36",
             sortValue: (item) => item.state,
-            cell: (item) => (
-              <Pill tone={stateTone(item.state)}>{item.state}</Pill>
-            ),
+            cell: (item) => <StatePill state={item.state} />,
           },
         ]}
         details={
           current ? (
             <DetailsPanel
               actions={
-                editable(current) ? (
-                  <>
-                    <ActionButton
-                      keyHint="space"
-                      onClick={() => toggle(current)}
-                    >
-                      {current.parked
-                        ? m.web.common.turnOn
-                        : m.web.common.turnOff}
-                    </ActionButton>
-                    <ActionButton
-                      danger
-                      keyHint="x"
-                      onClick={() => run(current, "remove")}
-                    >
-                      {m.web.common.remove}
-                    </ActionButton>
-                  </>
-                ) : null
+                <>
+                  <OpenInEditor file={current.source} />
+                  {editable(current) ? (
+                    <>
+                      <ActionButton
+                        keyHint="space"
+                        onClick={() => toggle(current)}
+                      >
+                        {current.parked
+                          ? m.web.common.turnOn
+                          : m.web.common.turnOff}
+                      </ActionButton>
+                      <ActionButton
+                        danger
+                        keyHint="x"
+                        onClick={() => run(current, "remove")}
+                      >
+                        {m.web.common.remove}
+                      </ActionButton>
+                    </>
+                  ) : null}
+                </>
               }
-              badge={
-                <Pill tone={stateTone(current.state)}>{current.state}</Pill>
-              }
+              badge={<StatePill state={current.state} />}
               fields={[
                 [t.event, current.event],
                 [t.matcher, current.matcher || t.allMatchers],

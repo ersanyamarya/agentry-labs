@@ -483,7 +483,7 @@ const brokenSkillLink = (finding: Finding): Fix | undefined => {
 // (`agentry shelf shelve` cannot be used: it refuses to overwrite the existing shelf copy.)
 const shelfDuplicate = (finding: Finding): Fix | undefined => {
   const found =
-    /^Global skill "(.*)" is identical to the shelved copy ([^,;]+)/.exec(
+    /^Skill "(.*)" in ~\/\.claude\/skills is identical to the library copy ([^,;]+)/.exec(
       finding.message
     );
   if (!found) {
@@ -501,7 +501,7 @@ const shelfDuplicate = (finding: Finding): Fix | undefined => {
     ruleId: finding.id,
     file: finding.file,
     describe: () =>
-      `Remove the global copy of skill "${name}"; the shelf keeps ${copy} (agentry shelf on ${copy} loads it again)`,
+      `Remove skill "${name}" from ~/.claude/skills; your library keeps ${copy} (agentry shelf on ${copy} loads it again)`,
     apply: () => ({
       command: ["rm", "-r", "--", finding.file],
       cwd: dirname(finding.file),

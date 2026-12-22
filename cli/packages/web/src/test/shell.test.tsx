@@ -107,7 +107,7 @@ describe("the sidebar", () => {
     const box = await screen.findByRole("dialog");
     expect(
       within(box).getByText(
-        "move: all projects, this project only, or the library"
+        "move: all projects, this project only, or your library"
       )
     ).toBeTruthy();
     expect(

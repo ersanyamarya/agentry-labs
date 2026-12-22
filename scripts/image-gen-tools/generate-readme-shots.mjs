@@ -50,7 +50,8 @@ await png('/tmp/web-ui.raw.png', path.join(out, 'web-ui.png'));
 // ---- terminal UI: run it in a pty, then replay the bytes in xterm.js so the picture is a real terminal frame
 const COLS = 118;
 const ROWS = 34;
-execFileSync('python3', [path.join(here, 'capture-tui.py'), '/tmp/tui.bin', String(COLS), String(ROWS), '9', '\x1b[B|\r'], { cwd: proj, env });
+const SHOWN_ROWS = 28; // the frame is shorter than the terminal: leave the empty lines under it out of the picture
+execFileSync('python3', [path.join(here, 'capture-tui.py'), '/tmp/tui.bin', String(COLS), String(ROWS), '9', '\x1b[B|\r' + '|\x1b[B'.repeat(4)], { cwd: proj, env });
 const bytes = fs.readFileSync('/tmp/tui.bin').toString('base64');
 const xterm = (f) => fs.readFileSync(path.join(here, 'node_modules/@xterm/xterm', f), 'utf8');
 const html = `<!doctype html><meta charset="utf-8"><style>${xterm('css/xterm.css')}
@@ -63,7 +64,7 @@ body{margin:0;background:#0b0d10;padding:36px}
 </style><div class="win"><div class="bar"><i></i><i></i><i></i><span>agentry tui</span></div><div id="t"></div></div>
 <script>${xterm('lib/xterm.js')}</script>
 <script>
-const term = new Terminal({ cols: ${COLS}, rows: ${ROWS}, fontFamily: 'Menlo, "DejaVu Sans Mono", monospace', fontSize: 14, lineHeight: 1.15, allowProposedApi: true, cursorBlink: false,
+const term = new Terminal({ cols: ${COLS}, rows: ${SHOWN_ROWS}, fontFamily: 'Menlo, "DejaVu Sans Mono", monospace', fontSize: 14, lineHeight: 1.15, allowProposedApi: true, cursorBlink: false,
   theme: { background: '#12151a', foreground: '#d7dce4', cursor: '#12151a' } });
 term.open(document.getElementById('t'));
 term.write(Uint8Array.from(atob('${bytes}'), (c) => c.charCodeAt(0)), () => { document.body.dataset.done = '1'; });

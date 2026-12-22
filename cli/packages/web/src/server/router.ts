@@ -76,6 +76,7 @@ export const createRouter = (data: Api) => {
       version: packageVersion(),
     })),
     load: os.load.handler(call(({ dir }) => toJson(data.load(dir)))),
+    openFile: os.openFile.handler(call(data.openFile)),
     skills: {
       // core names the text `message` here only; every write returns { ok, text } to the browser.
       toggleShelf: os.skills.toggleShelf.handler(

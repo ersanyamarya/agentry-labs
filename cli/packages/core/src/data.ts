@@ -1,6 +1,7 @@
 // The UI's only door to lib/: every read and every action goes through the same functions the CLI uses.
 // `makePaths(dir)` builds the paths for one project folder; options reach the lib factories so tests can inject fixtures.
 
+import { join } from "node:path";
 import { createAgents } from "./agents.js";
 import {
   agentsStatus,
@@ -21,6 +22,7 @@ import { createHookToggle, type HookAction } from "./hook-toggle.js";
 import type { AddArgs, SetArgs } from "./mcp-edit.js";
 import { createMcpEdit } from "./mcp-edit.js";
 import { createMcpToggle } from "./mcp-toggle.js";
+import { type OpenFileOptions, openFile as open } from "./open-file.js";
 import type { Paths } from "./paths.js";
 import type { PluginInstallArgs } from "./plugin-install.js";
 import { createPluginInstall } from "./plugin-install.js";
@@ -84,6 +86,7 @@ export interface DataOptions {
   fixOptions?: FixOptions;
   makePaths: (dir: string) => Paths;
   now?: () => Date;
+  openOptions?: OpenFileOptions;
 }
 
 export const createData = ({
@@ -91,6 +94,7 @@ export const createData = ({
   doctorOptions = {},
   fixOptions = {},
   catalogOptions = {},
+  openOptions = {},
   now = () => new Date(),
 }: DataOptions) => {
   const doctorFor = (paths: Paths) =>
@@ -205,6 +209,25 @@ export const createData = ({
         { fetched: false, entries: [] }
       ),
     };
+  };
+
+  // Opens one of the files the screens show in the user's editor. The list is read again here, never taken from the caller.
+  const openFile = ({ dir, file }: { dir: string; file: string }) => {
+    const { agents, groups, parkedHooks, rules, status } = load(dir);
+    const items = <T>(part: T[]) => (Array.isArray(part) ? part : []);
+    const skillFile = (source: string) => join(source, "SKILL.md");
+    const listed = new Set([
+      ...status.skills.items.map((item) => skillFile(item.source)),
+      ...items(groups).flatMap((group) =>
+        group.items.map((item) => skillFile(item.source))
+      ),
+      ...status.mcp.servers.map((server) => server.source),
+      ...status.hooks.items.map((hook) => hook.source),
+      ...items(parkedHooks).map((hook) => hook.source),
+      ...items(rules).map((rule) => rule.path),
+      ...items(agents).map((agent) => agent.path),
+    ]);
+    return open(file, listed, openOptions);
   };
 
   // target: "group" or "group/skill". Returns { ok, message } with the shelf's own output.
@@ -914,6 +937,7 @@ export const createData = ({
 
   return {
     load,
+    openFile,
     toggleShelf,
     shelveSkill,
     unshelveSkill,
