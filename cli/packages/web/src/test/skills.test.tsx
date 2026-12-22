@@ -11,7 +11,7 @@ import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { SkillsScreen } from "../components/skills-screen.js";
 import { ScopeProvider } from "../lib/scope.js";
-import { skillRows } from "../lib/skill-rows.js";
+import { groupSummaries, type SkillRow, skillRows } from "../lib/skill-rows.js";
 import { loadFixture } from "./fixtures.js";
 import { mockClient } from "./mock-orpc.js";
 import { viewport } from "./setup.js";
@@ -125,13 +125,30 @@ describe("the Skills screen", () => {
     );
   });
 
+  test("a skill loaded only through all projects says so, and a click loads it for this project", async () => {
+    await mount();
+    const one = screen.getByRole("switch", {
+      name: "Load audit-one, Loaded in all projects",
+    });
+    expect(one.getAttribute("aria-checked")).toBe("false");
+    await userEvent.click(one);
+    await waitFor(() =>
+      expect(mockClient.skills.toggleShelf).toHaveBeenCalledWith(
+        expect.objectContaining({ on: true, global: false }),
+        expect.anything()
+      )
+    );
+  });
+
   test("shelf groups show as chips: one filters the list, its switch turns the whole group on", async () => {
     await mount();
-    await userEvent.click(screen.getByRole("button", { name: /^audit 2/ }));
+    await userEvent.click(screen.getByRole("button", { name: /^audit 1\/2/ }));
     expect(inTable().queryByText("run-fallow")).toBeNull();
     expect(inTable().getByText("audit-one")).toBeTruthy();
     await userEvent.click(
-      screen.getByRole("switch", { name: "Load bundle audit" })
+      screen.getByRole("switch", {
+        name: "Load bundle audit, 1 of 2 loaded (1 for all projects)",
+      })
     );
     await waitFor(() =>
       expect(mockClient.skills.toggleShelf).toHaveBeenCalledWith({
@@ -141,6 +158,24 @@ describe("the Skills screen", () => {
         global: false,
       })
     );
+  });
+
+  test("a partly loaded bundle says how many load, and is neither on nor off", () => {
+    const row = (name: string, project: boolean, global: boolean) =>
+      ({ kind: "shelf", group: "audit", name, project, global }) as SkillRow;
+    const one = [
+      row("a", true, false),
+      row("b", false, true),
+      row("c", false, false),
+    ];
+    expect(groupSummaries(one, "project")).toEqual([
+      { name: "audit", count: 3, active: 2, elsewhere: 1, on: false },
+    ]);
+    expect(groupSummaries(one, "global")).toEqual([
+      { name: "audit", count: 3, active: 1, elsewhere: 0, on: false },
+    ]);
+    const all = [row("a", true, false), row("b", true, true)];
+    expect(groupSummaries(all, "project")[0]?.on).toBe(true);
   });
 
   test("ticking rows shows a bulk bar; Turn on calls toggleShelf once per ticked shelf skill", async () => {

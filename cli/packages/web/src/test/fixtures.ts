@@ -61,6 +61,13 @@ export const loadFixture = (): LoadData =>
             args: ["hi"],
             env: { API_KEY: "<masked>" },
             loadsIn: [],
+            cost: {
+              atStart: 711,
+              measuredAt: "2026-12-22T10:00:00.000Z",
+              stale: true,
+              tools: 3,
+              upfront: 3030,
+            },
             source: "/home/me/.claude.json",
           },
           {

@@ -33,7 +33,7 @@ const {
   hooks: H,
   plugins: P,
   doctor: Dr,
-  core: { detail: D, columns: COL, scopeTitle },
+  core: { mcpCost: MC, detail: D, columns: COL, scopeTitle },
 } = messages();
 
 const tokens = (count: number | null | undefined) =>
@@ -779,6 +779,7 @@ export const mcpRows = (data: Data): Row[] => [
           [COL.scope, SCOPE_WIDTH],
           [X.columns.transport, 9],
           ["", 16],
+          [S.headers.cost, 6],
         ]),
       ]
     : []),
@@ -806,10 +807,12 @@ export const mcpRows = (data: Data): Row[] => [
           }
         : { why: MCP_WHY[server.scope] }),
       state: server.state,
+      sortCost: server.cost?.atStart,
       ...withCells([
         cell(scopeBadge(server.scope), SCOPE_WIDTH),
         cell(seg(server.transport, DIM), 9),
         cell(unmarked(server.state), 16),
+        cell(cost(server.cost?.atStart), 6),
       ]),
       file: server.source,
       details: [
@@ -819,9 +822,16 @@ export const mcpRows = (data: Data): Row[] => [
         D.state(badgeText(server.state)),
         X.detail.transport(server.transport),
         X.detail.target(Boolean(server.url), target),
+        server.cost
+          ? MC.line(
+              server.cost.atStart,
+              server.cost.upfront,
+              server.cost.measuredAt.slice(0, 10),
+              server.cost.stale
+            )
+          : `${S.headers.cost.toLowerCase()}: ${MC.none}`,
         ...env,
         ...headers,
-        X.detail.tokens,
         D.source(server.source),
         ...(mine
           ? [
@@ -845,6 +855,7 @@ export const mcpRows = (data: Data): Row[] => [
       cell(scopeBadge("user"), SCOPE_WIDTH),
       cell(seg("-", DIM), 9),
       cell([], 16),
+      cell(cost(null), 6),
     ]),
     details: [
       X.detail.server(entry.name),

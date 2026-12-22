@@ -19,7 +19,8 @@ fs.mkdirSync(out, { recursive: true });
 const proj = execFileSync('sh', [path.join(here, 'demo-home.sh'), demo], { env, encoding: 'utf8' }).trim().split('\n').at(-1);
 
 const png = async (file, target) => {
-  await sharp(file).png({ palette: true, quality: 90, effort: 10 }).toFile(target);
+  // No dithering: it lightens a band of the dark background.
+  await sharp(file).png({ palette: true, quality: 90, effort: 10, dither: 0 }).toFile(target);
   fs.rmSync(file);
   console.log(`wrote ${path.relative(process.cwd(), target)} (${Math.round(fs.statSync(target).size / 1024)} KB)`);
 };

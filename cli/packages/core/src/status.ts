@@ -1,6 +1,6 @@
 // `agentry status`: what a Claude Code session in a folder loads (skills, MCP servers, hooks, plugins), where each comes
-// from and what it costs. Costs are measured only where they can be read offline: a skill's description. MCP tool lists
-// and hook output are reported as not measured (null), never guessed.
+// from and what it costs. Costs are measured only where they can be read offline: a skill's description. An MCP
+// server shows what `agentry mcp cost` last measured; without that, and for hook output, it is null, never guessed.
 
 import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
@@ -12,6 +12,7 @@ import { createHooksReader } from "./inventory/hooks.js";
 import { createMcpReader } from "./inventory/mcp.js";
 import { createPluginsReader } from "./inventory/plugins.js";
 import { createSkillsReader } from "./inventory/skills.js";
+import { createMcpCostStore, type SavedMcpCost } from "./mcp-cost-store.js";
 import { messages } from "./messages.js";
 import type { Paths } from "./paths.js";
 import type {
@@ -26,7 +27,7 @@ import type {
   SkippedSkills,
 } from "./types.js";
 
-const NOT_MEASURED = ["MCP tool lists", "hook output"];
+const MCP_TOOLS = "MCP tool lists";
 
 const clip = (text: string): string =>
   text.length > 110 ? `${text.slice(0, 107)}...` : text;
@@ -53,7 +54,13 @@ export interface StatusData {
   copilot: CopilotStatus | null;
   errors: ReadError[];
   hooks: { items: (HookItem & { tokens: null })[]; disableAllHooks: boolean };
-  mcp: { servers: (McpServerItem & { tokens: null })[] };
+  /** `cost` is the last `agentry mcp cost` result; `tokens` is its at-start number, null when there is none. */
+  mcp: {
+    servers: (McpServerItem & {
+      cost?: SavedMcpCost;
+      tokens: number | null;
+    })[];
+  };
   plugins: {
     items: (PluginItem & { skillTokens: number })[];
     marketplaces: MarketplaceItem[];
@@ -124,6 +131,21 @@ export const createStatus = (
       ...(copilotResult.present ? copilotResult.errors : []),
     ]);
 
+    const costFor = createMcpCostStore(paths).load();
+    const servers = mcpResult.servers.map((server) => {
+      const cost = costFor(server, mcpResult.sourceOf(server).raw.alwaysLoad);
+      return {
+        ...server,
+        tokens: cost?.atStart ?? null,
+        ...(cost && { cost }),
+      };
+    });
+    const loaded = servers.filter(
+      (server) => server.state === "active" && server.loadsIn.includes("cli")
+    );
+    const allMeasured =
+      loaded.length > 0 && loaded.every(({ cost }) => cost && !cost.stale);
+
     return {
       version: 1,
       project: {
@@ -134,10 +156,7 @@ export const createStatus = (
       },
       skills: { items: skillResult.skills, skipped: skillResult.skipped },
       mcp: {
-        servers: mcpResult.servers.map((server) => ({
-          ...server,
-          tokens: null,
-        })),
+        servers,
       },
       hooks: {
         items: hookResult.hooks.map((hook) => ({ ...hook, tokens: null })),
@@ -147,7 +166,7 @@ export const createStatus = (
       tokens: {
         measured: skillTokens,
         unit: "estimated tokens (characters / 4) of skill descriptions",
-        notMeasured: NOT_MEASURED,
+        notMeasured: [...(allMeasured ? [] : [MCP_TOOLS]), "hook output"],
       },
       errors,
       copilot: copilotResult.present
@@ -200,7 +219,9 @@ export const createStatus = (
       );
     }
 
-    out(`\nMCP servers: ${mcp.servers.length} (tool lists not measured)`);
+    out(
+      `\nMCP servers: ${mcp.servers.length}${tokens.notMeasured.includes(MCP_TOOLS) ? " (measure their tool lists with agentry mcp cost)" : ""}`
+    );
     for (const server of mcp.servers) {
       const target =
         server.url ?? [server.command, ...(server.args ?? [])].join(" ");
@@ -208,6 +229,12 @@ export const createStatus = (
         `  ${server.name}  [${server.scope}, ${server.state}]  ${server.transport}  ${target}`
       );
       out(`    ${tilde(server.source)}`);
+      if (server.cost) {
+        const { tools, atStart, upfront, measuredAt, stale } = server.cost;
+        out(
+          `    ~${atStart} tokens at start, ~${upfront} if loaded upfront, ${tools} ${tools === 1 ? "tool" : "tools"} (measured ${measuredAt.slice(0, 10)}${stale ? "; the config changed since" : ""})`
+        );
+      }
     }
 
     out(

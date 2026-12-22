@@ -17,6 +17,7 @@ import { createFix } from "@agentry/core/fix";
 import { createFixUndo } from "@agentry/core/fix-undo";
 import type { HookAction } from "@agentry/core/hook-toggle";
 import { createHookToggle } from "@agentry/core/hook-toggle";
+import { createMcpCost } from "@agentry/core/mcp-cost";
 import { createMcpEdit } from "@agentry/core/mcp-edit";
 import { createMcpToggle } from "@agentry/core/mcp-toggle";
 import { createPaths } from "@agentry/core/paths";
@@ -75,6 +76,10 @@ Commands:
   mcp remove <name> [--dry-run] [--yes]
                                       Delete a user, local or project (.mcp.json) server for good, or a parked copy.
   mcp list-parked                     List the parked servers (names and masked summaries only)
+  mcp cost [name] [--dry-run] [--yes] [--json]
+                                      Estimate what each MCP server loaded here adds to a session: at start, and if all
+                                      its tools load upfront. Starts or contacts them (after asking) to read their tool
+                                      lists and calls no tool. status shows the saved result. --json needs --yes
   mcp add <name> (--command C [--arg=A]... [--env K=V]... | --url U [--header K:V]...) [--scope user|project] [--dry-run] [--yes]
                                       Add a server: user scope runs claude mcp add-json, project scope edits .mcp.json.
                                       Never overwrites a name; secrets masked in the preview. Write --arg=-y with = when
@@ -193,6 +198,7 @@ Examples:
   agentry plugin uninstall demo --yes
   agentry shelf promote my-skill --dry-run
   agentry shelf demote my-skill
+  agentry mcp cost --dry-run
   agentry mcp disable context7 --dry-run
   agentry mcp enable context7 --yes
   agentry mcp add files --command npx --arg=-y --arg @scope/files-server --env FILES_TOKEN=abc --dry-run
@@ -552,6 +558,19 @@ const runMcp = (rest: string[], values: Values): number | Promise<number> => {
         })
       : run();
   }
+  if (action === "cost" && rest.length <= 2) {
+    if (values.json && !values.yes) {
+      return usageError(
+        "mcp cost --json starts the servers, so it needs --yes"
+      );
+    }
+    return createMcpCost(createPaths()).run({
+      name,
+      yes: values.yes,
+      dryRun: values["dry-run"],
+      json: values.json,
+    });
+  }
   if (action === "list-parked" && rest.length === 1) {
     const parked = createMcpToggle(createPaths()).listParked();
     // biome-ignore lint/suspicious/useIterableCallbackReturn: the callback is a side effect and its return value is unused by forEach
@@ -570,7 +589,7 @@ const runMcp = (rest: string[], values: Values): number | Promise<number> => {
     values.json
   ) {
     return usageError(
-      "Usage: agentry mcp disable|enable|remove <name> [--dry-run] [--yes] | agentry mcp add <name> (--command C | --url U) ... | agentry mcp set <name> [--env K=V] ... | agentry mcp list-parked"
+      "Usage: agentry mcp disable|enable|remove <name> [--dry-run] [--yes] | agentry mcp add <name> (--command C | --url U) ... | agentry mcp set <name> [--env K=V] ... | agentry mcp list-parked | agentry mcp cost [name] [--dry-run] [--yes] [--json]"
     );
   }
   const paths = createPaths();

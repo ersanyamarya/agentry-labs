@@ -127,7 +127,11 @@ export const filterCounts = (rows: SkillRow[]) => ({
 });
 
 export interface GroupSummary {
+  // How many of its skills load in this scope; for this project that includes the ones loaded for all projects.
+  active: number;
   count: number;
+  // How many of the active ones load only because they are on for all projects.
+  elsewhere: number;
   name: string;
   // On in the scope the switch acts on, for every skill in the group.
   on: boolean;
@@ -145,9 +149,17 @@ export const groupSummaries = (
   }
   return [...byName.entries()]
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([name, items]) => ({
-      name,
-      count: items.length,
-      on: items.every((row) => isOn(row, scope)),
-    }));
+    .map(([name, items]) => {
+      const own = items.filter((row) => isOn(row, scope)).length;
+      const active = items.filter(
+        (row) => isOn(row, scope) || isOn(row, "global")
+      ).length;
+      return {
+        name,
+        count: items.length,
+        active,
+        elsewhere: active - own,
+        on: own === items.length,
+      };
+    });
 };

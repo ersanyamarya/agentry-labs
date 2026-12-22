@@ -95,6 +95,11 @@ const MOVE_LABELS: Record<Move, string> = {
 const tokensText = (tokens: number | null) =>
   tokens === null ? t.tokensNotMeasured : t.tokens(tokens);
 
+// Partly on (a bundle with some skills loaded, or a skill loaded here only through all projects): amber with
+// the thumb half way, so it reads as neither on nor off.
+const PARTIAL_SWITCH =
+  "data-[state=unchecked]:bg-project dark:data-[state=unchecked]:bg-project [&_[data-slot=switch-thumb]]:translate-x-[7px]!";
+
 export const SkillsScreen = () => {
   const { data, dir } = useAppData();
   const { scope } = useScope();
@@ -393,15 +398,25 @@ export const SkillsScreen = () => {
             header: t.columns.on,
             className: "w-14",
             sortValue: (row) => (isOn(row, scope) ? 1 : 0),
-            cell: (row) => (
-              <Switch
-                aria-label={t.turnAria(row.name, isOn(row, scope))}
-                checked={isOn(row, scope)}
-                disabled={row.kind !== "shelf"}
-                onCheckedChange={() => flip(row)}
-                onClick={(event) => event.stopPropagation()}
-              />
-            ),
+            cell: (row) => {
+              const on = isOn(row, scope);
+              const elsewhere = !on && isOn(row, "global");
+              return (
+                <Switch
+                  aria-label={
+                    elsewhere
+                      ? `${t.turnAria(row.name, on)}, ${t.scope.global}`
+                      : t.turnAria(row.name, on)
+                  }
+                  checked={on}
+                  className={elsewhere ? PARTIAL_SWITCH : undefined}
+                  disabled={row.kind !== "shelf"}
+                  onCheckedChange={() => flip(row)}
+                  onClick={(event) => event.stopPropagation()}
+                  title={elsewhere ? t.scope.global : undefined}
+                />
+              );
+            },
           },
           {
             header: t.columns.name,
@@ -490,32 +505,52 @@ export const SkillsScreen = () => {
                 <span className="text-muted-foreground text-xs tracking-[0.06em] uppercase">
                   {t.groups}
                 </span>
-                {groups.map((item) => (
-                  <span
-                    className={`flex h-11 items-center gap-2.5 rounded-lg border px-3 ${filter === `group:${item.name}` ? "bg-selected" : ""}`}
-                    key={item.name}
-                  >
-                    <button
-                      className="font-mono text-sm"
-                      onClick={() =>
-                        setFilter(
-                          filter === `group:${item.name}`
-                            ? "all"
-                            : `group:${item.name}`
-                        )
-                      }
-                      type="button"
+                {groups.map((item) => {
+                  const partial =
+                    !item.on && item.active > 0
+                      ? t.groupPartial(item.count, item.active, item.elsewhere)
+                      : undefined;
+                  return (
+                    <span
+                      className={`flex h-11 items-center gap-2.5 rounded-lg border px-3 ${filter === `group:${item.name}` ? "bg-selected" : ""}`}
+                      key={item.name}
+                      title={partial}
                     >
-                      {item.name}{" "}
-                      <span className="text-muted-text">{item.count}</span>
-                    </button>
-                    <Switch
-                      aria-label={t.turnGroupAria(item.name, item.on)}
-                      checked={item.on}
-                      onCheckedChange={(on) => groupFlip(item.name, on)}
-                    />
-                  </span>
-                ))}
+                      <button
+                        className="font-mono text-sm"
+                        onClick={() =>
+                          setFilter(
+                            filter === `group:${item.name}`
+                              ? "all"
+                              : `group:${item.name}`
+                          )
+                        }
+                        type="button"
+                      >
+                        {item.name}{" "}
+                        <span
+                          className={
+                            partial ? "text-project" : "text-muted-text"
+                          }
+                        >
+                          {partial
+                            ? `${item.active}/${item.count}`
+                            : item.count}
+                        </span>
+                      </button>
+                      <Switch
+                        aria-label={
+                          partial
+                            ? `${t.turnGroupAria(item.name, item.on)}, ${partial}`
+                            : t.turnGroupAria(item.name, item.on)
+                        }
+                        checked={item.on}
+                        className={partial ? PARTIAL_SWITCH : undefined}
+                        onCheckedChange={(on) => groupFlip(item.name, on)}
+                      />
+                    </span>
+                  );
+                })}
               </fieldset>
             ) : null}
             {checkedRows.length > 0 ? (

@@ -59,9 +59,17 @@ type AddServer = (
   root?: string
 ) => void;
 
+/** A server's config as written, secrets included: for starting it, never for printing. */
+export interface McpSource {
+  raw: McpServerRaw;
+  /** The plugin's folder, for a plugin server. */
+  root?: string;
+}
+
 export interface McpResult {
   errors: ReadError[];
   servers: McpServerItem[];
+  sourceOf: (server: McpServerItem) => McpSource;
 }
 
 type McpPaths = Pick<
@@ -124,6 +132,7 @@ export const createMcpReader = (
 
     const servers: McpServerItem[] = [];
     const endpoints = new WeakMap<McpServerItem, string>();
+    const sources = new WeakMap<McpServerItem, McpSource>();
     const add: AddServer = (name, raw, meta, root) => {
       if (!isObject(raw)) {
         errors.push({
@@ -169,6 +178,7 @@ export const createMcpReader = (
           ? `url:${raw.url}`
           : JSON.stringify([command, ...args])
       );
+      sources.set(server, { raw, root });
       servers.push(server);
     };
 
@@ -302,7 +312,11 @@ export const createMcpReader = (
     if (platform === "darwin") {
       readDesktop(paths.desktopDir, errors, add);
     }
-    return { servers, errors };
+    return {
+      servers,
+      errors,
+      sourceOf: (server) => sources.get(server) ?? { raw: {} },
+    };
   };
 
   return { read };

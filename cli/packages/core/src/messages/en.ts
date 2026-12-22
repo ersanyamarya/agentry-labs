@@ -114,6 +114,9 @@ const web = {
       `${currentlyOn ? "Unload" : "Load"} ${name}`,
     turnGroupAria: (name: string, currentlyOn: boolean) =>
       `${currentlyOn ? "Unload" : "Load"} ${bundle} ${name}`,
+    // A bundle whose switch is off although some of its skills load here.
+    groupPartial: (count: number, active: number, elsewhere: number) =>
+      `${active} of ${count} ${loaded}${elsewhere > 0 ? ` (${elsewhere} for ${allProjects})` : ""}`,
     detailsLabel: "Skill details",
     selectOne: "a skill",
     emptyNone: "No skills yet. Add one from the catalog.",
@@ -809,7 +812,6 @@ export const en = {
         `${isUrl ? "url" : "command"}: ${target}`,
       env: (key: string, value: string) => `env ${key}=${value}`,
       header: (key: string, value: string) => `header ${key}: ${value}`,
-      tokens: "tokens: not measured (tool lists)",
       toggleUser: `space turns it ${off} (removes it from ${allProjects}, config saved), s edits env and args; undo with agentry fix --undo`,
       toggleOther: `space turns it ${off} for ${thisProject} only (disabledMcpServers in ~/.claude.json); space again turns it ${on}`,
       notManaged: "not managed here",
@@ -1323,6 +1325,18 @@ export const en = {
       describeSet: (name: string, parts: string) =>
         `Edit user MCP server ${name}: ${parts}`,
       updated: (name: string) => `${name} is updated. ${appliesNewSessions}`,
+    },
+    mcpCost: {
+      atStart: "At start",
+      upfront: "If loaded upfront",
+      measured: "Measured",
+      tokens: (n: number) => `~${n} tokens`,
+      when: (date: string, tools: number, stale: boolean) =>
+        `${date}, ${tools} ${tools === 1 ? "tool" : "tools"}${stale ? "; the config changed since, run agentry mcp cost" : ""}`,
+      // The terminal UI's one line, so a short details pane still shows both numbers.
+      line: (atStart: number, upfront: number, date: string, stale: boolean) =>
+        `cost: ~${atStart} tokens at start, ~${upfront} if loaded upfront (${stale ? "config changed since " : ""}${date})`,
+      none: "not measured; run agentry mcp cost",
     },
     mcpToggle: {
       managedBy: {

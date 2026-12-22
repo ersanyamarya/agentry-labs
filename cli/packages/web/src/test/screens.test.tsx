@@ -79,6 +79,18 @@ describe("MCP", () => {
     ).toBe(true);
   });
 
+  test("a measured server shows its cost and date; another says how to measure it", async () => {
+    mount(<McpScreen />);
+    await userEvent.click(await inTable().findByText("demo"));
+    expect(inTable().getByText("~711")).toBeTruthy();
+    expect(screen.getByText("~3030 tokens")).toBeTruthy();
+    expect(
+      screen.getByText(/2026-12-22, 3 tools; the config changed/)
+    ).toBeTruthy();
+    await userEvent.click(inTable().getByText("projsrv"));
+    expect(screen.getByText(/not measured; run agentry mcp cost/)).toBeTruthy();
+  });
+
   test("remove previews first", async () => {
     mount(<McpScreen />);
     await inTable().findByText("demo");

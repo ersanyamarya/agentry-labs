@@ -9,7 +9,7 @@ version and is listed in `CHANGELOG.md`. Anything not listed here can change in 
 The commands, subcommands and flags shown by `agentry --help` keep their names and meaning: `status`, `doctor`,
 `scan` (with `--depth`, `--only-problems`, `--no-cache`, `--fix`, `--find-skill`, `--remove-skill`, `--global`,
 `--no-backup`), `fix` and `fix --undo [--list] [--force]`, `plugin enable|disable|install|uninstall`,
-`mcp disable|enable|remove|add|set|list-parked`, `hook list|disable|enable|remove`, `sync [--quiet]`,
+`mcp disable|enable|remove|add|set|cost|list-parked`, `hook list|disable|enable|remove`, `sync [--quiet]`,
 `shelf list|status|on|off|shelve|unshelve|promote|demote|remove`, `backups list|restore|delete|prune`,
 `catalog refresh|list|add|update|remove`, `agents list`, `rules list|remove`, `tui`, `ui [--port] [--no-open]`,
 `help`, `--help` and `--version`. The shared flags `--json`, `--dry-run`, `--yes` (`-y`), `--scope`, `--project`,
@@ -54,7 +54,9 @@ The rules for these five documents:
   `action`s (`share`, `unshare`, `refresh`, `leave`, `skipped`, `failed` today) and `kind`s. Treat an unknown value as
   "other". Doctor finding `id`s can be added or retired in a minor release.
 - Not covered: message and `fix` text, the `state` text in `shelf status` groups (for example `on (this project)`),
-  token numbers, ordering of list items, and fields not listed above. `null` means "not measured" for `tokens`.
+  token numbers, ordering of list items, and fields not listed above. `null` means "not measured" for `tokens`. An MCP server
+  measured with `mcp cost` has its at-start number there, plus a `cost` object. The JSON of `mcp cost` has no
+  guarantee yet.
 - Secrets in `env` and `headers` stay masked in every JSON output.
 
 The JSON of `hook list`, `backups list`, `catalog list`, `agents list`, `rules list` and `scan --find-skill` has no

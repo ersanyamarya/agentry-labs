@@ -36,6 +36,16 @@ const mcpScope = z.enum([
 export const mcpServerSchema = z.object({
   args: z.array(z.string()).optional(),
   command: z.string().optional(),
+  // The last `agentry mcp cost` result; absent when the server was never measured.
+  cost: z
+    .object({
+      atStart: z.number(),
+      measuredAt: z.string(),
+      stale: z.boolean(),
+      tools: z.number(),
+      upfront: z.number(),
+    })
+    .optional(),
   env: z.record(z.string(), z.string()).optional(),
   headers: z.record(z.string(), z.string()).optional(),
   loadsIn: z.array(z.string()),

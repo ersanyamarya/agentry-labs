@@ -29,8 +29,10 @@ import { Textarea } from "./ui/textarea.js";
 
 const m = messages();
 const t = m.web.mcp;
+const c = m.core.mcpCost;
 
 interface McpRow {
+  cost?: LoadData["status"]["mcp"]["servers"][number]["cost"];
   detail: string;
   env: [string, string][];
   id: string;
@@ -57,6 +59,7 @@ export const mcpRows = (load: LoadData): McpRow[] => [
       server.url ??
       [server.command, ...(server.args ?? [])].filter(Boolean).join(" "),
     env: Object.entries(server.env ?? {}),
+    cost: server.cost,
     source: server.source,
     parked: false,
     userScope: server.scope === "user",
@@ -277,6 +280,16 @@ export const McpScreen = () => {
             ),
           },
           {
+            header: m.web.common.cost,
+            className: "w-24",
+            sortValue: (item) => item.cost?.atStart ?? -1,
+            cell: (item) => (
+              <span className="text-muted-text font-mono text-xs">
+                {item.cost ? `~${item.cost.atStart}` : "-"}
+              </span>
+            ),
+          },
+          {
             header: m.web.common.scope,
             className: "w-28",
             sortValue: (item) => item.scope,
@@ -338,6 +351,20 @@ export const McpScreen = () => {
                     </span>
                   ),
                 ],
+                ...(row.cost
+                  ? ([
+                      [c.atStart, c.tokens(row.cost.atStart)],
+                      [c.upfront, c.tokens(row.cost.upfront)],
+                      [
+                        c.measured,
+                        c.when(
+                          row.cost.measuredAt.slice(0, 10),
+                          row.cost.tools,
+                          row.cost.stale
+                        ),
+                      ],
+                    ] as [string, string][])
+                  : ([[m.web.common.cost, c.none]] as [string, string][])),
                 [
                   t.source,
                   <span className="font-mono text-xs" key="s">

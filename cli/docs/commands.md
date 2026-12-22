@@ -49,6 +49,7 @@ agentry shelf list             # library bundles, their token cost and whether e
 agentry shelf on video         # also: off <bundle>, off --all, shelve, unshelve; --global for all projects, --dry-run to preview
 agentry mcp disable context7   # park a user-scope MCP server (also: enable, list-parked; --dry-run, --yes); undo with agentry fix --undo
 agentry mcp disable plugin:context-mode:context-mode   # plugin, project (.mcp.json) and local servers: off for this project only (disabledMcpServers)
+agentry mcp cost               # tokens each MCP server loaded here adds: at start, and if loaded upfront ([name], --dry-run, --yes, --json with --yes)
 agentry mcp add files --command npx --arg=-y --arg @scope/files --env FILES_TOKEN=abc   # add a server (--url U --header K:V for http; --scope user|project; --dry-run, --yes)
 agentry mcp set files --env FILES_TOKEN=new   # change env/args of a user server (--unset-env K, --arg=A replaces args); backed up, undoable
 agentry hook list              # every hook with an 8-hex id; then: hook disable|enable|remove <id> [--scope S] [--dry-run] [--yes]
@@ -63,6 +64,16 @@ agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 ```
 
 `agentry --help` loads no UI code. Run tests with `npm test`.
+
+### What an MCP server costs
+
+`mcp cost` has to start (or, over HTTP, contact) a server to read its tool list, so it shows what it will run with secrets masked and asks first. It calls no tool, and it never starts a server that is off, shadowed or not yet approved in this project.
+
+- **At start:** tool names plus the server's instructions. Claude Code loads these in every session and fetches full definitions when it needs them. A server or tool marked `alwaysLoad`, or `ENABLE_TOOL_SEARCH=false`, counts in full here.
+- **If loaded upfront:** every full definition plus the instructions. An agent that does not defer MCP tools pays this.
+- **Estimates:** about four characters per token, with descriptions and instructions cut at 4,096 characters, as Claude Code does.
+- **Saved:** the last result is kept in `~/.claude/cache/agentry/mcp-cost.json` (counts, dates and a hash; no config). `status` and both UIs show it with its date, and say when the config changed since. They never start a server.
+- **Not measured:** SSE and WebSocket servers, a server behind a login or a `headersHelper`, one whose `${VAR}` is not set, and one that does not answer in 15 seconds. Each is listed with its reason.
 
 ## Every agent: one action, all agents
 

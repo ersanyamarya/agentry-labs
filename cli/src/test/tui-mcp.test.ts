@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { createMcpCost } from "@agentry/core/mcp-cost";
+import { createPaths } from "@agentry/core/paths";
 import { afterEach, beforeEach, describe, test } from "vitest";
 import { createUi, KEYS } from "../../packages/tui/src/test/helpers/tui.js";
 import { installFakeClaude } from "./helpers/fake-claude.js";
@@ -40,6 +42,34 @@ afterEach(() => {
 const servers = () =>
   JSON.parse(readFileSync(join(ui.fx.configDir, ".claude.json"), "utf8"))
     .mcpServers;
+
+describe("MCP tab: cost", () => {
+  test("a server never measured says so; a measured one shows both numbers", async () => {
+    await ui.moveTo(/^>[●○◐ ]\s*userdemo/);
+    await ui.until(/not measured; run agentry mcp cost/);
+    const cost = createMcpCost(
+      createPaths({
+        env: { AGENTRY_HOME: ui.fx.home, CLAUDE_CONFIG_DIR: ui.fx.configDir },
+      }),
+      {
+        out: () => undefined,
+        now: () => new Date("2026-12-22T10:00:00Z"),
+        probe: () =>
+          Promise.resolve({
+            ok: true,
+            instructions: "x".repeat(2000),
+            tools: [],
+          }),
+      }
+    );
+    await cost.run({ path: ui.fx.repo, name: "userdemo", yes: true });
+    await ui.press("r");
+    await ui.until(/userdemo.*~500/);
+    await ui.until(
+      /cost: ~500 tokens at start, ~500 if loaded upfront \(2026-12-22\)/
+    );
+  });
+});
 
 describe("MCP tab: park and add back user-scope servers", () => {
   test("space previews with secrets masked; n cancels and runs nothing", async () => {
