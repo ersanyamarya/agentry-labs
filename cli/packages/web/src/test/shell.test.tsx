@@ -106,9 +106,7 @@ describe("the sidebar", () => {
     await userEvent.keyboard("?");
     const box = await screen.findByRole("dialog");
     expect(
-      within(box).getByText(
-        "move: all projects, this project only, or your library"
-      )
+      within(box).getByText("move: all projects, app only, or your library")
     ).toBeTruthy();
     expect(
       within(box).getByText(
@@ -129,9 +127,15 @@ describe("the sidebar", () => {
     expect(within(box).queryByText(/mark a row/)).toBeNull();
   });
 
+  test("the top bar names the project, with its folder on hover", async () => {
+    await mount();
+    const name = await screen.findByTitle("agentry was started in /work/app");
+    expect(name.textContent).toContain("app");
+  });
+
   test("the scope switcher starts on This project and switches to All projects", async () => {
     await mount();
-    const project = await screen.findByRole("radio", { name: "This project" });
+    const project = await screen.findByRole("radio", { name: "app" });
     expect(project.getAttribute("aria-checked")).toBe("true");
     await userEvent.click(screen.getByRole("radio", { name: "All projects" }));
     expect(

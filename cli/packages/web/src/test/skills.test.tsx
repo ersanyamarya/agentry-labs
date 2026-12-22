@@ -269,13 +269,13 @@ describe("the Skills screen", () => {
       })
     ).toBeTruthy();
     expect(
-      within(box).getByRole("button", { name: /Move to this project only/ })
+      within(box).getByRole("button", { name: /Move to app only/ })
     ).toBeTruthy();
     expect(
       within(box).queryByRole("button", { name: /all projects/ })
     ).toBeNull();
     await userEvent.click(
-      within(box).getByRole("button", { name: /Move to this project only/ })
+      within(box).getByRole("button", { name: /Move to app only/ })
     );
     await waitFor(() =>
       expect(mockClient.skills.demoteSkill).toHaveBeenCalledWith({

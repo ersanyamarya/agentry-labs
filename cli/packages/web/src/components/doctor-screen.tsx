@@ -5,9 +5,10 @@ import { messages } from "@agentry/core/messages";
 import { UndoIcon } from "lucide-react";
 import type { LoadData } from "../contract/index.js";
 import { useShortcuts } from "../hooks/use-shortcuts.js";
-import { useAppData } from "../lib/app-data.js";
+import { useAppData, useProject } from "../lib/app-data.js";
 import { whileLoading } from "../lib/format.js";
 import { client } from "../lib/orpc.js";
+import { AgentsLine } from "./app-header.js";
 import { Pill, type Tone } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
 import { Button } from "./ui/button.js";
@@ -32,6 +33,7 @@ const STAT_COLOUR = {
 
 export const DoctorScreen = () => {
   const { data, dir, loading } = useAppData();
+  const { named } = useProject();
   const flow = usePreviewFlow();
   const findings = data?.doctor.findings ?? [];
   const summary = data?.doctor.summary ?? { error: 0, warning: 0, info: 0 };
@@ -53,14 +55,16 @@ export const DoctorScreen = () => {
   useShortcuts({ u: undo });
 
   return (
-    <section className="flex flex-col gap-5 px-4 py-6 md:px-8">
+    <section className="app:min-h-0 app:flex-1 app:pt-4 app:pb-0 flex flex-col gap-5 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-semibold tracking-tight">{t.heading}</h1>
           <p className="text-muted-text text-sm">
             {whileLoading(
               loading,
-              findings.length === 0 ? t.noProblems : t.findings(findings.length)
+              findings.length === 0
+                ? t.noProblems
+                : named(t.findings(findings.length))
             )}
           </p>
         </div>
@@ -83,7 +87,12 @@ export const DoctorScreen = () => {
           </div>
         ))}
       </dl>
-      <ul className="flex flex-col">
+      {data?.otherAgents.length ? (
+        <p className="flex flex-wrap gap-x-6">
+          <AgentsLine agents={data.otherAgents} />
+        </p>
+      ) : null}
+      <ul className="app:min-h-0 app:flex-1 app:overflow-y-auto app:pb-4 flex flex-col">
         {findings.map((finding) => (
           <li
             className="border-row-border flex flex-col gap-3 border-t py-5"

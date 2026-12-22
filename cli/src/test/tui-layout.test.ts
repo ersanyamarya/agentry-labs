@@ -61,7 +61,7 @@ test("sections are bold headers with no rule and a blank line between them", () 
 
 test("scope badges tag the rows", async () => {
   assert.match(ui.frame()!, /^Skills for all projects\s*$/m);
-  assert.match(ui.frame()!, /^Skills for this project only\s*$/m);
+  assert.match(ui.frame()!, /^Skills for repo only\s*$/m);
   assert.doesNotMatch(ui.frame()!, /notes\s+personal/);
   await ui.press("1");
   await ui.until(/demo:\*\s+1 skill/);
@@ -70,16 +70,13 @@ test("scope badges tag the rows", async () => {
 });
 
 test("the footer lists only the keys of the current tab", async () => {
-  assert.match(
-    ui.frame()!,
-    /space this project {3}g all projects {3}enter expand/
-  );
+  assert.match(ui.frame()!, /space repo {3}g all projects {3}enter expand/);
   await ui.press("2");
   await ui.until(/e (open file|edit)/);
   assert.doesNotMatch(ui.frame()!, /s shelve/);
   await ui.press("7");
   await ui.until(/enter preview {3}u undo {3}e edit/);
-  assert.doesNotMatch(ui.frame()!, /space this project/);
+  assert.doesNotMatch(ui.frame()!, /space repo/);
 });
 
 test("a skill's details show its description (stacked, the title has the name)", async () => {
@@ -172,7 +169,7 @@ test("when the footer is short of room, `tab sidebar` goes first and `? help` st
 
 test("Skills: This project and All projects hold only a mark, the token total closes the list, and there is no colour legend", () => {
   const frame = stripAnsi(ui.frame()!);
-  assert.match(frame, /Library\s+Skills\s+Cost\s+This project\s+All projects/);
+  assert.match(frame, /Library\s+Skills\s+Cost\s+repo\s+All projects/);
   assert.match(frame, /▸ audit\s+1 skill\s+~\d+\s+○\s+○/);
   assert.doesNotMatch(frame, /\bon\b.*\boff\b.*\bpartial\b/);
   assert.match(frame, /Skills total \(every session\)\s+~\d+\s*$/m);

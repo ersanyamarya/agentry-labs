@@ -24,13 +24,13 @@ describe("move skills between project and global scope", () => {
     await ui.press("m");
     await ui.until(/Where should notes go\?/);
     assert.match(ui.frame()!, /> Unload and keep in your library/);
-    assert.match(ui.frame()!, /Move to this project only/);
+    assert.match(ui.frame()!, /Move to repo only/);
     assert.doesNotMatch(ui.frame()!, /Move to all projects/);
     await ui.press(KEYS.down, KEYS.enter);
     await ui.until(/would demote notes/);
     assert.ok(existsSync(globalNotes()), "a preview moves nothing");
     await ui.press("y");
-    await ui.until(/notes now lives in this project's \.claude\/skills only/);
+    await ui.until(/notes now lives in repo's \.claude\/skills only/);
     assert.ok(!existsSync(globalNotes()));
     assert.ok(existsSync(join(projectNotes(), "SKILL.md")));
   });
@@ -42,7 +42,7 @@ describe("move skills between project and global scope", () => {
     await ui.until(/Where should proj go\?/);
     assert.match(ui.frame()!, /> Unload and keep in your library/);
     assert.match(ui.frame()!, /Move to all projects/);
-    assert.doesNotMatch(ui.frame()!, /Move to this project only/);
+    assert.doesNotMatch(ui.frame()!, /Move to repo only/);
     await ui.press(KEYS.down, KEYS.enter);
     await ui.until(/would promote proj/);
     await ui.press("n");

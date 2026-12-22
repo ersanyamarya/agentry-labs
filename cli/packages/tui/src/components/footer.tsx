@@ -4,6 +4,7 @@
 
 import { messages } from "@agentry/core/messages";
 import { Box } from "ink";
+import { useNamed } from "../theme.js";
 import type { KeyHint } from "../types.js";
 import { Text } from "./text.js";
 
@@ -60,7 +61,11 @@ export const Footer = ({
   keys: KeyHint[];
   cols?: number;
 }) => {
-  const { left, right } = footerKeys(keys, cols);
+  const named = useNamed();
+  const { left, right } = footerKeys(
+    keys.map(([key, text, short]) => [key, named(short ?? text)]),
+    cols
+  );
   return (
     <Box justifyContent="space-between" width={cols}>
       <Keys pairs={left} />

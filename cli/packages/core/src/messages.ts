@@ -8,3 +8,10 @@ export type Messages = typeof en;
 export const locales = { en } satisfies Record<string, Messages>;
 export type Locale = keyof typeof locales;
 export const messages = (locale: Locale = "en"): Messages => locales[locale];
+
+// The name to show for the folder agentry works in: its last part. A root folder has none, so the words stay.
+export const projectName = (dir: string) =>
+  dir.split(/[/\\]/).filter(Boolean).at(-1) ?? en.terms.thisProject;
+// Text that says "this project", with the project's name instead: "Loaded in this project" -> "Loaded in acme-api".
+export const withProject = (text: string, name: string) =>
+  text.replace(new RegExp(en.terms.thisProject, "gi"), () => name);

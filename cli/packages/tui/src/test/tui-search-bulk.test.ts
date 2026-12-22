@@ -147,9 +147,9 @@ describe("* marks and bulk actions", () => {
     await ui.ready();
     await ui.moveTo(/^>.* video/);
     await ui.press("*", KEYS.down, "*", KEYS.space);
-    await ui.until(/Load for this project: 2 of 2 \(preview\)/);
+    await ui.until(/Load for repo: 2 of 2 \(preview\)/);
     await ui.press("y");
-    await ui.until(/Loaded for this project \(2 items\)/);
+    await ui.until(/Loaded for repo \(2 items\)/);
     assert.ok(
       existsSync(join(ui.fx.repo, ".claude/skills/review")) ||
         existsSync(join(ui.fx.repo, ".claude/skills/trim"))
@@ -215,7 +215,7 @@ describe("token total", () => {
     const frame = stripAnsi(ui.frame()!);
     assert.match(frame, /total: ~\d+ tokens/);
     assert.match(frame, /in all projects: ~\d+/);
-    assert.match(frame, /in this project: ~\d+/);
+    assert.match(frame, /in repo: ~\d+/);
     assert.match(frame, /from plugins: ~\d+/);
   });
 });

@@ -86,7 +86,7 @@ Claude's user-level config stays the source of truth. Copilot and OpenCode are d
 - **Refusals are notes:** a step an agent refuses is printed as "Copilot: skipped mcp/foo: <why>" and the Claude change still exits `0`. Exit `1` means a write failed.
 - **Ownership:** agentry only changes or removes copies it recorded in `copilot-shares.json` or `opencode-shares.json` that still match. Items written by hand (state `other`), items setup manages, and copies edited outside agentry (drift `changed`) are never touched; `agentry sync` lists them.
 - **Undo:** each agent write keeps its own backup set, marked `origin: "reconcile"`. A bare `agentry fix --undo` skips those sets, undoes the newest other set and then syncs the agents, so they stay derived from Claude. `agentry fix --undo --list` marks them "agents"; pass a timestamp to undo one of them directly.
-- **Status and UIs:** `agentry status` and the terminal UI (sidebar) and the web UI (top bar) show one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ"). `agentry status --json` adds `agents` (`name` and `differ` per present agent, `[]` without any) and `copilot.signedIn` and `copilot.shared` as before.
+- **Status and UIs:** `agentry status` and the terminal UI (sidebar) and the web UI (Doctor, and the top bar of a wide window) show one line per present agent ("Copilot: in sync", "OpenCode: 2 items differ"). `agentry status --json` adds `agents` (`name` and `differ` per present agent, `[]` without any) and `copilot.signedIn` and `copilot.shared` as before.
 
 To check what an agent holds, read its status line or run `agentry sync --dry-run`. The OpenCode design and the decision log are in `docs/opencode-support.md` and `docs/decisions.md` (the "one action, every agent" section).
 

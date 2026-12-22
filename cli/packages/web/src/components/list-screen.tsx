@@ -4,7 +4,14 @@
 
 import { messages } from "@agentry/core/messages";
 import { SearchIcon } from "lucide-react";
-import { type ReactNode, type RefObject, useMemo, useState } from "react";
+import {
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { useMediaQuery } from "../hooks/use-media-query.js";
 import { useAppData } from "../lib/app-data.js";
 import { whileLoading } from "../lib/format.js";
@@ -129,21 +136,30 @@ export const ListScreen = <T,>({
           : { header, desc: true }
         : { header, desc: false }
     );
+  // The keys move the selection; keep its row in view. Not on the first selection, which would scroll the page on load.
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const last = useRef(selectedId);
+  useEffect(() => {
+    if (last.current !== undefined && last.current !== selectedId) {
+      listRef.current
+        ?.querySelector('tr[data-state="selected"]')
+        ?.scrollIntoView?.({ block: "nearest" });
+    }
+    last.current = selectedId;
+  }, [selectedId]);
   // Until `load` answers every list would read "0 rows"; say it is loading instead.
   const { loading } = useAppData();
   return (
-    <section className="flex flex-col gap-4 px-4 py-6 md:px-8">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex flex-wrap items-baseline gap-x-3">
+    <section className="app:min-h-0 app:flex-1 app:gap-3 app:pt-4 app:pb-3 flex flex-col gap-4 px-4 py-6 md:px-8">
+      <div className="flex flex-wrap items-center gap-3">
+        <div className="mr-auto flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
           <p className="text-muted-text text-sm">
             {whileLoading(loading, summary)}
           </p>
         </div>
-        {action}
-      </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="border-input bg-card flex min-h-11 max-w-sm flex-1 basis-64 items-center gap-2.5 rounded-lg border px-3">
+        {action ? <div className="app:order-last">{action}</div> : null}
+        <label className="border-input bg-card app:max-w-72 flex min-h-11 max-w-sm flex-1 basis-64 items-center gap-2.5 rounded-lg border px-3">
           <SearchIcon
             aria-hidden="true"
             className="text-muted-foreground size-4"
@@ -178,10 +194,13 @@ export const ListScreen = <T,>({
         </ToggleGroup>
       </div>
       {toolbar}
-      <div className="flex items-start gap-8">
-        <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className="app:min-h-0 app:flex-1 app:items-stretch flex items-start gap-8">
+        <div
+          className="app:min-h-0 app:[&>[data-slot=table-container]]:min-h-0 app:[&>[data-slot=table-container]]:flex-1 app:[&>[data-slot=table-container]]:overflow-y-auto app:[&>[data-slot=table-container]]:overscroll-contain app:[&>[data-slot=table-container]]:[scrollbar-gutter:stable] flex min-w-0 flex-1 flex-col gap-3"
+          ref={listRef}
+        >
           <Table className="table-fixed">
-            <TableHeader>
+            <TableHeader className="bg-background sticky top-0 z-10 shadow-[inset_0_-1px_0_var(--border)]">
               <TableRow className="hover:bg-transparent">
                 {selection ? (
                   <TableHead className="w-10">
@@ -248,7 +267,7 @@ export const ListScreen = <T,>({
                   return (
                     <TableRow
                       aria-selected={id === selectedId}
-                      className="border-row-border data-[state=selected]:bg-selected h-14 cursor-pointer"
+                      className="border-row-border data-[state=selected]:bg-selected h-14 cursor-pointer scroll-mt-11"
                       data-state={id === selectedId ? "selected" : undefined}
                       key={id}
                       onClick={() => {
@@ -282,12 +301,17 @@ export const ListScreen = <T,>({
               )}
             </TableBody>
           </Table>
-          <p className="text-muted-foreground font-mono text-xs">{hint}</p>
+          <p
+            className="app:truncate text-muted-foreground font-mono text-xs"
+            title={hint}
+          >
+            {hint}
+          </p>
         </div>
         {wide ? (
           <aside
             aria-label={detailsLabel}
-            className="sticky top-7 hidden w-[22rem] shrink-0 border-l pl-8 min-[1100px]:block"
+            className="app:static app:overflow-y-auto app:pr-1 sticky top-20 hidden w-[22rem] shrink-0 border-l pl-8 min-[1100px]:block"
           >
             {details}
           </aside>

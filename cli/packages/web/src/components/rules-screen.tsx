@@ -4,7 +4,7 @@ import { messages } from "@agentry/core/messages";
 import { useMemo } from "react";
 import type { LoadData } from "../contract/index.js";
 import { useListState } from "../hooks/use-list-state.js";
-import { useAppData } from "../lib/app-data.js";
+import { useAppData, useProject } from "../lib/app-data.js";
 import { formatBytes, heaviest, maxWeight } from "../lib/format.js";
 import { client } from "../lib/orpc.js";
 import { ActionButton } from "./action-button.js";
@@ -28,6 +28,7 @@ const FILTERS = {
 
 export const RulesScreen = () => {
   const { data, dir } = useAppData();
+  const { named } = useProject();
   const flow = usePreviewFlow();
   const rows = useMemo(
     () => heaviest(data?.rules.items ?? [], (item) => item.tokens),
@@ -186,7 +187,7 @@ export const RulesScreen = () => {
             },
             {
               value: "project",
-              label: m.core.scopeTitle.project,
+              label: named(m.core.scopeTitle.project),
               count: list.counts.project ?? 0,
             },
           ],

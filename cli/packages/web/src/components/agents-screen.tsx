@@ -5,7 +5,7 @@ import { messages } from "@agentry/core/messages";
 import { useMemo } from "react";
 import type { LoadData } from "../contract/index.js";
 import { useListState } from "../hooks/use-list-state.js";
-import { useAppData } from "../lib/app-data.js";
+import { useAppData, useProject } from "../lib/app-data.js";
 import { heaviest, maxWeight } from "../lib/format.js";
 import { DetailsPanel, NoSelection } from "./details-panel.js";
 import { ListScreen } from "./list-screen.js";
@@ -26,6 +26,7 @@ const FILTERS = {
 
 export const AgentsScreen = () => {
   const { data } = useAppData();
+  const { named } = useProject();
   const rows = useMemo(
     () => heaviest(data?.agents.items ?? [], (item) => item.tokens),
     [data]
@@ -143,7 +144,7 @@ export const AgentsScreen = () => {
           },
           {
             value: "project",
-            label: m.core.scopeTitle.project,
+            label: named(m.core.scopeTitle.project),
             count: list.counts.project ?? 0,
           },
         ],

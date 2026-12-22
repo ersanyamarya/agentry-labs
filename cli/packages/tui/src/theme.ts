@@ -3,7 +3,7 @@
 // https://no-color.org) drops the colour props but keeps bold, dim and inverse, and every badge is also a word
 // (on, off, partial, error...), so nothing depends on colour alone.
 
-import { messages } from "@agentry/core/messages";
+import { messages, withProject } from "@agentry/core/messages";
 import type { Severity } from "@agentry/core/types";
 import React from "react";
 import { type Icons, iconsFor } from "./icons.js";
@@ -37,6 +37,15 @@ export const ThemeContext = React.createContext<{
   color: true,
   icons: iconsFor({}),
 });
+
+// The name of the project the UI shows, for texts that say "this project". Cut in the middle: it sits in fixed columns.
+export const ProjectContext = React.createContext<string | undefined>(
+  undefined
+);
+export const useNamed = () => {
+  const name = React.useContext(ProjectContext);
+  return (text: string) => (name ? withProject(text, name) : text);
+};
 
 export const useIcons = () => React.useContext(ThemeContext).icons;
 

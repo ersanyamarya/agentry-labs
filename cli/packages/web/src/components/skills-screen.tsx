@@ -7,7 +7,7 @@ import { PlusIcon } from "lucide-react";
 import { Fragment, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { useShortcuts } from "../hooks/use-shortcuts.js";
-import { useAppData, useReload } from "../lib/app-data.js";
+import { useAppData, useProject, useReload } from "../lib/app-data.js";
 import { heaviest, loadedFirst, maxWeight } from "../lib/format.js";
 import { client, orpc } from "../lib/orpc.js";
 import { useScope } from "../lib/scope.js";
@@ -60,13 +60,15 @@ const SCOPE_BADGE: Record<string, string> = {
 };
 
 const ScopeBadge = ({ row }: { row: SkillRow }) => {
+  const { named } = useProject();
   const label = scopeLabel(row);
   return (
     <Badge
-      className={`rounded-full border-0 font-medium ${SCOPE_BADGE[label]}`}
+      className={`max-w-full rounded-full border-0 font-medium ${SCOPE_BADGE[label]}`}
+      title={named(label)}
       variant="outline"
     >
-      {label}
+      <span className="truncate">{named(label)}</span>
     </Badge>
   );
 };
@@ -108,6 +110,7 @@ const PARTIAL_SWITCH =
 
 export const SkillsScreen = () => {
   const { data, dir } = useAppData();
+  const { named } = useProject();
   const { scope } = useScope();
   const reload = useReload();
   const searchRef = useRef<HTMLInputElement | null>(null);
@@ -389,7 +392,7 @@ export const SkillsScreen = () => {
         ) : null}
       </div>
       <p className="text-muted-foreground text-xs leading-relaxed wrap-anywhere">
-        {t.note(data?.paths.configDir, data?.paths.backupsDir)}
+        {named(t.note(data?.paths.configDir, data?.paths.backupsDir))}
       </p>
     </div>
   ) : (
@@ -479,7 +482,7 @@ export const SkillsScreen = () => {
             { value: "on", label: t.filters.on, count: counts.on },
             {
               value: "project",
-              label: m.core.scopeTitle.project,
+              label: named(m.core.scopeTitle.project),
               count: counts.project,
             },
             {
@@ -528,7 +531,7 @@ export const SkillsScreen = () => {
                       : undefined;
                   return (
                     <span
-                      className={`flex h-11 items-center gap-2.5 rounded-lg border px-3 ${filter === `group:${item.name}` ? "bg-selected" : ""}`}
+                      className={`app:h-9 flex h-11 items-center gap-2.5 rounded-lg border px-3 ${filter === `group:${item.name}` ? "bg-selected" : ""}`}
                       key={item.name}
                       title={partial}
                     >
@@ -644,7 +647,7 @@ export const SkillsScreen = () => {
               >
                 {kind === "all" && targets.every((row) => row.kind === "shelf")
                   ? m.skills.notices.moveOutOfLibrary
-                  : MOVE_LABELS[kind]}
+                  : named(MOVE_LABELS[kind])}
               </Button>
             ))}
           </div>

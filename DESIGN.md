@@ -81,6 +81,8 @@ sizes carry most screens: 1.5rem for the total and the section heading, 0.875rem
 
 Full width, no cards around content; hairlines and space make the structure. Top bar, load sheet (Setup sections only),
 heading with its summary on one line, search and filters, list, and a 22rem details column from 1100px (a sheet below it).
+In a desktop window (at least 1100 by 700) only the list scrolls; the top bar, load sheet, filters, column titles and details stay in place. Everything clickable has the hand cursor. The project is always shown by its folder name, never as "this project".
+
 On phones the sections scroll sideways, and lists keep only the switch, the name and the number.
 
 The terminal UI keeps its left rail. The load sheet takes three lines above the list and shows from 28 rows.

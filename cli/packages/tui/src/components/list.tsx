@@ -18,10 +18,12 @@ import {
   STACKED_PREVIEW_LINES,
 } from "../layout.js";
 import {
+  ProjectContext,
   seg,
   stateMark,
   stateStyle,
   ThemeContext,
+  useNamed,
   useStyle,
 } from "../theme.js";
 import type { Cell, Layout, Row, Seg } from "../types.js";
@@ -127,6 +129,21 @@ export const windowRows = (rows: Row[], start: number, height: number) => {
   ];
 };
 
+// A row with the project's name where its columns (and a header's label) say "this project", cut to the column.
+const nameRow = (row: Row, named: (text: string) => string): Row => ({
+  ...row,
+  ...(row.header && { label: named(row.label) }),
+  cells: row.cells?.map((cell) => ({
+    ...cell,
+    parts: cell.parts.map((part) => {
+      const text = named(part.text);
+      return text === part.text
+        ? part
+        : { ...part, text: middle(text, cell.width) };
+    }),
+  })),
+});
+
 interface ListPaneProps {
   cursor: number;
   height: number;
@@ -152,7 +169,10 @@ export const ListPane = ({
     0,
     Math.min(cursor - Math.floor(height / 2), rows.length - height)
   );
-  const shown = windowRows(rows, start, height);
+  const named = useNamed();
+  const shown = windowRows(rows, start, height).map((row) =>
+    nameRow(row, named)
+  );
   return (
     <Box flexDirection="column" flexShrink={0} width={boxWidth}>
       {rows.length === 0 ? <Text dimColor>{"  (nothing here)"}</Text> : null}
@@ -257,6 +277,12 @@ export const ListPane = ({
 // "label: value" lines show a dim label and the value; a state value gets its badge colour.
 const LABELLED = /^([A-Za-z][A-Za-z0-9_ -]{0,30}): (.+)$/;
 
+// The label and value of a line. The project's name is a label whatever characters it has.
+const labelled = (line: string, project?: string) =>
+  project && line.startsWith(`${project}: `)
+    ? [line, project, line.slice(project.length + 2)]
+    : LABELLED.exec(line);
+
 // The frontmatter block under a row's own details: a heading then one `key: value` line per field.
 const frontmatterLines = (frontmatter: Record<string, string> | undefined) =>
   frontmatter
@@ -283,7 +309,8 @@ const DetailLine = ({
   wrap?: boolean;
 }) => {
   const style = useStyle();
-  const match = plain ? undefined : LABELLED.exec(line);
+  const project = React.useContext(ProjectContext);
+  const match = plain ? undefined : labelled(line, project);
   if (line === "Working...") {
     return <Busy text={line} />;
   }
@@ -305,7 +332,7 @@ const DetailLine = ({
       <Text dimColor>{`${match[1]}: `}</Text>
       <Text
         {...style(
-          messages().core.stateLabels.includes(match[1])
+          match[1] === project || messages().core.stateLabels.includes(match[1])
             ? { ...stateStyle(match[2]), bold: true }
             : {}
         )}
@@ -321,14 +348,21 @@ const PAIRS: Record<string, string> = {
   state: "tokens",
   [messages().terms.thisProject]: messages().terms.allProjects,
 };
-const labelOf = (text: string) => LABELLED.exec(text)?.[1] ?? "";
-const pairUp = (lines: string[], inner: number): string[][] => {
+const labelOf = (text: string, project?: string) => {
+  const label = labelled(text, project)?.[1] ?? "";
+  return label === project ? messages().terms.thisProject : label;
+};
+const pairUp = (
+  lines: string[],
+  inner: number,
+  project?: string
+): string[][] => {
   const out: string[][] = [];
   for (const line of lines) {
     const last = out.at(-1);
     if (
       last?.length === 1 &&
-      PAIRS[labelOf(last[0])] === labelOf(line) &&
+      PAIRS[labelOf(last[0], project)] === labelOf(line) &&
       [...last[0]].length + 5 + [...line].length <= inner
     ) {
       last.push(line);
@@ -395,7 +429,13 @@ export const DetailsPane = ({
     lines ? [] : frontmatterLines(row?.frontmatter)
   ).filter((line) => !stacked || line.startsWith("description: "));
   const frontmatterSet = new Set(frontmatter);
-  const own = clean(lines ?? row?.details ?? []);
+  const project = React.useContext(ProjectContext);
+  const named = useNamed();
+  // The lines of a diff are file content and stay as they are.
+  const diff = lines?.some((line) => /^(@@|---|\+\+\+)/.test(line));
+  const own = clean(lines ?? row?.details ?? []).map((line) =>
+    diff && /^[-+ @]/.test(line) ? line : named(line)
+  );
   const room = stacked
     ? lines
       ? STACKED_PREVIEW_LINES
@@ -416,16 +456,18 @@ export const DetailsPane = ({
       (line.endsWith(" …") &&
         frontmatter.some((one) => one.startsWith(line.slice(0, -2)))));
   // Stacked, a row's details name it with its group in the title, and short `label: value` pairs share a line.
-  const named =
+  const inGroup =
     stacked &&
     !lines &&
     row?.group &&
     (row.kind === "skill" || row.kind === "agent");
-  const heading = named
+  const heading = inGroup
     ? `${row.skill ?? row.label.trim()}  ${row.kind} in ${row.group}`
-    : title;
+    : named(title);
   const entries =
-    stacked && !lines ? pairUp(shown, inner) : shown.map((line) => [line]);
+    stacked && !lines
+      ? pairUp(shown, inner, project)
+      : shown.map((line) => [line]);
   const body = [
     <Text bold key="title">
       {heading}

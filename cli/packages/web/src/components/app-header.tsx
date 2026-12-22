@@ -7,6 +7,7 @@ import {
   ActivityIcon,
   ArchiveIcon,
   BotIcon,
+  FolderIcon,
   GitBranchIcon,
   LayersIcon,
   ListIcon,
@@ -15,6 +16,7 @@ import {
 } from "lucide-react";
 import type { ComponentType } from "react";
 import type { LoadData } from "../contract/index.js";
+import { useProject } from "../lib/app-data.js";
 import { type Scope, useScope } from "../lib/scope.js";
 import { Kbd } from "./ui/kbd.js";
 import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group.js";
@@ -94,6 +96,25 @@ export const sectionCounts = (
   backups: data?.backups.items.length,
 });
 
+// "Copilot: in sync": in the top bar of a wide window, and always on Doctor.
+export const AgentsLine = ({
+  agents = [],
+  className = "",
+}: {
+  agents?: LoadData["otherAgents"];
+  className?: string;
+}) =>
+  agents.map((agent) => (
+    <span
+      className={`text-muted-foreground text-sm whitespace-nowrap ${className}`}
+      key={agent.name}
+    >
+      {agent.differ === 0
+        ? m.sidebar.agentInSync(m.sidebar.agentNames[agent.name])
+        : m.sidebar.agentDiffer(m.sidebar.agentNames[agent.name], agent.differ)}
+    </span>
+  ));
+
 export const AppHeader = ({
   data,
   version,
@@ -106,36 +127,39 @@ export const AppHeader = ({
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
+  const project = useProject();
   const { scope, setScope } = useScope();
   const onSkills = pathname === "/" || pathname.startsWith("/skills");
   const counts = sectionCounts(data);
   const errors = data?.doctor.summary.error ?? 0;
   const problems = errors + (data?.doctor.summary.warning ?? 0);
 
-  const folder =
-    onSkills && scope === "global"
-      ? (data?.paths.configDir ?? "~/.claude")
-      : (data?.dir ?? "");
-
   return (
-    <header className="border-b">
+    <header className="bg-background z-20 border-b md:sticky md:top-0">
       <nav
         aria-label={t.label}
-        className="flex flex-wrap items-center gap-x-6 px-4 pt-2 md:px-8"
+        className="app:pt-0 flex flex-wrap items-center gap-x-4 px-4 pt-2 md:px-8"
       >
-        <span className="flex items-baseline gap-2">
+        <span className="flex items-center gap-2">
           <span className="text-lg font-extrabold tracking-tight">agentry</span>
-          <span className="text-muted-foreground font-mono text-xs">
+          <span className="text-muted-foreground font-mono text-xs min-[1100px]:max-[1360px]:hidden">
             {version}
           </span>
-          <span
-            className="text-body max-w-48 truncate font-mono text-xs"
-            title={folder}
-          >
-            {folder.split("/").at(-1)}
-          </span>
+          {project.dir ? (
+            <span
+              className="bg-muted ml-1 flex items-center gap-1.5 rounded-md px-2 py-1 text-sm font-medium"
+              title={t.projectTitle(project.dir)}
+            >
+              <FolderIcon
+                aria-hidden="true"
+                className="text-muted-foreground size-3.5"
+              />
+              <span className="sr-only">{t.project}</span>
+              <span className="max-w-48 truncate">{project.name}</span>
+            </span>
+          ) : null}
         </span>
-        <div className="relative order-last flex w-full items-center gap-x-5 overflow-x-auto xl:order-none xl:w-auto">
+        <div className="relative order-last flex w-full items-center gap-x-2 overflow-x-auto xl:order-none xl:w-auto">
           {SIDEBAR_GROUPS.map((group) => (
             <div className="flex items-center gap-x-1" key={group.label}>
               <span className="sr-only">{group.label}</span>
@@ -148,7 +172,7 @@ export const AppHeader = ({
                     <li key={item.key}>
                       <Link
                         aria-current={active ? "page" : undefined}
-                        className={`flex h-12 items-center gap-1.5 border-b-2 px-2.5 text-sm font-medium whitespace-nowrap ${active ? "border-source-mcp text-foreground" : "text-muted-foreground hover:text-foreground border-transparent"}`}
+                        className={`flex h-12 items-center gap-1.5 border-b-2 px-2 text-sm font-medium whitespace-nowrap -outline-offset-2 ${active ? "border-source-mcp text-foreground" : "text-muted-foreground hover:text-foreground border-transparent"}`}
                         to={item.to}
                       >
                         {item.name}
@@ -167,20 +191,11 @@ export const AppHeader = ({
             </div>
           ))}
         </div>
-        <div className="ml-auto flex items-center gap-4">
-          {(data?.otherAgents ?? []).map((agent) => (
-            <span
-              className="text-muted-foreground hidden text-sm lg:inline"
-              key={agent.name}
-            >
-              {agent.differ === 0
-                ? m.sidebar.agentInSync(m.sidebar.agentNames[agent.name])
-                : m.sidebar.agentDiffer(
-                    m.sidebar.agentNames[agent.name],
-                    agent.differ
-                  )}
-            </span>
-          ))}
+        <div className="ml-auto flex items-center gap-3">
+          <AgentsLine
+            agents={data?.otherAgents}
+            className="hidden min-[1600px]:inline"
+          />
           {data ? (
             <span className="text-muted-foreground flex items-center gap-2 text-sm whitespace-nowrap">
               <span
@@ -202,11 +217,21 @@ export const AppHeader = ({
               value={scope}
               variant="outline"
             >
-              <ToggleGroupItem className="h-10 px-3" value="global">
+              <ToggleGroupItem
+                className="h-10 px-3"
+                title={t.scopeGlobalTitle}
+                value="global"
+              >
                 {t.scopeGlobal}
               </ToggleGroupItem>
-              <ToggleGroupItem className="h-10 px-3" value="project">
-                {t.scopeProject}
+              <ToggleGroupItem
+                className="h-10 px-3"
+                title={t.scopeProjectTitle(project.dir)}
+                value="project"
+              >
+                <span className="max-w-40 truncate">
+                  {project.named(t.scopeProject)}
+                </span>
               </ToggleGroupItem>
             </ToggleGroup>
           ) : null}

@@ -2,7 +2,7 @@
 // whole tree runs on injected data in tests. Every action goes through the api (src/tui/data.ts), i.e. through lib/.
 
 import { contextLoad } from "@agentry/core/context-load";
-import { messages } from "@agentry/core/messages";
+import { messages, projectName, withProject } from "@agentry/core/messages";
 import { Box, useApp, useInput, useStdin, useStdout } from "ink";
 import React from "react";
 import type { CopyOptions } from "./clipboard.js";
@@ -30,7 +30,7 @@ import { Text } from "./components/text.js";
 import type { EditorOptions } from "./editor.js";
 import { openInEditor } from "./editor.js";
 import { iconMode, iconsFor } from "./icons.js";
-import { layoutFor, STACKED_DETAILS_LINES } from "./layout.js";
+import { layoutFor, middle, STACKED_DETAILS_LINES } from "./layout.js";
 import type { createRecents } from "./recents.js";
 import {
   BACKUPS_KEYS,
@@ -40,7 +40,7 @@ import {
   mcpKeys,
   mcpRows,
 } from "./rows.js";
-import { colorEnabled, ThemeContext } from "./theme.js";
+import { colorEnabled, ProjectContext, ThemeContext } from "./theme.js";
 import type { Api, Data, KeyHint, Lock } from "./types.js";
 
 // Skills and MCP report the keys of their selected row (setKeys); the others use a fixed list.
@@ -300,88 +300,95 @@ export const App = ({
 
   return (
     <ThemeContext.Provider value={theme}>
-      <Box>
-        {railWidth > 0 ? (
-          <Sidebar
-            agents={data?.otherAgents}
-            counts={counts}
-            focused={focus === "rail"}
-            project={dir}
-            // The load sheet has the whole total; the rail's skills-only number shows when the sheet does not fit.
-            showTokens={!showLoad}
-            summary={summary}
-            tab={tab}
-            width={railWidth}
-          />
-        ) : null}
-        <Box flexDirection="column" width={layout.cols}>
-          {railWidth === 0 ? (
-            <SectionLine counts={counts} summary={summary} tab={tab} />
-          ) : null}
-          {overlay === "help" ? <Help tab={tab} /> : null}
-          {overlay === "picker" ? (
-            <Picker
-              // biome-ignore lint/performance/noJsxPropsBind: a one-line handler on a rarely re-rendered overlay
-              onClose={() => setOverlay(null)}
-              onPick={pick}
-              rows={picker}
+      <ProjectContext.Provider value={middle(projectName(dir), 24)}>
+        <Box>
+          {railWidth > 0 ? (
+            <Sidebar
+              agents={data?.otherAgents}
+              counts={counts}
+              focused={focus === "rail"}
+              project={dir}
+              // The load sheet has the whole total; the rail's skills-only number shows when the sheet does not fit.
+              showTokens={!showLoad}
+              summary={summary}
+              tab={tab}
+              width={railWidth}
             />
           ) : null}
-          {data ? (
-            <Box display={overlay ? "none" : "flex"} flexDirection="column">
-              {showLoad ? (
-                <LoadBar
-                  load={contextLoad({
-                    agents: data.agents,
-                    rules: data.rules,
-                    servers: data.status.mcp.servers,
-                    skills: data.status.skills.items,
-                  })}
-                  width={layout.cols}
-                />
-              ) : null}
-              {tabs.map((content, index) => (
-                <Box
-                  display={index === tab ? "flex" : "none"}
-                  flexDirection="column"
-                  key={TAB_NAMES[index]}
-                >
-                  {content}
-                </Box>
-              ))}
-            </Box>
-          ) : (
-            <Busy text={messages().flows.loading} />
-          )}
-          {errors.length > 0 ? (
-            <Text
-              color={theme.color ? "yellow" : undefined}
-              wrap="truncate-end"
-            >
-              {messages().flows.warning(errors[0]?.message)}
-            </Text>
-          ) : null}
-          {message?.endsWith("...") ? <Busy text={message} /> : null}
-          {message && !message.endsWith("...") ? (
-            <Text
-              color={
-                theme.color
-                  ? message.startsWith(messages().flows.finishedWithErrors)
-                    ? "red"
-                    : "green"
-                  : undefined
-              }
-              wrap="truncate-middle"
-            >
-              {message}
-            </Text>
-          ) : null}
-          <Footer
-            cols={layout.cols}
-            keys={rowKeys.tab === tab ? rowKeys.keys : TAB_KEYS[tab]}
-          />
+          <Box flexDirection="column" width={layout.cols}>
+            {railWidth === 0 ? (
+              <SectionLine
+                counts={counts}
+                project={dir}
+                summary={summary}
+                tab={tab}
+              />
+            ) : null}
+            {overlay === "help" ? <Help tab={tab} /> : null}
+            {overlay === "picker" ? (
+              <Picker
+                // biome-ignore lint/performance/noJsxPropsBind: a one-line handler on a rarely re-rendered overlay
+                onClose={() => setOverlay(null)}
+                onPick={pick}
+                rows={picker}
+              />
+            ) : null}
+            {data ? (
+              <Box display={overlay ? "none" : "flex"} flexDirection="column">
+                {showLoad ? (
+                  <LoadBar
+                    load={contextLoad({
+                      agents: data.agents,
+                      rules: data.rules,
+                      servers: data.status.mcp.servers,
+                      skills: data.status.skills.items,
+                    })}
+                    width={layout.cols}
+                  />
+                ) : null}
+                {tabs.map((content, index) => (
+                  <Box
+                    display={index === tab ? "flex" : "none"}
+                    flexDirection="column"
+                    key={TAB_NAMES[index]}
+                  >
+                    {content}
+                  </Box>
+                ))}
+              </Box>
+            ) : (
+              <Busy text={messages().flows.loading} />
+            )}
+            {errors.length > 0 ? (
+              <Text
+                color={theme.color ? "yellow" : undefined}
+                wrap="truncate-end"
+              >
+                {messages().flows.warning(errors[0]?.message)}
+              </Text>
+            ) : null}
+            {message?.endsWith("...") ? <Busy text={message} /> : null}
+            {message && !message.endsWith("...") ? (
+              <Text
+                color={
+                  theme.color
+                    ? message.startsWith(messages().flows.finishedWithErrors)
+                      ? "red"
+                      : "green"
+                    : undefined
+                }
+                wrap="truncate-middle"
+              >
+                {withProject(message, projectName(dir))}
+              </Text>
+            ) : null}
+            <Footer
+              cols={layout.cols}
+              keys={rowKeys.tab === tab ? rowKeys.keys : TAB_KEYS[tab]}
+            />
+          </Box>
         </Box>
-      </Box>
+      </ProjectContext.Provider>
     </ThemeContext.Provider>
   );
 };

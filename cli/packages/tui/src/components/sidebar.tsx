@@ -3,7 +3,7 @@
 // inverse, so focus shows without colour. Doctor's count is red when it holds errors, and says `err` without colour.
 // Under 70 columns the rail is hidden and SectionLine, one line, takes its place.
 
-import { messages } from "@agentry/core/messages";
+import { messages, projectName } from "@agentry/core/messages";
 import { Box } from "ink";
 import React from "react";
 import { compactTokens, middle, pad } from "../layout.js";
@@ -102,9 +102,14 @@ export const Sidebar = ({
       <Text bold wrap="truncate-end">
         {"agentry"}
       </Text>
-      <Text dimColor wrap="truncate-end">
-        {middle(project, inner)}
-      </Text>
+      <Box flexDirection="column" marginTop={1}>
+        <Text {...style(ROLE.sidebar)} wrap="truncate-end">
+          {T.project}
+        </Text>
+        <Text bold wrap="truncate-end">
+          {`  ${middle(projectName(project), inner - 2)}`}
+        </Text>
+      </Box>
       {summary && showTokens ? (
         <Text dimColor wrap="truncate-end">
           {T.tokens(compactTokens(summary.tokens))}
@@ -160,10 +165,12 @@ export const Sidebar = ({
 // Narrow terminals: no rail, one line with the active section, its count, and the problems.
 export const SectionLine = ({
   tab,
+  project,
   counts = {},
   summary,
 }: {
   tab: number;
+  project: string;
   counts?: Record<string, number>;
   summary?: TabSummary;
 }) => {
@@ -175,6 +182,7 @@ export const SectionLine = ({
   return (
     <Text wrap="truncate-end">
       <Text bold>{"agentry"}</Text>
+      <Text>{` ${middle(projectName(project), 20)}`}</Text>
       <Text
         {...style(ROLE.selected)}
       >{`  ‹ ${name}${count ? ` ${count}` : ""} ›`}</Text>

@@ -9,6 +9,7 @@ import {
 import { messages } from "@agentry/core/messages";
 import { Link } from "@tanstack/react-router";
 import type { LoadData } from "../contract/index.js";
+import { useProject } from "../lib/app-data.js";
 
 const t = messages().core.load;
 
@@ -20,15 +21,16 @@ const FILL: Record<LoadSource, string> = {
 };
 
 export const LoadBar = ({ data }: { data?: LoadData }) => {
+  const { name } = useProject();
   // The same height as the loaded sheet, so the list does not jump when the numbers arrive.
   if (!data) {
     return (
       <section
         aria-hidden="true"
-        className="flex flex-col gap-2.5 px-4 pt-5 md:px-8"
+        className="app:pt-3 app:grid-cols-[auto_1fr] app:items-center app:gap-y-2 grid gap-x-8 gap-y-2.5 px-4 pt-5 md:px-8"
       >
         <span className="bg-muted h-8 w-72 max-w-full rounded-sm" />
-        <span className="bg-muted h-7 rounded-sm" />
+        <span className="app:order-last app:col-span-2 app:h-5 bg-muted h-7 rounded-sm" />
         <span className="h-7" />
       </section>
     );
@@ -46,14 +48,17 @@ export const LoadBar = ({ data }: { data?: LoadData }) => {
   return (
     <section
       aria-label={t.aria}
-      className="flex flex-col gap-2.5 px-4 pt-5 md:px-8"
+      className="app:pt-3 app:grid-cols-[auto_1fr] app:items-center app:gap-y-2 grid gap-x-8 gap-y-2.5 px-4 pt-5 md:px-8"
     >
       <p className="text-2xl font-bold tracking-tight">
-        {load.total > 0 ? t.total(load.total) : t.nothing}
+        {load.total > 0 ? t.total(load.total) : t.nothing}{" "}
+        <span className="text-muted-text text-base font-medium tracking-normal whitespace-nowrap">
+          {t.inProject(name)}
+        </span>
       </p>
       <div
         aria-hidden="true"
-        className="flex h-7 gap-0.5 overflow-hidden rounded-sm"
+        className="app:order-last app:col-span-2 app:h-5 flex h-7 gap-0.5 overflow-hidden rounded-sm"
       >
         {load.parts.map((part) => (
           <span
@@ -63,7 +68,7 @@ export const LoadBar = ({ data }: { data?: LoadData }) => {
           />
         ))}
       </div>
-      <ul className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
+      <ul className="app:justify-end flex flex-wrap gap-x-5 gap-y-1 text-sm">
         {load.parts.map((part) => (
           <li key={part.name ?? part.source}>
             <Link

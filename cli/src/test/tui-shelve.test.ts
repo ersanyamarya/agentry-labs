@@ -176,7 +176,7 @@ describe("remove a project-only skill", () => {
       "a preview deletes nothing"
     );
     await ui.press("y");
-    await ui.until(/Removed proj \(this project\)/);
+    await ui.until(/Removed proj \(repo\)/);
     assert.ok(!existsSync(join(ui.fx.repo, ".claude/skills/proj")));
   });
 });

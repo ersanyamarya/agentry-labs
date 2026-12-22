@@ -7,7 +7,7 @@ import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import type { LoadData } from "../contract/index.js";
 import { useListState } from "../hooks/use-list-state.js";
-import { useAppData, useReload } from "../lib/app-data.js";
+import { useAppData, useProject, useReload } from "../lib/app-data.js";
 import { client } from "../lib/orpc.js";
 import { Pill } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
@@ -39,6 +39,7 @@ const asPreview = async (call: Promise<{ ok: boolean; text: string }>) => {
 export const CatalogScreen = () => {
   const { data, dir } = useAppData();
   const reload = useReload();
+  const { named } = useProject();
   const flow = usePreviewFlow();
   const entries = useMemo(() => data?.catalog.entries ?? [], [data]);
   const bundles = useMemo(
@@ -151,7 +152,7 @@ export const CatalogScreen = () => {
   const fetched = data?.catalog.fetched ?? false;
 
   return (
-    <section className="flex flex-col gap-5 px-4 py-6 md:px-8">
+    <section className="app:min-h-0 app:flex-1 app:pt-4 app:pb-0 flex flex-col gap-5 px-4 py-6 md:px-8">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <h1 className="text-2xl font-semibold tracking-tight">{t.heading}</h1>
@@ -194,7 +195,7 @@ export const CatalogScreen = () => {
               ))}
             </ToggleGroup>
           </div>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-10">
+          <ul className="app:min-h-0 app:flex-1 app:content-start app:overflow-y-auto app:pb-4 grid grid-cols-[repeat(auto-fill,minmax(280px,1fr))] gap-x-10">
             {list.shown.map((entry) => (
               <li
                 className="border-row-border flex flex-col gap-3 border-t py-5"
@@ -216,7 +217,7 @@ export const CatalogScreen = () => {
                   {entry.kind}
                   {entry.tokens === null ? "" : t.tokens(entry.tokens)}
                   {entry.installed
-                    ? ` · ${t.addedIn(m.catalog.item.where(entry.installed))}`
+                    ? ` · ${named(t.addedIn(m.catalog.item.where(entry.installed)))}`
                     : ""}
                 </p>
                 <div className="flex gap-2">
@@ -263,7 +264,9 @@ export const CatalogScreen = () => {
             <DialogTitle>
               {m.catalog.notices.addTitleMenu(choosing?.name)}
             </DialogTitle>
-            <DialogDescription>{t.addChoiceDescription}</DialogDescription>
+            <DialogDescription>
+              {named(t.addChoiceDescription)}
+            </DialogDescription>
           </DialogHeader>
           <DialogFooter>
             {[
@@ -279,7 +282,7 @@ export const CatalogScreen = () => {
                 }}
                 variant="outline"
               >
-                {label}
+                {named(String(label))}
               </Button>
             ))}
           </DialogFooter>

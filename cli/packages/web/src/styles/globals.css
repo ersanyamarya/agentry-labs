@@ -89,7 +89,33 @@
   --radius-lg: calc(var(--radius) + 4px);
 }
 
+/* A desktop window: the frame fills it and only the list scrolls. Smaller or shorter ones scroll the page, since the parts
+   that would stay put leave no room for rows. */
+@custom-variant app {
+  @media (min-width: 1100px) and (min-height: 700px) {
+    @slot;
+  }
+}
+
 @layer base {
+  /* Tailwind 4 leaves buttons with the arrow cursor; everything that can be clicked shows the hand. */
+  button,
+  summary,
+  select,
+  label:has(input[type="checkbox"]),
+  input[type="checkbox"],
+  [role="button"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"] {
+    cursor: pointer;
+  }
+
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+
   * {
     @apply border-border;
   }

@@ -82,7 +82,7 @@ describe("Catalog tab beyond skills", () => {
     assert.match(frame, /Agents/);
     assert.match(ui.rail(), /Catalog\s+6/);
     assert.match(ui.frame()!, /\ba add/);
-    assert.doesNotMatch(ui.frame()!, /\bo (add to )?this project/);
+    assert.doesNotMatch(ui.frame()!, /\bo (add to )?repo/);
     await ui.moveTo(/^>\s+\S\s+style/);
     await ui.moveTo(/^>\s+\S\s+BASIC_CLAUDE/);
     await ui.moveTo(/^>\s+\S\s+docs/);
@@ -114,9 +114,9 @@ describe("Catalog tab beyond skills", () => {
   test("a then the second choice adds an agent to this project only", async () => {
     await ui.moveTo(/^>\s+\S\s+helper/);
     await ui.press("a");
-    await ui.until(/Add to this project/);
+    await ui.until(/Add to repo/);
     await ui.press(KEYS.down, KEYS.enter);
-    await ui.until(/Add agent\/helper to this project \(preview\)/);
+    await ui.until(/Add agent\/helper to repo \(preview\)/);
     await ui.press("y");
     await ui.until(/Added helper as an agent/);
     assert.equal(
@@ -124,7 +124,7 @@ describe("Catalog tab beyond skills", () => {
       true
     );
     assert.equal(existsSync(configFile("agents/helper.agent.md")), false);
-    await ui.until(/helper\s+~\d+\s+● this project/);
+    await ui.until(/helper\s+~\d+\s+● repo/);
   });
 
   test("a rule goes to ~/.claude/rules in one step; the retired i shows a notice naming a", async () => {
@@ -152,11 +152,9 @@ describe("Catalog tab beyond skills", () => {
     writeFileSync(join(ui.fx.repo, "CLAUDE.md"), "");
     execFileSync("rm", [join(ui.fx.repo, "CLAUDE.md")]);
     await ui.press("a");
-    await ui.until(
-      /would add claude-md\/BASIC_CLAUDE to this project as CLAUDE.md/
-    );
+    await ui.until(/would add claude-md\/BASIC_CLAUDE to repo as CLAUDE.md/);
     await ui.press("y");
-    await ui.until(/Added BASIC_CLAUDE as this project's CLAUDE.md/);
+    await ui.until(/Added BASIC_CLAUDE as repo's CLAUDE.md/);
     assert.equal(
       readFileSync(join(ui.fx.repo, "CLAUDE.md"), "utf8"),
       "# Project guide\n"
@@ -168,7 +166,7 @@ describe("Catalog tab beyond skills", () => {
     await ui.press("a");
     await ui.until(/Where should mcp\/docs go\?/);
     await ui.press(KEYS.down, KEYS.enter);
-    await ui.until(/Add mcp\/docs to this project \(preview\)/);
+    await ui.until(/Add mcp\/docs to repo \(preview\)/);
     await ui.until(/Add project MCP server docs/);
     assert.ok(!ui.frame()!.includes!(SECRET), "the secret never shows");
     await ui.press("y");
@@ -179,7 +177,7 @@ describe("Catalog tab beyond skills", () => {
         .docs.url,
       "https://example.com/mcp"
     );
-    await ui.until(/docs\s+-\s+● this project/);
+    await ui.until(/docs\s+-\s+● repo/);
   });
 
   test("an outdated item shows it; u previews the files, y overwrites and saves the old copy", async () => {
@@ -294,7 +292,7 @@ describe("Rules tab", () => {
     await ui.until(/style\.md\s+~\d+\s+rule/);
     const frame = stripAnsi(ui.frame()!);
     assert.match(frame, /All projects/);
-    assert.match(frame, /This project/);
+    assert.match(frame, /repo/);
     assert.match(frame, /^\s*>?\s+CLAUDE\.md\s+~\d+\s+CLAUDE\.md$/m);
     await ui.moveTo(/^>.*rules\/style\.md/);
     assert.match(ui.frame()!, /x remove/);

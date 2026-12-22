@@ -167,7 +167,7 @@ describe("Agents", () => {
     mount(<AgentsScreen />);
     await inTable().findByText("reviewer");
     expect(inTable().getByText("sonnet")).toBeTruthy();
-    await userEvent.click(screen.getByRole("radio", { name: /This project/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /app/ }));
     expect(inTable().queryByText("reviewer")).toBeNull();
     expect(inTable().getByText("helper")).toBeTruthy();
     await userEvent.click(screen.getByRole("radio", { name: /All projects/ }));
@@ -181,7 +181,7 @@ describe("Rules", () => {
   test("lists files by scope; remove uses the dry run as its preview, then removes with a backup", async () => {
     mount(<RulesScreen />);
     await inTable().findByText("commit-attribution");
-    await userEvent.click(screen.getByRole("radio", { name: /This project/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /app/ }));
     expect(inTable().queryByText("commit-attribution")).toBeNull();
     await userEvent.click(screen.getByRole("radio", { name: /All projects/ }));
     await userEvent.click(inTable().getByText("commit-attribution"));
@@ -224,7 +224,7 @@ describe("Rules delete", () => {
   test("X deletes with no copy: backup false in the dry run", async () => {
     mount(<RulesScreen />);
     await inTable().findByText("commit-attribution");
-    await userEvent.click(screen.getByRole("radio", { name: /This project/ }));
+    await userEvent.click(screen.getByRole("radio", { name: /app/ }));
     await userEvent.click(screen.getByRole("radio", { name: /All projects/ }));
     await userEvent.click(inTable().getByText("commit-attribution"));
     await userEvent.keyboard("X");
@@ -420,7 +420,7 @@ describe("Catalog", () => {
       within(choice).getByRole("button", { name: "Add to all projects" })
     ).toBeTruthy();
     await userEvent.click(
-      within(choice).getByRole("button", { name: "Add to this project" })
+      within(choice).getByRole("button", { name: "Add to app" })
     );
     await waitFor(() =>
       expect(mockClient.catalog.addFromCatalog).toHaveBeenCalledWith({

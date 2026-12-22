@@ -38,7 +38,7 @@ describe("Agents tab", () => {
     await ui.until(/reviewer\s+~\d+\s+sonnet/);
     const frame = stripAnsi(ui.frame()!);
     assert.match(frame, /All projects/);
-    assert.match(frame, /This project/);
+    assert.match(frame, /repo/);
     assert.match(frame, /helper\s+~\d+\s+-/);
     await ui.moveTo(/^>.*reviewer/);
     await ui.until(/description: Reviews diffs/);

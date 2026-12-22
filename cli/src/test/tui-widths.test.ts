@@ -172,7 +172,7 @@ describe("80x24, in colour and without", () => {
     assert.doesNotMatch(stripAnsi(ui.frame()!), /\d+\/\d+\s*$/m);
     assert.match(
       stripAnsi(ui.frame()!),
-      /this project: ○ not loaded {5}all projects: ○ not loaded/
+      /repo: ○ not loaded {5}all projects: ○ not loaded/
     );
   });
 });

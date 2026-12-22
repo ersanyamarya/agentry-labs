@@ -1,5 +1,6 @@
 // The small rounded labels: scope, state, severity. Colours are the design file's meaning colours.
 import { messages } from "@agentry/core/messages";
+import { useProject } from "../lib/app-data.js";
 import { Badge } from "./ui/badge.js";
 
 export type Tone = "on" | "project" | "error" | "muted";
@@ -17,14 +18,19 @@ export const Pill = ({
 }: {
   tone: Tone;
   children: React.ReactNode;
-}) => (
-  <Badge
-    className={`rounded-full border-0 font-medium ${TONES[tone]}`}
-    variant="outline"
-  >
-    {children}
-  </Badge>
-);
+}) => {
+  const { named } = useProject();
+  const text = typeof children === "string" ? named(children) : undefined;
+  return (
+    <Badge
+      className={`max-w-full rounded-full border-0 font-medium ${TONES[tone]}`}
+      title={text}
+      variant="outline"
+    >
+      {text === undefined ? children : <span className="truncate">{text}</span>}
+    </Badge>
+  );
+};
 
 const { states } = messages().web.common;
 

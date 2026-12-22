@@ -11,7 +11,7 @@ One word per idea, in the web UI, the terminal UI and the command output. The te
 | **bundle** | A named group of skills | group |
 | **loaded / not loaded** | Whether a session sees a skill | on, enabled, active |
 | **on / off** | MCP servers, hooks and plugins | enabled, disabled, parked |
-| **all projects / this project** | Where something applies | global, user scope |
+| **all projects / the project's name** | Where something applies. Both UIs show the folder's name (`withProject`); the text in `en.ts` and the command output say "this project" | global, user scope |
 | **remove** | Take it away and keep a copy in Backups | delete |
 | **delete** | Take it away and keep no copy | remove |
 | **install / uninstall** | Claude Code plugins only | add |

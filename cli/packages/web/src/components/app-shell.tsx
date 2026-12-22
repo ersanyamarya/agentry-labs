@@ -24,11 +24,18 @@ export const AppShell = ({ children }: { children: React.ReactNode }) => {
   return (
     <ScopeProvider>
       <TooltipProvider>
-        <AppHeader data={data} onHelp={() => setHelp(true)} version={version} />
-        <main className="min-w-0">
-          {LOADS.has(screen ?? "") ? <LoadBar data={data} /> : null}
-          {children}
-        </main>
+        {/* On a desktop window (`app`, globals.css) the frame fills it and only the list scrolls. */}
+        <div className="app:flex app:h-dvh app:flex-col app:overflow-hidden">
+          <AppHeader
+            data={data}
+            onHelp={() => setHelp(true)}
+            version={version}
+          />
+          <main className="app:flex app:min-h-0 app:flex-1 app:flex-col min-w-0">
+            {LOADS.has(screen ?? "") ? <LoadBar data={data} /> : null}
+            {children}
+          </main>
+        </div>
         <HelpDialog onOpenChange={setHelp} open={help} screen={screen} />
         <Toaster />
       </TooltipProvider>

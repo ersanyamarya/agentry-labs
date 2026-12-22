@@ -11,7 +11,8 @@ Design source: https://claude.ai/artifact/8vveH6tfBvzc3xQWgWoEMq (private canvas
   - Setup: Skills, MCP, Hooks, Rules, Agents
   - Discover: Catalog
   - Health: Doctor, Backups
-- **Scope switcher** in the top bar, on Skills: All projects (`~/.claude`) or This project.
+- **Scope switcher** in the top bar, on Skills: All projects (`~/.claude`) or the project, by its name.
+- **Only the list scrolls** in a desktop window (the `app` variant in `globals.css`, 1100 by 700 and up). Every clickable control has the hand cursor.
 - **Same keys everywhere.** `space` load or unload, `e` open in editor, `m` move, `*` mark, `x` remove, `X` delete, `/` search, `?` help, `q` quit (TUI), `tab` moves focus between sidebar and list. On the web they show as `kbd` chips on the buttons and work as shortcuts.
 - **Stack.** TanStack Start (Router + Query), React, Tailwind, shadcn components, oRPC contract between UI and server, Vitest + Testing Library, Biome/Ultracite. Mirrors `gentlemans-stack/apps/todo-ui`.
 

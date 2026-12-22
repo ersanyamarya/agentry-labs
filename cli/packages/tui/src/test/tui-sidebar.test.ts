@@ -94,13 +94,14 @@ describe("the rail", () => {
     const line = render(
       React.createElement(SectionLine as never, {
         tab: 6,
+        project: "/work/repo",
         counts: { Doctor: 3 },
         summary: { error: 2, warning: 0, tokens: 1 },
       })
     ).lastFrame();
     assert.match(
       stripAnsi(line ?? ""),
-      /agentry\s+‹ Doctor 3 ›\s+7\/8\s+2 problems/
+      /agentry repo\s+‹ Doctor 3 ›\s+7\/8\s+2 problems/
     );
   });
 });

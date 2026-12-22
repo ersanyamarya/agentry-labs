@@ -373,6 +373,11 @@ const web = {
     scopeGlobal: capital(allProjects),
     scopeProject: capital(thisProject),
     shortcutsAria: "Keyboard shortcuts",
+    project: "Project",
+    scopeGlobalTitle: `Skills that load in ${allProjects} on this machine (~/.claude)`,
+    scopeProjectTitle: (dir: string) =>
+      `Skills that load only when Claude Code runs in ${dir}`,
+    projectTitle: (dir: string) => `agentry was started in ${dir}`,
   },
   list: {
     filterAria: "Filter",
@@ -958,6 +963,7 @@ export const en = {
     },
   },
   sidebar: {
+    project: "PROJECT",
     groups: { library: "SETUP", discover: "DISCOVER", health: "HEALTH" },
     tokens: (compact: string) => `${compact} tokens`,
     problems: (n: number) => `${n} problem${n === 1 ? "" : "s"}`,
@@ -1349,6 +1355,7 @@ export const en = {
       },
       total: (n: number) =>
         `~${n.toLocaleString("en-US")} tokens at session start`,
+      inProject: (name: string) => `in ${name}`,
       unmeasured: (n: number) =>
         `${n} MCP ${n === 1 ? "server" : "servers"} not measured; run agentry mcp cost`,
       more: (n: number) => `+${n} more`,

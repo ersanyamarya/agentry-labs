@@ -100,7 +100,7 @@ describe("MCP tab: a adds a server, s edits env/args", () => {
     await ui.press(KEYS.enter);
     await ui.until(/Headers/);
     await ui.press(KEYS.enter);
-    await ui.until(/project \(this repo/);
+    await ui.until(/repo \(this repo/);
     await ui.press(KEYS.down, KEYS.enter);
     await ui.until(/Add docs \(preview\)/);
     await ui.press("y");
