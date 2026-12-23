@@ -129,6 +129,17 @@ export const App = ({
     reload();
   }, [reload]);
 
+  // What was used comes from the logs, which can take seconds to read, so the lists show first and get it afterwards.
+  React.useEffect(() => {
+    const leaving = new AbortController();
+    api
+      .refreshUsage({ dir, signal: leaving.signal })
+      .then(() => (leaving.signal.aborted ? undefined : reload()))
+      // Without it the Used column stays as it was.
+      .catch(() => undefined);
+    return () => leaving.abort();
+  }, [api, dir, reload]);
+
   const openFile = (file: string | undefined) => {
     const result = openInEditor(file, { env, spawn, setRawMode });
     setMessage(result.message);

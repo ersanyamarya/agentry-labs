@@ -158,8 +158,8 @@ Commands:
                                       (a marked section in its own file) and MCP servers (Codex, Antigravity, Cursor;
                                       no keys are copied), or take them back. Copilot and OpenCode are always on
   usage [--days N] [--json]           Show how often each skill and MCP server loaded here was used in the last N days
-                                      (default 30), next to its cost. Reads Claude Code's logs on this machine: names,
-                                      ids, times and folders only, and nothing is sent
+                                      (default 30), next to its cost. Reads the logs of Claude Code and OpenCode on this
+                                      machine: names, ids, times and folders only, and nothing is sent
   rules list [--json]                 List the CLAUDE.md and rule files loaded for this project and the user, with tokens
   rules remove <file> [--dry-run] [--no-backup]
                                       Delete one of them (label as list shows it, a path, or a unique file name), keeping a copy

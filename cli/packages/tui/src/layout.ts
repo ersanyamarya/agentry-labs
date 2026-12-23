@@ -8,7 +8,7 @@ export const STACKED_PREVIEW_LINES = 16;
 
 export const layoutFor = (cols = 100) => {
   const stacked = cols < STACK_BELOW;
-  const listWidth = stacked ? cols : cols >= 130 ? 66 : 62;
+  const listWidth = stacked ? cols : cols >= 130 ? 76 : 70;
   return {
     cols,
     stacked,

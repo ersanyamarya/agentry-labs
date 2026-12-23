@@ -12,9 +12,12 @@ export interface Use {
   folder: string;
   /** The call's id. The logs repeat calls, and a forked session copies them, so uses are counted by this. */
   id: string;
-  /** `command`: a typed /name, which may be a skill or one of Claude Code's own commands. */
-  kind: "skill" | "command" | "mcp";
-  /** The skill's name, or the full tool name (mcp__server__tool). */
+  /**
+   * `command`: a typed /name, which may be a skill or one of Claude Code's own commands. `call`: a call OpenCode knows, no
+   * use by itself (see usage-opencode.ts).
+   */
+  kind: "skill" | "command" | "mcp" | "call";
+  /** The skill's name, the full tool name (mcp__server__tool), or opencode:<server>. */
   name: string;
   session: string;
   time: number;
@@ -32,10 +35,25 @@ const NEWLINE = 10;
 const NEEDLES = ['"name":"mcp__', '"name":"Skill"', "<command-name>"].map(
   (text) => Buffer.from(text)
 );
-// OpenCode, when it runs Claude Code, offers its skills through this tool.
-const OPENCODE_SKILL = "mcp__opencode__skill";
+// When OpenCode runs Claude Code it offers its own tools under this name: skills through `skill`, and MCP servers inside the
+// scripts of `execute`. Its other tools (shell, read...) are neither.
+const OPENCODE = "mcp__opencode__";
+// tools.server.tool(...) or tools["server"].tool(...): only the server's name is taken out of the script.
+const SCRIPT_SERVER =
+  /\btools\s*(?:\.\s*([A-Za-z_]\w*)|\[\s*["'`]([\w.-]+)["'`]\s*\])\s*(?=[.[])/g;
 // A real name. Anything else in the name's place could be text from the session, so it is dropped.
-const NAME = /^[\w.:@/-]{1,200}$/;
+export const NAME = /^[\w.:@/-]{1,200}$/;
+
+/** Namespaces of `execute` that belong to OpenCode itself. */
+const BUILT_IN = new Set(["automation", "browser", "opencode"]);
+
+/** A use of an MCP server through OpenCode's `execute`, or null for one of its own namespaces. */
+export const openCodeServer = (
+  server: string
+): Pick<Use, "kind" | "name"> | null =>
+  BUILT_IN.has(server) || !NAME.test(server)
+    ? null
+    : { kind: "mcp", name: `opencode:${server}` };
 
 export const claudeLogs = (paths: Pick<Paths, "configDir">): string[] => {
   const walk = (dir: string): string[] => {
@@ -83,13 +101,26 @@ const namedIn = (line: Record<string, unknown>): Named[] => {
     }
     const { id, name } = block;
     const input = isObject(block.input) ? block.input : {};
-    if (name === "Skill" || name === OPENCODE_SKILL) {
+    if (name === "Skill" || name === `${OPENCODE}skill`) {
       const skill = name === "Skill" ? input.skill : input.id;
       return typeof skill === "string"
         ? [{ kind: "skill", name: skill.replace(/^\//, ""), id }]
         : [];
     }
-    return name.startsWith("mcp__") ? [{ kind: "mcp", name, id }] : [];
+    if (name === `${OPENCODE}execute`) {
+      const servers = new Set(
+        [...String(input.code).matchAll(SCRIPT_SERVER)].map(
+          ([, plain, quoted]) => plain ?? quoted ?? ""
+        )
+      );
+      return [...servers].flatMap((server) => {
+        const use = openCodeServer(server);
+        return use ? [{ ...use, id }] : [];
+      });
+    }
+    return name.startsWith("mcp__") && !name.startsWith(OPENCODE)
+      ? [{ kind: "mcp", name, id }]
+      : [];
   });
 };
 

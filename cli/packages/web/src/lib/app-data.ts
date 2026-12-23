@@ -2,7 +2,8 @@
 
 import { projectName, withProject } from "@agentry/core/messages";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { orpc } from "./orpc.js";
+import { useEffect } from "react";
+import { client, orpc } from "./orpc.js";
 
 export const useAppData = () => {
   const info = useQuery(orpc.info.queryOptions());
@@ -20,9 +21,24 @@ export const useAppData = () => {
   };
 };
 
+// What was used comes from the logs, which can take seconds to read, so the page shows first and gets it afterwards. The
+// frame calls this once per page load.
+export const useUsageRefresh = (dir: string) => {
+  const queries = useQueryClient();
+  useEffect(() => {
+    if (dir !== "") {
+      client
+        .refreshUsage({ dir })
+        .then(() => queries.invalidateQueries({ queryKey: orpc.load.key() }))
+        // Without it the Used column stays as it was.
+        .catch(() => undefined);
+    }
+  }, [dir, queries]);
+};
+
 export const useReload = () => {
-  const client = useQueryClient();
-  return () => client.invalidateQueries({ queryKey: orpc.load.key() });
+  const queries = useQueryClient();
+  return () => queries.invalidateQueries({ queryKey: orpc.load.key() });
 };
 
 // The project's name, and `named` to say it in a text that has the words "this project".

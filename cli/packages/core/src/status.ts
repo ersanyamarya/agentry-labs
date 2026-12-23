@@ -25,7 +25,10 @@ import type {
   ReadError,
   SkillItem,
   SkippedSkills,
+  UsagePeriod,
 } from "./types.js";
+import { withUsage } from "./usage-match.js";
+import { createUsageStore } from "./usage-store.js";
 
 const MCP_TOOLS = "MCP tool lists";
 
@@ -68,6 +71,8 @@ export interface StatusData {
   project: { cwd: string; root: string; repoKey: string; trusted: boolean };
   skills: { items: SkillItem[]; skipped: SkippedSkills[] };
   tokens: { measured: number; unit: string; notMeasured: string[] };
+  /** The period behind each item's `usage`, as last read by `agentry usage` or a UI; absent when nothing was read yet. */
+  usage?: UsagePeriod;
   version: 1;
 }
 
@@ -75,6 +80,8 @@ export interface StatusOptions {
   err?: (text: string) => void;
   out?: (text: string) => void;
   platform?: NodeJS.Platform;
+  /** False leaves out what the last reading of the logs says about use. */
+  usage?: boolean;
 }
 
 export const createStatus = (
@@ -83,6 +90,7 @@ export const createStatus = (
     out = console.log,
     err = console.error,
     platform = process.platform,
+    usage = true,
   }: StatusOptions = {}
 ) => {
   const skillsReader = createSkillsReader(paths);
@@ -146,18 +154,25 @@ export const createStatus = (
     const allMeasured =
       loaded.length > 0 && loaded.every(({ cost }) => cost && !cost.stale);
 
+    const root = paths.projectRoot(start);
+    const repoKey = paths.repoKey(start);
+    const used = withUsage(
+      paths,
+      { skills: skillResult.skills, servers, root, repoKey },
+      usage ? createUsageStore(paths).cached() : null
+    );
+
     return {
       version: 1,
       project: {
         cwd: start,
-        root: paths.projectRoot(start),
-        repoKey: paths.repoKey(start),
+        root,
+        repoKey,
         trusted: hookResult.trusted,
       },
-      skills: { items: skillResult.skills, skipped: skillResult.skipped },
-      mcp: {
-        servers,
-      },
+      skills: { items: used.skills, skipped: skillResult.skipped },
+      mcp: { servers: used.servers },
+      ...(used.period && { usage: used.period }),
       hooks: {
         items: hookResult.hooks.map((hook) => ({ ...hook, tokens: null })),
         disableAllHooks: hookResult.disableAllHooks,

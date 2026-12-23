@@ -128,6 +128,30 @@ export interface SettingsLayer {
 export type SkillKind = "file" | "symlink" | "broken";
 export type SkillState = "active" | "broken" | PluginState;
 
+/** How often a loaded skill or MCP server was used in the period of `UsagePeriod`. */
+export interface ItemUsage {
+  /** When it was added or last linked (ISO); null when nothing on disk says so. */
+  addedAt: string | null;
+  /** ISO time of the last use in the period; null when none was found. */
+  lastUse: string | null;
+  /** Added inside the period and not used before that, so there was less time to use it. */
+  new: boolean;
+  sessions: number;
+  uses: number;
+}
+
+/** The time the logs cover, and which coding agents they are from. */
+export interface UsagePeriod {
+  /** The logs are complete from here: later than `from` when older logs are gone. */
+  completeFrom: string;
+  days: number;
+  from: string;
+  /** The coding agents whose logs were read. */
+  measured: string[];
+  /** When the logs were last read. */
+  to: string;
+}
+
 export interface SkillItem {
   /** Parsed YAML frontmatter of SKILL.md, key to value; absent when the file has none. */
   frontmatter?: Record<string, string>;
@@ -141,6 +165,8 @@ export interface SkillItem {
   target?: string;
   /** Estimated description tokens; null for a broken skill. */
   tokens: number | null;
+  /** In `agentry status`, for a loaded skill, once the logs were read. */
+  usage?: ItemUsage;
 }
 
 export interface SkippedSkills {
@@ -177,6 +203,8 @@ export interface McpServerItem {
   state: McpState;
   transport: string;
   url?: string;
+  /** In `agentry status`, for a server that loads here, once the logs were read. */
+  usage?: ItemUsage;
 }
 
 export type HookState = "active" | "disabled" | "untrusted" | PluginState;

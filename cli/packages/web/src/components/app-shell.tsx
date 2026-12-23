@@ -3,7 +3,7 @@
 import { useRouterState } from "@tanstack/react-router";
 import { useState } from "react";
 import { useShortcuts } from "../hooks/use-shortcuts.js";
-import { useAppData } from "../lib/app-data.js";
+import { useAppData, useUsageRefresh } from "../lib/app-data.js";
 import { ScopeProvider } from "../lib/scope.js";
 import { AppHeader } from "./app-header.js";
 import { HelpDialog } from "./help-dialog.js";
@@ -15,7 +15,8 @@ import { TooltipProvider } from "./ui/tooltip.js";
 const LOADS = new Set(["", "skills", "mcp", "hooks", "rules", "agents"]);
 
 export const AppShell = ({ children }: { children: React.ReactNode }) => {
-  const { data, version } = useAppData();
+  const { data, dir, version } = useAppData();
+  useUsageRefresh(dir);
   const [help, setHelp] = useState(false);
   const screen = useRouterState({
     select: (state) => state.location.pathname.split("/")[1],

@@ -22,6 +22,7 @@ import {
   maskUrl,
   maskValue,
 } from "./mask.js";
+import { messages } from "./messages.js";
 import {
   findEntry,
   opencodeConfigFile,
@@ -41,7 +42,9 @@ import type {
   SettingsLayer,
   Severity,
   SkillItem,
+  UsagePeriod,
 } from "./types.js";
+import { daysBetween } from "./usage-words.js";
 
 /** What every rule gets: the masked inventory, the settings files and a few helpers. Built by lib/doctor.ts. */
 export interface DoctorContext {
@@ -55,7 +58,8 @@ export interface DoctorContext {
   layers: SettingsLayer[];
   /** The (skip+1)th line (1-based) of `file` that contains `needle`, or undefined. */
   line: (file: string, needle: string, skip?: number) => number | undefined;
-  mcp: { servers: McpServerItem[] };
+  /** `tokens` is what the server adds at the start of a session, when it was measured. */
+  mcp: { servers: (McpServerItem & { tokens?: number | null })[] };
   /** What OpenCode loads here; every OpenCode rule returns nothing when `opencode.present` is false. */
   opencode: OpenCodeInventory;
   paths: Paths;
@@ -65,6 +69,8 @@ export interface DoctorContext {
   /** Old name -> new name. */
   renames: Record<string, string>;
   skills: { items: SkillItem[] };
+  /** The period behind each item's `usage`; absent when the logs were never read. */
+  usage?: UsagePeriod | undefined;
   which: (command: string) => boolean;
 }
 
@@ -1737,6 +1743,104 @@ const opencodeStaleShare: Rule = {
   },
 };
 
+// ---- use ----
+
+const COSTLY = 100;
+const ENOUGH_DAYS = 30;
+/** Older readings of the logs say too little about today. */
+const FRESH_DAYS = 7;
+
+// The command that takes a skill out of every session; undefined for one that belongs to this repo or to another tool.
+const unloadSkill = (skill: SkillItem): string | undefined => {
+  if (skill.shelfGroup) {
+    return `agentry shelf off ${skill.shelfGroup}/${skill.name}${skill.scope === "user" ? " --global" : ""}`;
+  }
+  return skill.scope === "user" && skill.kind === "file"
+    ? `agentry shelf shelve ${basename(skill.source)} misc`
+    : undefined;
+};
+
+// Advice only: the logs can miss use, and a skill can help without being called.
+const costlyNoUse: Rule = {
+  id: "costly-no-use",
+  run: ({ usage, skills, mcp, plugins, hooks }) => {
+    if (
+      !usage ||
+      daysBetween(new Date(usage.completeFrom), new Date(usage.to)) <
+        ENOUGH_DAYS ||
+      daysBetween(new Date(usage.to), new Date()) > FRESH_DAYS
+    ) {
+      return [];
+    }
+    const words = messages().usage.costly;
+    const idle = (item: { usage?: SkillItem["usage"] }) =>
+      item.usage !== undefined && item.usage.uses === 0 && !item.usage.new;
+    const advise = (
+      message: (name: string, tokens: number, where: string) => string,
+      name: string,
+      tokens: number | null | undefined,
+      file: string,
+      fix: string | undefined
+    ) =>
+      fix && (tokens ?? 0) > COSTLY
+        ? [
+            finding(
+              "costly-no-use",
+              "info",
+              message(name, tokens ?? 0, usage.measured.join(" and ")),
+              file,
+              { fix }
+            ),
+          ]
+        : [];
+    return [
+      ...skills.items
+        .filter((skill) => !skill.plugin && idle(skill))
+        .flatMap((skill) =>
+          advise(
+            words.skill,
+            skill.name,
+            skill.tokens,
+            skill.source,
+            unloadSkill(skill)
+          )
+        ),
+      ...mcp.servers
+        .filter((server) => !server.plugin && idle(server))
+        .flatMap((server) =>
+          advise(
+            words.mcp,
+            server.name,
+            server.tokens,
+            server.source,
+            `agentry mcp disable ${server.name}`
+          )
+        ),
+      // A plugin goes as a whole, so all of it has to be idle; one with hooks works without being called.
+      ...plugins.items
+        .filter(
+          ({ id, state }) =>
+            state === "active" &&
+            !hooks.items.some(({ plugin }) => plugin === id)
+        )
+        .flatMap((plugin) => {
+          const mine = [...skills.items, ...mcp.servers].filter(
+            (item) => item.plugin === plugin.id && item.state === "active"
+          );
+          return mine.length > 0 && mine.every(idle)
+            ? advise(
+                words.plugin,
+                plugin.name,
+                mine.reduce((sum, { tokens }) => sum + (tokens ?? 0), 0),
+                mine[0]?.source ?? "",
+                `agentry plugin disable ${plugin.name}`
+              )
+            : [];
+        }),
+    ];
+  },
+};
+
 export const rules: Rule[] = [
   dupPluginScope,
   dupSkillName,
@@ -1770,4 +1874,5 @@ export const rules: Rule[] = [
   opencodeMcpSecret,
   opencodeAgentInvalid,
   opencodeStaleShare,
+  costlyNoUse,
 ];

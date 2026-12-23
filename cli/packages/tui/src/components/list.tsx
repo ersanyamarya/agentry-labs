@@ -96,6 +96,15 @@ const nameText = (row: Row, width: number) => {
     ? pad(middle(row.label, nameWidth), nameWidth)
     : end(row.label, nameWidth);
 };
+// Names come first: a row whose name column would be too narrow loses its optional cells. All rows of a list have the same
+// cells, so they lose them together.
+const MIN_NAME = 14;
+export const fitCells = (row: Row, width: number): Row =>
+  row.cells?.some((cell) => cell.optional) &&
+  width - rightWidth(row) - GAP - 1 - (row.state === undefined ? 0 : 2) <
+    MIN_NAME
+    ? { ...row, cells: row.cells.filter((cell) => !cell.optional) }
+    : row;
 const markText = (row: Row) =>
   row.state === undefined ? "" : `${stateMark(row.state).mark} `;
 
@@ -107,7 +116,7 @@ export const rowLine = (
   marker = " ",
   color = true
 ) => {
-  const row = withStateCell(stated, color);
+  const row = fitCells(withStateCell(stated, color), width);
   return `${marker}${markText(row)}${nameText(row, width)}${row.cells ? `${" ".repeat(GAP)}${row.cells.map((cell) => cellText(cell, color)).join(" ".repeat(GAP))}` : ""}`;
 };
 
@@ -177,7 +186,7 @@ export const ListPane = ({
     <Box flexDirection="column" flexShrink={0} width={boxWidth}>
       {rows.length === 0 ? <Text dimColor>{"  (nothing here)"}</Text> : null}
       {shown.map((stated, index) => {
-        const row = withStateCell(stated, color);
+        const row = fitCells(withStateCell(stated, color), width);
         const mark = row.state === undefined ? undefined : stateMark(row.state);
         if (row.blank) {
           return <Text key={row.id}> </Text>;

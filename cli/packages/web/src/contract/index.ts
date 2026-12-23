@@ -14,11 +14,13 @@ import { openFile } from "./open-file.js";
 import { pluginsContract } from "./plugins.js";
 import { rulesContract } from "./rules.js";
 import { skillsContract } from "./skills.js";
+import { refreshUsage } from "./usage.js";
 
 export const contract = {
   info,
   load,
   openFile,
+  refreshUsage,
   skills: skillsContract,
   mcp: mcpContract,
   hooks: hooksContract,

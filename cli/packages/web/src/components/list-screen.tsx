@@ -40,8 +40,9 @@ export interface Column<T> {
   cell: (row: T) => ReactNode;
   className?: string;
   header: string;
-  // Clicking the header sorts the rows by this value; a column without one is not sortable.
-  sortValue?: (row: T) => number | string;
+  // Clicking the header sorts the rows by this value; a column without one is not sortable. Rows where it is
+  // undefined (nothing known) come last either way.
+  sortValue?: (row: T) => number | string | undefined;
 }
 
 export interface Selection {
@@ -121,6 +122,9 @@ export const ListScreen = <T,>({
     return [...rows].sort((a, b) => {
       const left = value(a);
       const right = value(b);
+      if (left === undefined || right === undefined) {
+        return Number(left === undefined) - Number(right === undefined);
+      }
       const result =
         typeof left === "number" && typeof right === "number"
           ? left - right

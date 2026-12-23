@@ -134,7 +134,7 @@ describe("rows carry the styles", () => {
         .find((part) => part.text.startsWith("~"))!.style,
       { color: "yellow" }
     );
-    assert.match(group!.note!, /1 skill\s+~240\s+○\s+○/);
+    assert.match(group!.note!, /1 skill\s+~240\s+-\s+○\s+○/);
   });
 
   test("doctor headers carry the severity icon and colour; the row colours only its [id]", () => {
@@ -224,7 +224,7 @@ describe("rendered with real escape codes", () => {
     assert.match(stripAnsi(ui.frame()!), /not loaded/);
     assert.match(
       stripAnsi(ui.frame()!),
-      /video\s+2 skills\s+~\d+\s+o not loaded\s+o not loaded/
+      /video\s+2 skills\s+~\d+\s+-\s+o not loaded\s+o not loaded/
     );
     await ui.press("7");
     await ui.until(/\[fake-bad\]/);

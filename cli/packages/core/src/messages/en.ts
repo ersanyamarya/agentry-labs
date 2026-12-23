@@ -536,7 +536,7 @@ export const en = {
       ["← / →, 1-9", "switch section"],
       ["↑ / ↓", "move between rows"],
       ["/", "search the rows (enter keeps it)"],
-      ["o", "sort the rows: by name, or by cost where the tab has one"],
+      ["o", "sort the rows: by name, by cost or by use where the tab has them"],
       ["*", "mark a row; the next key then applies to all marked rows"],
       ["esc", "clear the search or the marks"],
       ["e", "open the selected row's file in $EDITOR"],
@@ -611,6 +611,8 @@ export const en = {
       nameDesc: "sorted by name, reversed (o changes)",
       costDesc: "sorted, largest first (o changes)",
       costAsc: "sorted, smallest first (o changes)",
+      usedDesc: "sorted, most used first (o changes)",
+      usedAsc: "sorted, least used first (o changes)",
     },
   },
   skills: {
@@ -973,15 +975,29 @@ export const en = {
     added: (date: string) => `new, added ${date}`,
     elsewhere: (names: string, more: number) =>
       `Also used, but not loaded here now (built in, removed or from another project): ${names}${more > 0 ? ` and ${more} more` : ""}.`,
-    period: (from: string, to: string, logs: number) =>
-      `Period: ${from} to ${to}, all projects. Read: ${howMany(logs, "Claude Code log")}.`,
+    period: (from: string, to: string, logs: number, sessions: number | null) =>
+      `Period: ${from} to ${to}, all projects. Read: ${howMany(logs, "Claude Code log")}${sessions === null ? "" : ` and ${howMany(sessions, "OpenCode session")}`}.`,
     short: (from: string) =>
       `The logs are complete only from ${from}, so earlier use can be missing. Claude Code deletes old logs (cleanupPeriodDays) or was not used before.`,
     noLogs: (days: number, folder: string) =>
-      `No Claude Code logs from the last ${howMany(days, "day")} in ${folder}, so use cannot be told.`,
+      `No logs from the last ${howMany(days, "day")} in ${folder}, so use cannot be told.`,
     notMeasured: (names: string) => `Not measured: ${names}.`,
-    viaOpenCode: (n: number) =>
-      `${howMany(n, "call")} went through OpenCode, which hides the MCP server used. An MCP server used there can show "no use found".`,
+    daysShort: (days: number) => (days <= 0 ? "today" : `${days}d`),
+    since: (from: string, agents: string) => `since ${from}, ${agents}`,
+    column: "Used",
+    detail: {
+      used: (used: string) => `used: ${used}`,
+      period: (period: string) => `period: ${period}`,
+    },
+    labels: { used: "Used", period: "Period" },
+    costly: {
+      skill: (name: string, tokens: number, agents: string) =>
+        `skill "${name}" adds ~${tokens} tokens to every session, and no use was found in the last 30 days of ${agents}`,
+      mcp: (name: string, tokens: number, agents: string) =>
+        `MCP server "${name}" adds ~${tokens} tokens to every session, and no use was found in the last 30 days of ${agents} (ignore this if you added it recently)`,
+      plugin: (name: string, tokens: number, agents: string) =>
+        `plugin "${name}" adds ~${tokens} tokens to every session, and no use of its skills or MCP servers was found in the last 30 days of ${agents}`,
+    },
     unreadable: (n: number) =>
       `warning: ${howMany(n, "log")} could not be read.`,
   },

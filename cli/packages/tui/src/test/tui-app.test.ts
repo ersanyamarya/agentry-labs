@@ -77,7 +77,7 @@ describe("skills tab", () => {
   test("shows the same token cost as agentry shelf list", async () => {
     const listed = ui.fx.run(["shelf", "list"]).stdout;
     assert.match(listed, /video .*~10 tokens/);
-    assert.match(ui.frame()!, /video\s+2 skills\s+~10\s+○\s+○/);
+    assert.match(ui.frame()!, /video\s+2 skills\s+~10\s+-\s+○\s+○/);
   });
 
   test("space toggles a row in this project, g toggles it for all projects, and enter expands the bundle", async () => {
@@ -89,14 +89,14 @@ describe("skills tab", () => {
     assert.ok(
       lstatSync(join(ui.fx.repo, ".claude/skills/trim")).isSymbolicLink()
     );
-    await ui.until(/trim\s+library\s+~10\s+●\s+○/);
+    await ui.until(/trim\s+library\s+~10\s+-\s+●\s+○/);
     await ui.press(KEYS.space);
     await ui.until(/video\/trim off in/);
     assert.ok(!existsSync(join(ui.fx.repo, ".claude/skills/trim")));
 
     await ui.press("g");
     await ui.until(/video\/trim on in/);
-    await ui.until(/trim\s+library\s+~10\s+○\s+●/);
+    await ui.until(/trim\s+library\s+~10\s+-\s+○\s+●/);
     assert.ok(lstatSync(join(ui.fx.configDir, "skills/trim")).isSymbolicLink());
     assert.ok(!existsSync(join(ui.fx.repo, ".claude/skills/trim")));
   });

@@ -97,7 +97,7 @@ describe("layout by width", () => {
     assert.match(ui.frame()!, /╭─+╮/);
     const box = lines().find((line) => line.includes("╭"));
     assert.ok(
-      box!.indexOf("╭") < 70,
+      box!.indexOf("╭") < 80,
       "the details box sits next to the list, not at the far edge"
     );
   });

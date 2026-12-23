@@ -21,6 +21,8 @@ export interface Seg {
 // One fixed-width column on the right of a row.
 export interface Cell {
   align: "left" | "right";
+  /** Left out when the names would get too little room (see list.tsx). */
+  optional?: boolean;
   parts: Seg[];
   width: number;
 }
@@ -83,6 +85,8 @@ export interface Row {
   skill?: string;
   // The number the sort key orders by (tokens, or bytes in Backups); rows without one sort last, whatever the direction.
   sortCost?: number;
+  /** How often the item was used, for the same key; rows without one sort last too. */
+  sortUsed?: number;
   // The state word (active, on, off, disabled, parked, partial...). When set, ListPane draws its mark (stateMark in
   // theme.ts) between the cursor and the name, dims the whole row when it is off, disabled or parked, and under NO_COLOR
   // adds the word as a trailing STATE column. Rows without it draw as before. A column-header row above stated rows sets

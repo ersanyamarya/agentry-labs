@@ -132,12 +132,12 @@ are checked in screenshots.
 
 | Done | Task | Model |
 |---|---|---|
-| [ ] | `usage-opencode.ts`: read `opencode.db` read-only with `node:sqlite`, loaded only when needed. Take tool and skill calls, and server names from the code of `execute` calls. If SQLite or the table is missing, report OpenCode as "not measured". | claude-agent/sonnet |
-| [ ] | Merge both sources by call id. For OpenCode sessions run through Claude Code, first check why some ids appear in only one source, log the finding, then choose which source wins. | claude-agent/sonnet |
-| [ ] | `status --json`: optional `usage` on skills and servers, from the cache only, so `status` stays fast. | claude-agent/sonnet |
-| [ ] | Terminal and web UI: a Used column ("12x, 3 days ago" or "no use found"), sortable, plus the period in the details. Refresh the cache in the background. | claude-agent/sonnet |
-| [ ] | Doctor advice `costly-no-use`: over 100 tokens at start and no use in at least 30 covered days. It names the command to turn the item off, is never an error and never an automatic fix. | claude-agent/sonnet |
-| [ ] | Update `ui.md` and regenerate the README screenshots. | claude-agent/haiku |
+| [x] | `usage-opencode.ts`: read `opencode.db` read-only with `node:sqlite`, loaded only when needed. Take tool and skill calls, and server names from the code of `execute` calls. If SQLite or the table is missing, report OpenCode as "not measured". | claude-agent/sonnet |
+| [x] | Merge both sources by call id. For OpenCode sessions run through Claude Code, first check why some ids appear in only one source, log the finding, then choose which source wins. | claude-agent/sonnet |
+| [x] | `status --json`: optional `usage` on skills and servers, from the cache only, so `status` stays fast. | claude-agent/sonnet |
+| [x] | Terminal and web UI: a Used column ("12x, 3 days ago" or "no use found"), sortable, plus the period in the details. Refresh the cache in the background. | claude-agent/sonnet |
+| [x] | Doctor advice `costly-no-use`: over 100 tokens at start and no use in at least 30 covered days. It names the command to turn the item off, is never an error and never an automatic fix. | claude-agent/sonnet |
+| [x] | Update `ui.md` and regenerate the README screenshots. | claude-agent/haiku |
 
 ## Out of scope
 
@@ -181,3 +181,11 @@ are checked in screenshots.
 | 2026-12-23 | Phase 5: only logs changed inside the period are opened. On the author's Mac (1.5 GB of logs) the first run takes 1.8 seconds and the next 0.16. An independent count of the raw logs gave the same numbers. |
 | 2026-12-23 | Phase 5: "new" is the date of the skill's folder or link, or of the plugin's install, and only when there is no earlier use. Nothing records when an MCP server was added by hand, so it never shows "new". |
 | 2026-12-23 | Phase 5: most calls on the author's Mac go through OpenCode running Claude Code (15,000 in 30 days). Its skill calls are counted; the MCP server behind a call is not visible in the tool name, so `usage` prints how many there were. Phase 6 should read them. |
+| 2026-12-23 | Phase 6: why ids are in one source only: OpenCode drops the calls of deleted sessions (its database here starts on 2026-12-05), and calls by models other than Claude Code never reach Claude's logs. All 7,113 shared ids had the same tool name in both. So both sources are needed, merged by call id. |
+| 2026-12-23 | Phase 6: OpenCode wins for a shared call. It lists the tools a script really called; Claude's log only has the script, from which agentry takes the server names when OpenCode no longer has the session. |
+| 2026-12-23 | Phase 6: one script is one use of each server it calls. Counting every call in a loop would make browser servers look about 10 times as busy, and Claude's log cannot tell how often a loop ran. |
+| 2026-12-23 | Phase 6: tools OpenCode's plugins add directly (`ctx_search`, `hindsight_search_pages`) are not uses of the MCP server with a similar name. Servers with `codemode: false` look the same, so they are not counted either; the docs say so. |
+| 2026-12-23 | Phase 6: SQL returns only names, ids, times and folders, so no text from a session reaches agentry. Opening the database while OpenCode is not running can leave SQLite's empty `-wal` and `-shm` files next to it, which is normal for SQLite. |
+| 2026-12-23 | Phase 6: `status`, `doctor` and the first screen of the UIs only use the last reading. The UIs read new logs after the first screen, and quitting stops that. `status` still takes about 0.13 seconds. |
+| 2026-12-23 | Phase 6: `costly-no-use` skips new items, plugins with hooks (they work without being called), skills that are part of the repo, and readings older than 7 days. |
+| 2026-12-23 | Phase 6: the terminal lists are 10 columns wider beside the details, and a narrow terminal drops the Used column rather than cut the names. |

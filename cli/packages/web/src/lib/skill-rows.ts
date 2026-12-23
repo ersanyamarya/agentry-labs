@@ -2,6 +2,7 @@
 // ~/.claude or this project, and per plugin skill. Pure, so it is tested without a server.
 
 import { messages } from "@agentry/core/messages";
+import type { ItemUsage } from "@agentry/core/types";
 import type { LoadData } from "../contract/index.js";
 import type { Scope } from "./scope.js";
 
@@ -20,10 +21,15 @@ export interface SkillRow {
   // The shelf target core resolves ("group/skill"), or the folder name for an installed skill.
   target: string;
   tokens: number | null;
+  usage?: ItemUsage | undefined;
 }
 
 export const skillRows = (load: LoadData): SkillRow[] => {
   const rows: SkillRow[] = [];
+  const usageIn = (group: string, name: string) =>
+    load.status.skills.items.find(
+      (item) => item.shelfGroup === group && item.name === name && item.usage
+    )?.usage;
   for (const group of load.groups.items) {
     for (const item of group.items) {
       if (item.kind === "skills") {
@@ -37,6 +43,7 @@ export const skillRows = (load: LoadData): SkillRow[] => {
           global: item.global,
           source: item.source,
           tokens: item.tokens,
+          usage: usageIn(group.name, item.name),
           ...(item.frontmatter ? { frontmatter: item.frontmatter } : {}),
           broken: false,
         });
@@ -63,6 +70,7 @@ export const skillRows = (load: LoadData): SkillRow[] => {
       global: kind === "global",
       source: item.source,
       tokens: item.tokens,
+      usage: item.usage,
       ...(item.frontmatter ? { frontmatter: item.frontmatter } : {}),
       broken: item.state === "broken" || item.kind === "broken",
     });

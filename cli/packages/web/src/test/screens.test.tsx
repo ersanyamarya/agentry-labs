@@ -120,6 +120,48 @@ describe("MCP", () => {
     expect(screen.getByText(/not measured; run agentry mcp cost/)).toBeTruthy();
   });
 
+  test("a server shows how often it was used, or that no use was found", async () => {
+    const loaded = loadFixture();
+    const [demo, other] = loaded.status.mcp.servers;
+    if (demo && other) {
+      const none = { addedAt: null, lastUse: null, new: false, sessions: 0 };
+      demo.usage = { ...none, uses: 0 };
+      other.usage = {
+        ...none,
+        uses: 12,
+        sessions: 2,
+        lastUse: new Date().toISOString(),
+      };
+    }
+    loaded.status.usage = {
+      completeFrom: "2026-11-23T10:00:00.000Z",
+      days: 30,
+      from: "2026-11-23T10:00:00.000Z",
+      measured: ["Claude Code", "OpenCode"],
+      to: "2026-12-23T10:00:00.000Z",
+    };
+    mockClient.load.mockImplementation(async () => loaded);
+    mount(<McpScreen />);
+    await userEvent.click(await inTable().findByText("projsrv"));
+    expect(inTable().getByText("no use found")).toBeTruthy();
+    expect(inTable().getByText("12x")).toBeTruthy();
+    expect(screen.getByText("12x, today")).toBeTruthy();
+    expect(
+      screen.getByText("since 2026-11-23, Claude Code and OpenCode")
+    ).toBeTruthy();
+    // Least used first; the parked server, of which nothing is known, stays last.
+    await userEvent.click(inTable().getByRole("button", { name: /Used/ }));
+    const names = () =>
+      inTable()
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => /demo|projsrv/.exec(row.textContent ?? "")?.[0]);
+    expect(names().slice(0, 2)).toEqual(["demo", "projsrv"]);
+    await userEvent.click(inTable().getByRole("button", { name: /Used/ }));
+    expect(names().slice(0, 2)).toEqual(["projsrv", "demo"]);
+    mockClient.load.mockImplementation(async () => loadFixture());
+  });
+
   test("remove previews first", async () => {
     mount(<McpScreen />);
     await inTable().findByText("demo");

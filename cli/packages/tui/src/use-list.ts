@@ -3,7 +3,8 @@
 // holds the "typing" lock (see use-flow.ts), so q and the tab keys reach nobody. `*` marks or unmarks the selected row
 // and esc (when no filter is active) clears the marks; a tab applies a bulk action to `marked` (see bulk-flow.ts).
 // `o` orders the rows inside each section (headers and blank lines keep their place): name ascending, name descending,
-// cost highest first, cost lowest first (skipped when the tab has no cost), then the tab's own order.
+// cost highest first, cost lowest first, most used first, least used first (each skipped when the tab has none), then the
+// tab's own order.
 
 import { messages } from "@agentry/core/messages";
 import type { Key } from "ink";
@@ -26,25 +27,36 @@ export const filterRows = (rows: Row[], query: string) => {
 };
 
 export interface SortMode {
-  by: "name" | "cost";
+  by: "name" | "cost" | "used";
   desc: boolean;
 }
 
-// The next order after one `o` press. Cost steps are skipped when no row has a sortCost.
+// The next order after one `o` press. Cost and use steps are skipped when no row has the number.
 export const nextSort = (
   current: SortMode | null,
-  hasCost: boolean
+  hasCost: boolean,
+  hasUsed = false
 ): SortMode | null => {
-  if (!current) {
-    return { by: "name", desc: false };
-  }
-  if (current.by === "name") {
-    if (current.desc) {
-      return hasCost ? { by: "cost", desc: true } : null;
-    }
-    return { by: "name", desc: true };
-  }
-  return current.desc ? { by: "cost", desc: false } : null;
+  const orders: SortMode[] = [
+    { by: "name", desc: false },
+    { by: "name", desc: true },
+    ...(hasCost
+      ? ([
+          { by: "cost", desc: true },
+          { by: "cost", desc: false },
+        ] as const)
+      : []),
+    ...(hasUsed
+      ? ([
+          { by: "used", desc: true },
+          { by: "used", desc: false },
+        ] as const)
+      : []),
+  ];
+  const at = orders.findIndex(
+    ({ by, desc }) => by === current?.by && desc === current.desc
+  );
+  return orders[at + 1] ?? null;
 };
 
 // The name a row sorts by: a group uses its own name; the label loses its indent and expand arrow.
@@ -54,15 +66,17 @@ const sortName = (row: Row) =>
     .toLowerCase();
 
 const compare = (mode: SortMode) => (a: Row, b: Row) => {
-  if (mode.by === "cost") {
-    // Rows without a cost always sit last, whatever the direction.
-    if (a.sortCost === undefined) {
-      return b.sortCost === undefined ? 0 : 1;
+  if (mode.by !== "name") {
+    const field = mode.by === "cost" ? "sortCost" : "sortUsed";
+    const [left, right] = [a[field], b[field]];
+    // Rows without the number always sit last, whatever the direction.
+    if (left === undefined) {
+      return right === undefined ? 0 : 1;
     }
-    if (b.sortCost === undefined) {
+    if (right === undefined) {
       return -1;
     }
-    return mode.desc ? b.sortCost - a.sortCost : a.sortCost - b.sortCost;
+    return mode.desc ? right - left : left - right;
   }
   const result = sortName(a).localeCompare(sortName(b));
   return mode.desc ? -result : result;
@@ -124,6 +138,9 @@ const sortText = (sort: SortMode | null) => {
   if (sort.by === "name") {
     return sort.desc ? labels.nameDesc : labels.nameAsc;
   }
+  if (sort.by === "used") {
+    return sort.desc ? labels.usedDesc : labels.usedAsc;
+  }
   return sort.desc ? labels.costDesc : labels.costAsc;
 };
 
@@ -143,6 +160,10 @@ export const useList = ({
   const [sort, setSort] = React.useState<SortMode | null>(null);
   const hasCost = React.useMemo(
     () => all.some((one) => one.sortCost !== undefined),
+    [all]
+  );
+  const hasUsed = React.useMemo(
+    () => all.some((one) => one.sortUsed !== undefined),
     [all]
   );
   const filtered = React.useMemo(() => filterRows(all, query), [all, query]);
@@ -186,7 +207,7 @@ export const useList = ({
     if (input === "/") {
       type(true);
     } else if (input === "o") {
-      setSort((old) => nextSort(old, hasCost));
+      setSort((old) => nextSort(old, hasCost, hasUsed));
     } else if (key.escape && query) {
       setQuery("");
     } else if (marks && input === "*" && row && !row.header) {

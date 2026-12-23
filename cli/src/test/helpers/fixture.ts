@@ -100,6 +100,9 @@ export const createFixture = ({
     CLAUDE_CONFIG_DIR: configDir,
     AGENTRY_HOME: home,
     COPILOT_HOME: "",
+    // Never the real OpenCode database.
+    OPENCODE_DB: "",
+    XDG_DATA_HOME: "",
     PATH: pathWithoutTrail(),
     AGENTRY_MANAGED_DIR: managedDir,
     AGENTRY_RENAMES: '{"graft":"trail"}',

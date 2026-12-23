@@ -46,6 +46,7 @@ import {
 import { Input } from "./ui/input.js";
 import { Kbd } from "./ui/kbd.js";
 import { Switch } from "./ui/switch.js";
+import { Used, usedFields } from "./used.js";
 import { Weight } from "./weight.js";
 
 const m = messages();
@@ -335,6 +336,14 @@ export const SkillsScreen = () => {
         </dd>
         <dt className="text-muted-foreground">{t.cost}</dt>
         <dd className="text-body">{tokensText(selected.tokens)}</dd>
+        {usedFields(selected.usage, data?.status.usage).map(
+          ([label, value]) => (
+            <Fragment key={label}>
+              <dt className="text-muted-foreground">{label}</dt>
+              <dd className="text-body">{value}</dd>
+            </Fragment>
+          )
+        )}
         {selected.group ? (
           <>
             <dt className="text-muted-foreground">{t.group}</dt>
@@ -469,6 +478,12 @@ export const SkillsScreen = () => {
                 tokens={row.tokens}
               />
             ),
+          },
+          {
+            header: m.usage.column,
+            className: "hidden w-32 lg:table-cell",
+            sortValue: (row) => row.usage?.uses,
+            cell: (row) => <Used usage={row.usage} />,
           },
         ]}
         details={details}

@@ -7,7 +7,13 @@ import { formatAge, formatBytes } from "@agentry/core/backups";
 import type { CatalogEntry } from "@agentry/core/catalog";
 import { harnessSummary } from "@agentry/core/harness-summary";
 import { messages } from "@agentry/core/messages";
-import type { SkillItem } from "@agentry/core/types";
+import type { ItemUsage, SkillItem } from "@agentry/core/types";
+import {
+  periodText,
+  usageTogether,
+  usedShort,
+  usedText,
+} from "@agentry/core/usage-words";
 import { type Icons, iconsFor } from "./icons.js";
 import {
   badgeText,
@@ -35,6 +41,7 @@ const {
   plugins: P,
   doctor: Dr,
   harness: Hn,
+  usage: Us,
   core: { mcpCost: MC, detail: D, columns: COL, scopeTitle },
 } = messages();
 
@@ -80,6 +87,28 @@ const withCells = (cells: Cell[]) => ({
     .join("  ")
     .trim(),
 });
+// The Used column: "12x 3d", "0x" when no use was found, "-" when nothing is known (not loaded here, or logs not read yet).
+type Used = Pick<ItemUsage, "lastUse" | "uses"> | undefined;
+const USED_WIDTH = 9;
+const usedCell = (parts: Seg): Cell => ({
+  ...cell(parts, USED_WIDTH, "right"),
+  optional: true,
+});
+const usedCount = (usage: Used) =>
+  usedCell(
+    seg(
+      usage ? usedShort(usage) : "-",
+      usage?.uses === 0 ? { color: "yellow" } : DIM
+    )
+  );
+const usedHeader = usedCell(seg(Us.column, DIM));
+const usedDetails = (data: Data, usage: ItemUsage | undefined) =>
+  usage && data.status.usage
+    ? [
+        Us.detail.used(usedText(usage)),
+        Us.detail.period(periodText(data.status.usage)),
+      ]
+    : [];
 // Wide enough for "all projects" (the scope badge) and the "This project" / "All projects" headers.
 const STATE_WIDTH = 12;
 const SCOPE_WIDTH = 12;
@@ -87,12 +116,14 @@ const SCOPE_WIDTH = 12;
 const skillCells = (
   info: string | Seg,
   count: number | null | undefined,
+  usage: Used,
   first?: Seg | Seg[],
   second?: Seg | Seg[]
 ) =>
   withCells([
     cell(typeof info === "string" ? (info ? seg(info, DIM) : []) : info, 9),
     cell(cost(count), 5, "right"),
+    usedCount(usage),
     cell(first ?? [], STATE_WIDTH, "right"),
     cell(second ?? [], STATE_WIDTH, "right"),
   ]);
@@ -211,6 +242,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
       withCells([
         cell(seg(S.headers.skills, DIM), 9),
         cell(seg(S.headers.cost, DIM), 5, "right"),
+        usedHeader,
         cell(seg(S.headers.project, DIM), STATE_WIDTH, "right"),
         cell(seg(S.headers.global, DIM), STATE_WIDTH, "right"),
       ])
@@ -223,9 +255,16 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
       details: [S.noGroupsDetail],
     });
   }
+  const usageIn = (group: string, skill: string) =>
+    data.status.skills.items.find(
+      (item) => item.shelfGroup === group && item.name === skill && item.usage
+    )?.usage;
   for (const group of data.groups) {
     const skills = group.items.filter((item) => item.kind === "skills");
     const agents = group.items.length - skills.length;
+    const groupUse = usageTogether(
+      skills.map((item) => usageIn(group.name, item.name))
+    );
     const open = expanded.has(group.name);
     const [pState, gState] = [
       groupState(group, "project"),
@@ -238,9 +277,11 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
       target: group.name,
       label: `${open ? "▾" : "▸"} ${group.name}`,
       sortCost: group.tokens,
+      sortUsed: groupUse?.uses,
       ...skillCells(
         S.count(skills.length),
         group.tokens,
+        groupUse,
         markSeg(pState),
         markSeg(gState)
       ),
@@ -258,6 +299,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
     if (open) {
       for (const item of group.items) {
         const isSkill = item.kind === "skills";
+        const usage = isSkill ? usageIn(group.name, item.name) : undefined;
         rows.push({
           id: `item:${group.name}/${item.kind}/${item.name}`,
           kind: isSkill ? "skill" : "agent",
@@ -265,9 +307,11 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
           target: isSkill ? `${group.name}/${item.name}` : undefined,
           label: `    ${item.name}${isSkill ? "" : S.agentSuffix}`,
           sortCost: item.tokens,
+          sortUsed: usage?.uses,
           ...skillCells(
             isSkill ? scopeBadge("shelf") : seg(S.agentWord, DIM),
             item.tokens,
+            usage,
             markSeg(itemState(item, "project")),
             markSeg(itemState(item, "global"))
           ),
@@ -281,6 +325,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
             S.group.thisProject(skillBadgeText(itemState(item, "project"))),
             S.group.allProjects(skillBadgeText(itemState(item, "global"))),
             D.tokens(tokens(item.tokens)),
+            ...usedDetails(data, usage),
             D.source(item.source),
             D.toggle(isSkill ? S.item.toggleSkill : S.item.toggleAgent),
           ],
@@ -311,9 +356,11 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
     why: whyFixed(skill),
     label: `  ${skill.name}`,
     sortCost: skill.tokens ?? undefined,
+    sortUsed: skill.usage?.uses,
     ...withCells([
       cell([], 9),
       cell(cost(skill.tokens), 5, "right"),
+      usedCount(skill.usage),
       cell(
         skill.scope === "project" ? markSeg(skill.state) : [],
         STATE_WIDTH,
@@ -325,7 +372,11 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
         "right"
       ),
     ]),
-    details: [whyFixed(skill), ...skillDetails(skill)],
+    details: [
+      whyFixed(skill),
+      ...skillDetails(skill),
+      ...usedDetails(data, skill.usage),
+    ],
     file: skill.kind === "broken" ? undefined : `${skill.source}/SKILL.md`,
     ...(skill.frontmatter ? { frontmatter: skill.frontmatter } : {}),
   });
@@ -336,6 +387,7 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
   );
   section(S.sections.plugins, plugins, (plugin) => {
     const mine = loaded.filter((skill) => skill.plugin === plugin.id);
+    const usage = usageTogether(mine.map((skill) => skill.usage));
     return {
       id: `plugin-skills:${plugin.id}`,
       kind: "loaded",
@@ -343,9 +395,11 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
       enabled: plugin.state === "active",
       label: `  ${plugin.name}:*`,
       sortCost: plugin.skillTokens,
+      sortUsed: usage?.uses,
       ...skillCells(
         S.count(mine.length),
         plugin.skillTokens,
+        usage,
         scopeBadge("plugin"),
         markSeg(plugin.state)
       ),
@@ -368,7 +422,13 @@ export const skillRows = (data: Data, expanded: Set<string> = new Set()) => {
     kind: "total",
     label: S.total.label,
     sortCost: sum.total,
-    ...skillCells("", sum.total, [], []),
+    ...withCells([
+      cell([], 9),
+      cell(cost(sum.total), 5, "right"),
+      usedCell(seg("", DIM)),
+      cell([], STATE_WIDTH, "right"),
+      cell([], STATE_WIDTH, "right"),
+    ]),
     details: [
       S.total.total(sum.total),
       S.total.global(sum.global),
@@ -783,12 +843,16 @@ const heaviestFirst = (servers: Data["status"]["mcp"]["servers"]) =>
 export const mcpRows = (data: Data): Row[] => [
   ...(data.status.mcp.servers.length > 0 || data.parked?.length
     ? [
-        columns("h:cols", X.columns.server, [
-          [COL.scope, SCOPE_WIDTH],
-          [X.columns.transport, 9],
-          ["", 16],
-          [S.headers.cost, 6],
-        ]),
+        header("h:cols", X.columns.server, {
+          state: COL.state,
+          ...withCells([
+            cell(seg(COL.scope, DIM), SCOPE_WIDTH),
+            cell(seg(X.columns.transport, DIM), 9),
+            cell([], 16),
+            cell(seg(S.headers.cost, DIM), 6),
+            usedHeader,
+          ]),
+        }),
       ]
     : []),
   ...heaviestFirst(data.status.mcp.servers).map((server) => {
@@ -816,11 +880,13 @@ export const mcpRows = (data: Data): Row[] => [
         : { why: MCP_WHY[server.scope] }),
       state: server.state,
       sortCost: server.cost?.atStart,
+      sortUsed: server.usage?.uses,
       ...withCells([
         cell(scopeBadge(server.scope), SCOPE_WIDTH),
         cell(seg(server.transport, DIM), 9),
         cell(unmarked(server.state), 16),
         cell(cost(server.cost?.atStart), 6),
+        usedCount(server.usage),
       ]),
       file: server.source,
       details: [
@@ -838,6 +904,7 @@ export const mcpRows = (data: Data): Row[] => [
               server.cost.stale
             )
           : `${S.headers.cost.toLowerCase()}: ${MC.none}`,
+        ...usedDetails(data, server.usage),
         ...env,
         ...headers,
         D.source(server.source),
@@ -864,6 +931,7 @@ export const mcpRows = (data: Data): Row[] => [
       cell(seg("-", DIM), 9),
       cell([], 16),
       cell(cost(null), 6),
+      usedCount(undefined),
     ]),
     details: [
       X.detail.server(entry.name),

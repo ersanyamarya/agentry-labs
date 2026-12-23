@@ -22,9 +22,12 @@ import { createMcpReader } from "./inventory/mcp.js";
 import { createOpenCodeReader } from "./inventory/opencode.js";
 import { createPluginsReader } from "./inventory/plugins.js";
 import { createSkillsReader } from "./inventory/skills.js";
+import { createMcpCostStore } from "./mcp-cost-store.js";
 import type { Paths } from "./paths.js";
 import { defaultRenames } from "./renames.js";
 import type { Finding, ReadError, Severity } from "./types.js";
+import { withUsage } from "./usage-match.js";
+import { createUsageStore } from "./usage-store.js";
 
 const SEVERITIES: Severity[] = ["error", "warning", "info"];
 
@@ -131,6 +134,22 @@ export const createDoctor = (
     const opencode = opencodeReader.read({ cwd: start });
     const layers = settingsLayers(paths, start, readErrors);
     const project = { cwd: start, root: paths.projectRoot(start) };
+    const costFor = createMcpCostStore(paths).load();
+    const used = withUsage(
+      paths,
+      {
+        skills: skills.skills,
+        servers: mcp.servers.map((server) => ({
+          ...server,
+          tokens:
+            costFor(server, mcp.sourceOf(server).raw.alwaysLoad)?.atStart ??
+            null,
+        })),
+        root: project.root,
+        repoKey: paths.repoKey(start),
+      },
+      createUsageStore(paths).cached()
+    );
     const ctx: DoctorContext = {
       copilot,
       cwd: start,
@@ -139,8 +158,9 @@ export const createDoctor = (
       paths,
       platform,
       project,
-      skills: { items: skills.skills },
-      mcp: { servers: mcp.servers },
+      skills: { items: used.skills },
+      mcp: { servers: used.servers },
+      usage: used.period,
       hooks: { items: hookResult.hooks },
       plugins: { items: pluginResult.plugins },
       layers,

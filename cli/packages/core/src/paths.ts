@@ -53,6 +53,12 @@ export const createPaths = ({
       ? join(env.XDG_CONFIG_HOME, "opencode")
       : join(home, ".config", "opencode");
 
+  // OpenCode's database, for `agentry usage`; only ever read. OPENCODE_DB is relative to the data directory.
+  const opencodeDb = resolve(
+    env.XDG_DATA_HOME || join(home, ".local", "share"),
+    "opencode",
+    env.OPENCODE_DB || "opencode.db"
+  );
   const projectRoot = (dir: string = cwd): string => {
     try {
       return git(["rev-parse", "--show-toplevel"], dir);
@@ -91,6 +97,7 @@ export const createPaths = ({
     configDir,
     copilotDir,
     opencodeDir,
+    opencodeDb,
     // Copilot also reads personal skills here, unless COPILOT_HOME is not the default.
     agentsSkillsDir: join(home, ".agents", "skills"),
     // False when COPILOT_HOME points away from <home>/.copilot (then ~/.agents/skills is not loaded).

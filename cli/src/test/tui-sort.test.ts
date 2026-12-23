@@ -44,6 +44,29 @@ describe("nextSort", () => {
     ]);
   });
 
+  test("a tab that knows about use adds most and least used", () => {
+    assert.deepEqual(nextSort({ by: "cost", desc: false }, true, true), {
+      by: "used",
+      desc: true,
+    });
+    assert.equal(nextSort({ by: "used", desc: false }, true, true), null);
+    const rows = [
+      row("a", "a", { sortUsed: 0 }),
+      row("b", "b"),
+      row("c", "c", { sortUsed: 9 }),
+    ];
+    assert.deepEqual(ids(sortRows(rows, { by: "used", desc: true })), [
+      "c",
+      "a",
+      "b",
+    ]);
+    assert.deepEqual(ids(sortRows(rows, { by: "used", desc: false })), [
+      "a",
+      "c",
+      "b",
+    ]);
+  });
+
   test("skips cost when the tab has none", () => {
     assert.deepEqual(nextSort({ by: "name", desc: true }, false), null);
   });

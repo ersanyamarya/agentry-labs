@@ -169,8 +169,8 @@ test("when the footer is short of room, `tab sidebar` goes first and `? help` st
 
 test("Skills: This project and All projects hold only a mark, the token total closes the list, and there is no colour legend", () => {
   const frame = stripAnsi(ui.frame()!);
-  assert.match(frame, /Library\s+Skills\s+Cost\s+repo\s+All projects/);
-  assert.match(frame, /▸ audit\s+1 skill\s+~\d+\s+○\s+○/);
+  assert.match(frame, /Library\s+Skills\s+Cost\s+Used\s+repo\s+All projects/);
+  assert.match(frame, /▸ audit\s+1 skill\s+~\d+\s+-\s+○\s+○/);
   assert.doesNotMatch(frame, /\bon\b.*\boff\b.*\bpartial\b/);
   assert.match(frame, /Skills total \(every session\)\s+~\d+\s*$/m);
   assert.doesNotMatch(frame, /^Totals/m);

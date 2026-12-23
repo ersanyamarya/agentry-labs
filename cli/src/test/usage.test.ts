@@ -9,10 +9,9 @@ test("agentry usage: text, --json, --days and usage errors", () => {
   fx = createFixture();
   const text = fx.run(["usage"]);
   assert.equal(text.status, 0);
-  assert.match(text.stdout, /No Claude Code logs from the last 30 days/);
+  assert.match(text.stdout, /No logs from the last 30 days/);
   const json = JSON.parse(fx.run(["usage", "--days", "7", "--json"]).stdout);
-  assert.equal(json.period.days, 7);
-  assert.deepEqual(json.agents.measured, ["Claude Code"]);
+  assert.equal(json.period, null);
   for (const args of [
     ["x"],
     ["--days", "0"],

@@ -33,6 +33,7 @@ import { createRules } from "./rules.js";
 import { createShelf } from "./shelf.js";
 import { createStatus } from "./status.js";
 import type { Finding, FixOptions } from "./types.js";
+import { createUsageStore, DAY, DEFAULT_DAYS } from "./usage-store.js";
 
 const failure = (error: unknown) =>
   `failed (${(error as { code?: string; name?: string } | undefined)?.code ?? (error as { name?: string } | undefined)?.name ?? "error"})`;
@@ -216,6 +217,25 @@ export const createData = ({
         { fetched: false, entries: [] }
       ),
     };
+  };
+
+  // Reads what is new in the logs, so that the next `load` shows it. A UI calls this after its first screen: it can take a
+  // few seconds the first time, and `load` never waits for it.
+  const refreshUsage = async ({
+    dir,
+    signal,
+  }: {
+    dir: string;
+    /** Stops it, so that leaving a UI does not wait for the logs. */
+    signal?: AbortSignal;
+  }) => {
+    const at = now().getTime();
+    await createUsageStore(makePaths(dir)).read(
+      at - DEFAULT_DAYS * DAY,
+      at,
+      signal
+    );
+    return { ok: true };
   };
 
   // Opens one of the files the screens show in the user's editor. The list is read again here, never taken from the caller.
@@ -974,6 +994,7 @@ export const createData = ({
 
   return {
     load,
+    refreshUsage,
     openFile,
     toggleShelf,
     shelveSkill,

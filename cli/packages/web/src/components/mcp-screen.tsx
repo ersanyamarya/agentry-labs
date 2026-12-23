@@ -2,6 +2,7 @@
 // Env values, headers, args and URLs arrive masked from the server; the add and edit forms send what you type to core only.
 
 import { messages } from "@agentry/core/messages";
+import type { ItemUsage } from "@agentry/core/types";
 import { PlusIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import type { LoadData } from "../contract/index.js";
@@ -28,6 +29,7 @@ import { Input } from "./ui/input.js";
 import { Label } from "./ui/label.js";
 import { Switch } from "./ui/switch.js";
 import { Textarea } from "./ui/textarea.js";
+import { Used, usedFields } from "./used.js";
 import { Weight } from "./weight.js";
 
 const m = messages();
@@ -45,6 +47,7 @@ interface McpRow {
   source: string;
   state: string;
   transport: string;
+  usage?: ItemUsage;
   userScope: boolean;
 }
 
@@ -60,6 +63,7 @@ export const mcpRows = (load: LoadData): McpRow[] => [
       [server.command, ...(server.args ?? [])].filter(Boolean).join(" "),
     env: Object.entries(server.env ?? {}),
     cost: server.cost,
+    usage: server.usage,
     source: server.source,
     parked: false,
     userScope: server.scope === "user",
@@ -315,6 +319,12 @@ export const McpScreen = () => {
               />
             ),
           },
+          {
+            header: m.usage.column,
+            className: "hidden w-32 lg:table-cell",
+            sortValue: (item) => item.usage?.uses,
+            cell: (item) => <Used usage={item.usage} />,
+          },
         ]}
         details={
           row ? (
@@ -378,6 +388,7 @@ export const McpScreen = () => {
                       ],
                     ] as [string, string][])
                   : ([[m.web.common.cost, c.none]] as [string, string][])),
+                ...usedFields(row.usage, data?.status.usage),
                 [
                   t.source,
                   <span className="font-mono text-xs" key="s">

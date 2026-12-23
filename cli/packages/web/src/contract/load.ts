@@ -12,6 +12,15 @@ const loadError = z.string().optional();
 const readError = z.object({ message: z.string(), source: z.string() });
 const pluginState = z.enum(["active", "disabled", "not-here", "not-installed"]);
 
+// How often a loaded skill or MCP server was used, from the logs on this machine.
+const itemUsageSchema = z.object({
+  addedAt: z.string().nullable(),
+  lastUse: z.string().nullable(),
+  new: z.boolean(),
+  sessions: z.number(),
+  uses: z.number(),
+});
+
 export const skillItemSchema = z.object({
   frontmatter: z.record(z.string(), z.string()).optional(),
   kind: z.enum(["file", "symlink", "broken"]),
@@ -23,6 +32,7 @@ export const skillItemSchema = z.object({
   state: z.union([z.enum(["active", "broken"]), pluginState]),
   target: z.string().optional(),
   tokens: z.number().nullable(),
+  usage: itemUsageSchema.optional(),
 });
 
 const mcpScope = z.enum([
@@ -65,6 +75,7 @@ export const mcpServerSchema = z.object({
   ]),
   transport: z.string(),
   url: z.string().optional(),
+  usage: itemUsageSchema.optional(),
 });
 
 export const hookItemSchema = z.object({
@@ -149,6 +160,16 @@ const statusSchema = z.object({
     unit: z.string().optional(),
     notMeasured: z.array(z.string()).optional(),
   }),
+  // The period behind each item's `usage`; absent until the logs were read once.
+  usage: z
+    .object({
+      completeFrom: z.string(),
+      days: z.number(),
+      from: z.string(),
+      measured: z.array(z.string()),
+      to: z.string(),
+    })
+    .optional(),
   loadError,
 });
 

@@ -44,4 +44,22 @@ cat > "$home/.claude/settings.json" <<'JSON'
 }
 JSON
 printf '# acme-api\n\nUse pnpm. Run `pnpm test` before committing.\n' > "$proj/CLAUDE.md"
+# Invented session logs for the Used column: [skill or MCP tool, how many calls, days since the last one].
+node - "$home/.claude/projects/acme-api/demo.jsonl" "$proj" <<'JS'
+const fs = require('node:fs');
+const path = require('node:path');
+const [file, cwd] = process.argv.slice(2);
+const uses = [
+  ['release-prep', 3, 6], ['phased-plan', 7, 1], ['humanize-and-unslop', 12, 0], ['generate-commit-message', 41, 0],
+  ['lighthouse-audit', 2, 9], ['mcp__acme-tickets__search', 64, 0], ['mcp__context7__query-docs', 23, 2],
+];
+const line = (name, id, days) => JSON.stringify({
+  type: 'assistant', cwd, sessionId: `s${days}`, timestamp: new Date(Date.now() - days * 864e5).toISOString(),
+  message: { content: [{ type: 'tool_use', id, name: name.startsWith('mcp__') ? name : 'Skill', input: { skill: name } }] },
+});
+const lines = uses.flatMap(([name, count, last]) =>
+  Array.from({ length: count }, (_, n) => line(name, `${name}${n}`, last + (n % 10))));
+fs.mkdirSync(path.dirname(file), { recursive: true });
+fs.writeFileSync(file, `${[line('start', 'first', 29.9), ...lines].join('\n')}\n`);
+JS
 echo "$proj"
