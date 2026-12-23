@@ -1,6 +1,7 @@
 // Doctor tab: findings by severity. enter previews the fix (dry run, masked), y applies it through the fix engine
 // (backup, write, verify), n or esc cancels, u previews undoing the last fix set. Nothing is written without y.
 
+import type { HarnessItem } from "@agentry/core/harness-summary";
 import { messages } from "@agentry/core/messages";
 import type { Finding } from "@agentry/core/types";
 import { Box, useInput } from "ink";
@@ -15,9 +16,18 @@ import { Text } from "./text.js";
 
 const text = messages().doctor.flow;
 
+const harnessTitle = ({ name, on }: HarnessItem): string =>
+  messages().harness.turnName(name, !on);
+
 // null, or a preview waiting for y/n, or the result of applying it.
 type Step =
   | { kind: "fix"; finding: Finding; text: string; appliable: boolean }
+  | {
+      kind: "harness";
+      item: HarnessItem;
+      text: string;
+      appliable: boolean;
+    }
   | { kind: "undo"; text: string; appliable: boolean }
   | { kind: "result"; ok: boolean; text: string };
 
@@ -44,6 +54,17 @@ export const DoctorTab = ({
   React.useEffect(() => lock(Boolean(waiting)), [waiting]);
 
   const preview = async () => {
+    if (row?.harness) {
+      const item = row.harness;
+      const result = await api.previewHarness({
+        dir,
+        id: item.id,
+        on: !item.on,
+      });
+      setStep({ kind: "harness", item, ...result });
+      notify(PREVIEW_NOTE);
+      return;
+    }
     if (row?.kind !== "finding" || !row.finding) {
       return;
     }
@@ -65,7 +86,13 @@ export const DoctorTab = ({
     const result =
       current.kind === "undo"
         ? await api.applyUndo({ dir })
-        : await api.applyFix({ dir, finding: current.finding });
+        : current.kind === "harness"
+          ? await api.applyHarness({
+              dir,
+              id: current.item.id,
+              on: !current.item.on,
+            })
+          : await api.applyFix({ dir, finding: current.finding });
     setStep({
       kind: "result",
       ...result,
@@ -74,7 +101,9 @@ export const DoctorTab = ({
         : failedText(
             current.kind === "undo"
               ? text.undoFailed
-              : text.fixFailed(current.finding.id),
+              : current.kind === "harness"
+                ? harnessTitle(current.item)
+                : text.fixFailed(current.finding.id),
             result.text
           ),
     });
@@ -82,7 +111,13 @@ export const DoctorTab = ({
       result.ok
         ? current.kind === "undo"
           ? text.undone
-          : text.fixApplied
+          : current.kind === "harness"
+            ? messages().harness.toggle.done(
+                current.item.name,
+                !current.item.on,
+                0
+              )
+            : text.fixApplied
         : messages().flows.finishedWithErrors
     );
     await reload();
@@ -140,7 +175,9 @@ export const DoctorTab = ({
         : messages().flows.resultErrorsTitle
       : step.kind === "undo"
         ? text.undoTitle
-        : text.fixTitle
+        : step.kind === "harness"
+          ? harnessTitle(step.item)
+          : text.fixTitle
     : text.details;
   const style = useStyle();
   const { error, warning, info } = data.doctor.summary;

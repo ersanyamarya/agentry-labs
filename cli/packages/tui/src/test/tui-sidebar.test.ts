@@ -181,8 +181,8 @@ describe("other agents", () => {
       tab: 0,
       project: "/work/app",
       agents: [
-        { name: "copilot", differ: 0 },
-        { name: "opencode", differ: 2 },
+        { name: "copilot", label: "Copilot", differ: 0, left: 1 },
+        { name: "opencode", label: "OpenCode", differ: 2, left: 0 },
       ],
     });
     assert.match(frame, /Copilot: in sync/);

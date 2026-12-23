@@ -110,6 +110,15 @@ describe("what is installed", () => {
     assert.equal(byId("codex")?.state, "settings");
   });
 
+  test("a launcher whose program was removed does not count", () => {
+    dir(".hermes");
+    const program = join(root, "hermes-program");
+    writeFileSync(join(bin, "hermes"), `#!/bin/sh\nexec ${program} "$@"\n`);
+    assert.equal(byId("hermes-agent")?.state, "settings");
+    writeFileSync(program, "");
+    assert.equal(byId("hermes-agent")?.state, "installed");
+  });
+
   test("a moved settings folder and a moved XDG folder are followed", () => {
     mkdirSync(join(root, "codex-home"));
     mkdirSync(join(root, "xdg", "goose"), { recursive: true });
@@ -169,6 +178,8 @@ describe("what each one gets", () => {
 
   test("the summary line", () => {
     const base = {
+      canTurn: true,
+      on: false,
       checkable: true,
       evidence: [],
       id: "x",

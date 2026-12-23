@@ -19,7 +19,7 @@ import {
   statSync,
   writeFileSync,
 } from "node:fs";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { messages } from "./messages.js";
 import type { Paths } from "./paths.js";
@@ -154,6 +154,27 @@ export const saveRemovedCopy = ({
     join(dirname(to), META),
     `${JSON.stringify({ label, from, what, removedAt: now().toISOString() })}\n`
   );
+};
+
+/** Moves a skill folder that is in the way to the backups, where `agentry backups restore` finds it. Returns 0. */
+export const setAside = (
+  paths: Pick<Paths, "backupsDir" | "home">,
+  from: string,
+  {
+    out,
+    now,
+    dryRun = false,
+  }: { dryRun?: boolean; now: () => Date; out: (text: string) => void }
+): number => {
+  const label = basename(from);
+  const to = removedCopyPath(paths, now, label);
+  const tilde = (path: string) => path.replace(`${paths.home}/`, "~/");
+  out(words.setAside(tilde(from), tilde(to), dryRun));
+  if (!dryRun) {
+    saveRemovedCopy({ from, to, label, now });
+    rmSync(from, { recursive: true });
+  }
+  return 0;
 };
 
 // `catalog update` saves several items under one <backups>/updated/<time>/, so its meta.json maps label -> { from, what }.

@@ -1078,11 +1078,13 @@ const harnessRows = (data: Data): Row[] => {
     ...items.map(
       (item): Row => ({
         id: `harness:${item.id}`,
+        ...(item.canTurn && { harness: item }),
         label: `  ${item.name.padEnd(16)} ${item.state === "installed" ? harnessSummary(item) : Hn.state.settings}`,
         ...(item.state === "settings" && { labelStyle: DIM }),
         details: [
           Hn.detail.state(Hn.state[item.state]),
           Hn.detail.gets(harnessSummary(item)),
+          ...(item.canTurn ? [Hn.detail.turn(item.on)] : []),
           Hn.detail.found(item.evidence.join(", ")),
           ...(item.state === "installed"
             ? []

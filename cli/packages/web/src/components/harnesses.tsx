@@ -4,10 +4,20 @@
 import { harnessSummary } from "@agentry/core/harness-summary";
 import { messages } from "@agentry/core/messages";
 import type { LoadData } from "../contract/index.js";
+import { Button } from "./ui/button.js";
 
 const t = messages().harness;
 
-export const Harnesses = ({ data }: { data?: LoadData }) => {
+type Item = LoadData["harnesses"]["items"][number];
+
+export const Harnesses = ({
+  data,
+  onTurn,
+}: {
+  data?: LoadData;
+  /** Previews turning one on or off. */
+  onTurn: (item: Item) => void;
+}) => {
   const items = data?.harnesses.items ?? [];
   if (!data || items.length === 0) {
     return null;
@@ -15,8 +25,15 @@ export const Harnesses = ({ data }: { data?: LoadData }) => {
   const installed = items.filter((item) => item.state === "installed");
   const settings = items.filter((item) => item.state === "settings");
   // otherAgents says "copilot" for the entry the harness table calls "github-copilot".
-  const differ = (id: string) =>
-    data.otherAgents.find(({ name }) => id.endsWith(name))?.differ ?? 0;
+  const notes = (id: string): string => {
+    const agent = data.otherAgents.find(({ name }) => id.endsWith(name));
+    return [
+      ...(agent?.differ ? [t.differ(agent.differ)] : []),
+      ...(agent?.left ? [t.left(agent.left)] : []),
+    ]
+      .map((note) => `. ${note}`)
+      .join("");
+  };
   return (
     <section
       aria-labelledby="harnesses"
@@ -28,12 +45,27 @@ export const Harnesses = ({ data }: { data?: LoadData }) => {
       <dl className="grid grid-cols-1 gap-x-8 gap-y-2 text-sm md:grid-cols-[max-content_1fr]">
         {installed.map((item) => (
           <div className="contents" key={item.id}>
-            <dt className="font-medium" title={item.evidence.join(", ")}>
+            <dt
+              className="flex items-center font-medium"
+              title={item.evidence.join(", ")}
+            >
               {item.name}
             </dt>
-            <dd className="text-muted-text max-md:mb-2">
-              {harnessSummary(item)}
-              {differ(item.id) ? `. ${t.differ(differ(item.id))}` : ""}
+            <dd className="text-muted-text flex flex-wrap items-center gap-x-4 gap-y-2 max-md:mb-2">
+              <span>
+                {harnessSummary(item)}
+                {notes(item.id)}
+              </span>
+              {item.canTurn ? (
+                <Button
+                  aria-label={t.turnName(item.name, !item.on)}
+                  onClick={() => onTurn(item)}
+                  size="sm"
+                  variant="outline"
+                >
+                  {t.turnTo(!item.on)}
+                </Button>
+              ) : null}
             </dd>
           </div>
         ))}

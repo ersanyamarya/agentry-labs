@@ -16,6 +16,7 @@ import { createDoctor } from "@agentry/core/doctor";
 import { createFix } from "@agentry/core/fix";
 import { createFixUndo } from "@agentry/core/fix-undo";
 import { createHarnesses } from "@agentry/core/harness-detect";
+import { createHarnessToggle } from "@agentry/core/harness-toggle";
 import type { HookAction } from "@agentry/core/hook-toggle";
 import { createHookToggle } from "@agentry/core/hook-toggle";
 import { createMcpCost } from "@agentry/core/mcp-cost";
@@ -97,10 +98,13 @@ Commands:
   sync [--dry-run] [--yes] [--json] [--quiet]
                                       Make Copilot and OpenCode match Claude's user skills, agents, rules and MCP servers:
                                       share new ones, refresh changed ones, remove gone ones. An item agentry did not
-                                      write, or that was edited outside agentry, is left alone. Previewed, backed up,
-                                      undo with fix --undo. --json needs --yes or --dry-run.
+                                      write, or that was edited outside agentry, is left alone. Agents turned on with
+                                      harness on get the skills. Previewed, backed up, undo with fix --undo. --json needs --yes or --dry-run.
                                       --quiet is for hooks: it applies without asking, prints nothing when there is
                                       nothing to do and one line when it changed something (with --dry-run: nothing)
+  sync --keep <item>... | --replace <item>... [--dry-run] [--yes]
+                                      Decide about an item sync leaves alone (skill/x, mcp/x, copilot:rule/x): keep it and
+                                      stop mentioning it, or back it up and use Claude's version
   tui                                 Open the terminal UI (needs a terminal); a bare agentry in a terminal opens it too
   ui [--port <n>] [--no-open]         Serve the web UI on 127.0.0.1 behind a one-time token and open it in the browser
   shelf list                          List your library's bundles, their token cost and whether each is on
@@ -145,6 +149,9 @@ Commands:
                                       listing cost (add or remove them with catalog add|remove agent/<name>)
   harness [list] [--json]             List the coding agents on this machine (Codex, Cursor, Copilot, ...) and how much
                                       of your Claude Code setup each one gets. Changes nothing and starts no program
+  harness on|off <name>... | --all [--dry-run] [--yes]
+                                      Give a coding agent your Claude skills (links in the folder it reads), or take the
+                                      links back. Copilot and OpenCode are always on
   rules list [--json]                 List the CLAUDE.md and rule files loaded for this project and the user, with tokens
   rules remove <file> [--dry-run] [--no-backup]
                                       Delete one of them (label as list shows it, a path, or a unique file name), keeping a copy
@@ -227,7 +234,7 @@ const SHELF_USAGE =
   "Usage: agentry shelf list | status [--json] | on <target>... [--global] [--dry-run] | off <target>... [--global] [--dry-run] | off --all [--global] [--dry-run] | shelve <skill> <group> [--dry-run] | unshelve <skill> [--dry-run] | promote <skill> [--dry-run] | demote <skill> [--dry-run] | remove <skill> [--project] [--no-backup] [--dry-run]";
 
 const SYNC_USAGE =
-  "Usage: agentry sync [--dry-run] [--yes] [--json] [--quiet]  (--quiet applies without asking; meant for hooks)";
+  "Usage: agentry sync [--dry-run] [--yes] [--json] [--quiet]  (--quiet applies without asking; meant for hooks)\n       agentry sync --keep <item>... | --replace <item>... [--dry-run] [--yes]";
 
 const parseCli = (argv: string[]) =>
   parseArgs({
@@ -239,6 +246,8 @@ const parseCli = (argv: string[]) =>
       global: { type: "boolean" },
       json: { type: "boolean" },
       quiet: { type: "boolean" },
+      keep: { type: "string", multiple: true },
+      replace: { type: "string", multiple: true },
       all: { type: "boolean" },
       depth: { type: "string" },
       "only-problems": { type: "boolean" },
@@ -379,13 +388,20 @@ const helpFor = (command?: string): string =>
 
 const runSync = (
   args: string[],
-  { json, yes, quiet, "dry-run": dryRun }: Values
+  { json, yes, quiet, keep, replace, "dry-run": dryRun }: Values
 ): number | Promise<number> => {
   if (args.length > 0) {
     console.error(SYNC_USAGE);
     return 2;
   }
-  return createSyncCommand(createPaths()).run({ json, yes, quiet, dryRun });
+  return createSyncCommand(createPaths()).run({
+    json,
+    yes,
+    quiet,
+    dryRun,
+    keep,
+    replace,
+  });
 };
 
 const runBackups = async (
@@ -493,11 +509,32 @@ const runAgents = (args: string[], { json }: Values): number => {
   return usageError("Usage: agentry agents list [--json]");
 };
 
-const runHarness = (args: string[], { json }: Values): number => {
+const HARNESS_USAGE =
+  "Usage: agentry harness [list] [--json] | harness on|off <name>... [--dry-run] [--yes] | harness on|off --all";
+
+const runHarness = (
+  args: string[],
+  { json, all, yes, "dry-run": dryRun }: Values
+): number | Promise<number> => {
+  const [action, ...names] = args;
+  if (
+    (action === "on" || action === "off") &&
+    names.length > 0 !== Boolean(all) &&
+    !json &&
+    !(yes && dryRun)
+  ) {
+    return createHarnessToggle(createPaths()).run({
+      on: action === "on",
+      names,
+      all,
+      yes,
+      dryRun,
+    });
+  }
   if (args.length === 0 || (args.length === 1 && args[0] === "list")) {
     return createHarnesses(createPaths()).list({ json });
   }
-  return usageError("Usage: agentry harness [list] [--json]");
+  return usageError(HARNESS_USAGE);
 };
 
 const runRules = (

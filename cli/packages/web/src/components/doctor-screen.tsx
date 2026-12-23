@@ -52,6 +52,13 @@ export const DoctorScreen = () => {
       apply: () => client.doctor.applyUndo({ dir }),
     });
 
+  const turn = ({ id, name, on }: LoadData["harnesses"]["items"][number]) =>
+    flow.start({
+      title: m.harness.turnName(name, !on),
+      preview: () => client.doctor.previewHarness({ dir, id, on: !on }),
+      apply: () => client.doctor.applyHarness({ dir, id, on: !on }),
+    });
+
   useShortcuts({ u: undo });
 
   return (
@@ -124,7 +131,7 @@ export const DoctorScreen = () => {
             </li>
           ))}
         </ul>
-        <Harnesses data={data} />
+        <Harnesses data={data} onTurn={turn} />
       </div>
       {flow.dialog}
     </section>

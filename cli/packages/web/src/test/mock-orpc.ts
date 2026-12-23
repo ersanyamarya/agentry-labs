@@ -46,6 +46,8 @@ export const mockClient = {
   doctor: {
     previewFix: preview(),
     applyFix: write(),
+    previewHarness: preview(),
+    applyHarness: write(),
     previewUndo: preview(),
     applyUndo: write(),
   },

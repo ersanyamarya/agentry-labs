@@ -34,6 +34,7 @@ agentry catalog update --all --dry-run     # or <item>...; lists every file it o
 agentry catalog remove agent/super-planner [--project]   # delete an added agent; a copy is kept under backups/removed/ (--no-backup, --dry-run, --yes)
 agentry agents list [--json]               # agents added for you and this project, with model and listing cost
 agentry harness [list] [--json]            # coding agents on this machine, and how much of your Claude setup each one gets
+agentry harness on|off <name>...           # give a coding agent your Claude skills, or take the links back (--all, --dry-run, --yes)
 agentry rules list [--json]                # CLAUDE.md and rule files loaded here, with tokens
 agentry rules remove CLAUDE.md [--dry-run] [--no-backup]   # delete one; a copy is kept in the backups
 ```
@@ -84,6 +85,17 @@ agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 - **Settings found, but no app or command:** a removed program leaves its folder behind, so a folder alone does not count as installed. For a few agents agentry knows no command or app yet, and `--json` says `"checkable": false`.
 - **What each one gets:** "skills 12 of 14" compares names with your user skills in `~/.claude/skills`. "Not shared" means agentry does not share that part with this agent yet. Today it shares with Copilot and OpenCode; many others read skills from `~/.agents/skills`.
 
+### Turn one on
+
+`agentry harness on codex` gives a coding agent every skill in `~/.claude/skills`; `--all` does it for each installed one. `off` takes the links back. Both preview first and need `--yes` without a terminal.
+
+- **One link per skill:** most agents read `~/.agents/skills`, so one link serves them all. The others (Hermes, Continue) get links in their own skill folder.
+- **It stays in step:** `agentry sync` and every skill change follow the choice, saved in `~/.claude/agentry/harnesses.json`.
+- **Off removes only links agentry made,** and keeps them while another agent that is on reads the same folder. To undo `on`, use `off`.
+- **If `~/.agents/skills` is a link to `~/.claude/skills`,** those agents have every skill already and agentry never writes there.
+- **Always on:** Copilot and OpenCode. Cursor reads Claude's skills by itself, so there is nothing to turn on.
+- **Careful with Hermes:** it can rewrite skills while it works, and through a link that changes your Claude skill. The preview says so.
+
 The table is `packages/core/src/harnesses.ts`. `node scripts/harness-drift.mjs` (repo root) compares it with the list in `vercel-labs/skills` that it started from.
 
 ## Every agent: one action, all agents
@@ -109,6 +121,8 @@ To check what an agent holds, read its status line or run `agentry sync --dry-ru
 agentry sync --dry-run                 # preview every step for every present agent; writes nothing
 agentry sync --yes                     # apply them
 agentry sync --dry-run --json          # the same plan as JSON (--json needs --yes or --dry-run)
+agentry sync --keep mcp/browse         # an item sync leaves alone: keep it, and stop mentioning it
+agentry sync --replace skill/x         # or back it up and use Claude's version (asks first; --dry-run, --yes)
 agentry sync --quiet                   # for hooks: applies without asking; prints nothing when idle, one line when it synced; errors go to stderr (with --dry-run: prints nothing; not with --json)
 ```
 
@@ -130,6 +144,8 @@ Exit codes: `0` done, previewed, declined, nothing to do, or refusals only; `1` 
 with `--dry-run`, `--json` without `--yes` or `--dry-run`, `--quiet` with `--json`, and `--to`, which no longer exists.
 
 #### Automatic sync
+
+**Left alone:** `status` counts what sync would change ("2 items differ") apart from what it does not touch ("3 left alone"), such as an item you wrote or edited yourself. What setup added is not counted. Neither is a skill folder or MCP server whose content is the same as Claude's, whoever put it there. `--keep` and `--replace` take an item as sync prints it (`mcp/browse`), for every agent, or for one with `copilot:mcp/browse`. `--replace` saves the old one in `agentry backups list`, and refuses before touching anything when Claude's version cannot be shared.
 
 `--quiet` is meant for hooks, so it applies without asking (every step is still backed up and undoable, and only items agentry owns are touched). It prints nothing when there is nothing to do, and one line (`agentry sync: 2 items synced, 1 left alone.`) when it wrote something. Refusals and notes appear only as that count; errors still go to stderr. Setup's `config` part installs a Claude Code SessionStart hook, `~/.claude/helpers/agentry-sync.sh`, that runs `agentry sync --quiet` in the background, so edits made outside agentry (a hand-edited `~/.claude.json`, a skill dropped into `~/.claude/skills`, plugin or MCP changes through the `claude` CLI, an agent installed later) reach Copilot and OpenCode at the next session start. The helper does nothing when `agentry` is not on PATH, takes the lock folder `<config>/agentry/sync.lock` (a lock older than 10 minutes is dropped) so sessions never race, never blocks the session and always exits 0.
 

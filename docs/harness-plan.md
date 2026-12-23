@@ -79,11 +79,11 @@ links agentry made that no other harness needs; no harness lists a skill twice.
 
 | Done | Task | Model |
 |---|---|---|
-| [ ] | Replace the `agent === "copilot" ? … : …` checks in `agents-reconcile.ts`, `share-drift.ts`, `status.ts` and the web contract with lookups in the harness table. No behaviour change. | claude-agent/sonnet |
-| [ ] | `agentry harness on\|off <name>`, and `on --all` for every installed one. Copilot and OpenCode stay on. Others start off; the UIs offer to turn on what was found. | claude-agent/sonnet |
-| [ ] | One link per skill in `~/.agents/skills`, recorded with the harnesses that need it. A link that already points at the same Claude skill counts as shared. | claude-agent/sonnet |
-| [ ] | Harnesses with their own skill folder get the same links there, from the table, with no code per harness. | claude-agent/sonnet |
-| [ ] | Fix "10 items differ" next to "Nothing to sync": count only what sync can change, list the rest as "left alone" with the reason, and add `sync --keep <item>` and `sync --replace <item>`. | claude-agent/sonnet |
+| [x] | Replace the `agent === "copilot" ? … : …` checks in `agents-reconcile.ts`, `share-drift.ts`, `status.ts` and the web contract with lookups in the harness table. No behaviour change. | claude-agent/sonnet |
+| [x] | `agentry harness on\|off <name>`, and `on --all` for every installed one. Copilot and OpenCode stay on. Others start off; the UIs offer to turn on what was found. | claude-agent/sonnet |
+| [x] | One link per skill in `~/.agents/skills`, recorded with the harnesses that need it. A link that already points at the same Claude skill counts as shared. | claude-agent/sonnet |
+| [x] | Harnesses with their own skill folder get the same links there, from the table, with no code per harness. | claude-agent/sonnet |
+| [x] | Fix "10 items differ" next to "Nothing to sync": count only what sync can change, list the rest as "left alone" with the reason, and add `sync --keep <item>` and `sync --replace <item>`. | claude-agent/sonnet |
 
 ## Phase 3: Share instructions through AGENTS.md
 
@@ -162,3 +162,8 @@ are checked in screenshots.
 | 2026-12-23 | Phase 1: the upstream table has no commands or apps, so agentry adds its own. An entry with none is marked `checkable: false` and never shown as installed. |
 | 2026-12-23 | Phase 1: Antigravity's app and CLI are one entry, and project-only entries are left out, which leaves 73 harnesses. |
 | 2026-12-23 | Phase 1: the sidebar and wide top bar keep the "Copilot: in sync" lines; on Doctor the difference moved into the harness's row. |
+| 2026-12-23 | Phase 2: `~/.agents/skills` can itself be a link to `~/.claude/skills` (it is on the author's Mac). Then every skill is there already and agentry never writes to it. |
+| 2026-12-23 | Phase 2: a small launcher script whose program was removed does not count as installed. Phase 1 wrongly listed Hermes as installed because of one. |
+| 2026-12-23 | Phase 2: Hermes changes skills in place, linked ones too (its docs), so turning it on warns about it. It stays allowed. |
+| 2026-12-23 | Phase 2: which agents need a link is worked out from the choices and the table, not stored with each link, so the two cannot disagree. |
+| 2026-12-23 | Phase 2: `status` gains `label` and `left` per agent, and `differ` no longer counts what sync leaves alone. Items added by setup count as neither. |

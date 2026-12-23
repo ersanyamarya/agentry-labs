@@ -12,6 +12,8 @@ export interface Harness {
   /** macOS app names, without ".app". */
   apps?: string[];
   commands?: string[];
+  /** It rewrites skills by itself while it works, so it can change the Claude skills it is given. */
+  editsSkills?: boolean;
   /** The variable that moves the first settings folder. */
   envFolder?: string;
   /** Editor extension ids (VS Code and its forks). */
@@ -277,6 +279,7 @@ export const HARNESSES: Harness[] = [
     envFolder: "HERMES_HOME",
     commands: ["hermes"],
     ambiguousCommand: true,
+    editsSkills: true,
   },
   {
     id: "bob",

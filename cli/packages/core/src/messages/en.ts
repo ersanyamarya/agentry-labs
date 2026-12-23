@@ -969,6 +969,42 @@ export const en = {
       settings: "Settings found, but no app or command",
     },
     state: { installed: "Installed", settings: "Settings only" },
+    turned: (turnOn: boolean) => (turnOn ? "on" : "off"),
+    left: (n: number) => `${howMany(n, "item")} left alone`,
+    toggle: {
+      unknown: (name: string) =>
+        `No coding agent called "${name}". agentry harness lists the ones found here.`,
+      notFound: (name: string) =>
+        `${name} was not found on this machine; nothing written.`,
+      source: (name: string) =>
+        `${name} is where the shared setup comes from; it cannot be turned on or off.`,
+      alwaysOn: (name: string) =>
+        `${name} is always on: agentry sync keeps it in step.`,
+      readsClaude: (name: string) =>
+        `${name} reads Claude's skills by itself; there is nothing to turn on or off.`,
+      noneToTurn: (turnOn: boolean) =>
+        turnOn
+          ? "No installed coding agent needs turning on."
+          : "No coding agent is turned on.",
+      already: (names: string, turnOn: boolean) =>
+        `Already ${turnOn ? "on" : "off"}: ${names}.`,
+      turn: (names: string, turnOn: boolean, count: number) =>
+        `Turn ${turnOn ? "on" : "off"} ${names}: ${count === 0 ? "no skill links to change" : `${turnOn ? "add" : "remove"} ${howMany(count, "skill link")}`}.`,
+      isClaudes: (names: string) =>
+        `${names}: its skill folder is a link to Claude's, so it has every skill already.`,
+      stillNeeded: (names: string) =>
+        `${names}: the links stay, because another agent that is on reads the same folder.`,
+      editsSkills: (name: string) =>
+        `Note: ${name} can rewrite skills by itself. Through these links it would change your Claude skills.`,
+      confirm: (names: string, turnOn: boolean) =>
+        `\nTurn ${turnOn ? "on" : "off"} ${names}? [y/N] `,
+      done: (names: string, turnOn: boolean, count: number) =>
+        `${names} ${names.includes(",") ? "are" : "is"} ${turnOn ? "on" : "off"}${count > 0 ? `; ${howMany(count, "skill link")} ${turnOn ? "added" : "removed"}` : ""}.`,
+    },
+    turnTo: (turnOn: boolean) => (turnOn ? "Turn on" : "Turn off"),
+    turnName: (name: string, turnOn: boolean) =>
+      `Turn ${turnOn ? "on" : "off"} ${name}`,
+    turnHint: "Give one your skills: agentry harness on <name>",
     kinds: {
       skills: "skills",
       instructions: "instructions",
@@ -986,6 +1022,8 @@ export const en = {
       state: (state: string) => `state: ${state}`,
       gets: (summary: string) => `gets: ${summary}`,
       found: (evidence: string) => `found: ${evidence}`,
+      turn: (turnOn: boolean) =>
+        `${turnOn ? "on: enter turns it off" : "off: enter gives it your skills"}`,
       settingsNote:
         "note: Only its settings were found, so it may have been removed.",
       unknownNote:
@@ -1002,7 +1040,6 @@ export const en = {
     helpNarrow: "? help",
     err: " err",
     // One line per present agent: "Copilot: in sync", "OpenCode: 2 differ".
-    agentNames: { copilot: "Copilot", opencode: "OpenCode" },
     agentInSync: (agent: string) => `${agent}: in sync`,
     agentDiffer: (agent: string, count: number) => `${agent}: ${count} differ`,
   },
@@ -1525,6 +1562,8 @@ export const en = {
         `${id} is ${install ? "installed" : "uninstalled"} at ${scope} scope. ${note}`,
     },
     backups: {
+      setAside: (from: string, to: string, dryRun: boolean) =>
+        `${dryRun ? "would move" : "moved"} ${from} to ${to}`,
       fixSet: (files: number, state: string, agents = false) =>
         `fix set, ${files} file${files === 1 ? "" : "s"}, ${state}${agents ? ", agents" : ""}`,
       fixSetUnreadable: "fix set (manifest unreadable)",
@@ -1917,6 +1956,19 @@ export const en = {
     inSync: (agent: string) => `${agent}: in sync`,
     differ: (agent: string, count: number) =>
       `${agent}: ${count} item${count === 1 ? "" : "s"} differ (agentry sync)`,
+    left: (count: number) =>
+      `, ${count} left alone (agentry sync --dry-run says why)`,
+  },
+  // Skill links for the coding agents turned on with `agentry harness on` (harness-skills.ts).
+  skillLinks: {
+    describe: (adding: boolean, name: string, agent: string, path: string) =>
+      adding
+        ? `link the skill ${name} for ${agent}: ${path}`
+        : `remove the link to the skill ${name} for ${agent}: ${path}`,
+    already: (name: string, agent: string) =>
+      `The skill ${name} is already there for ${agent}; nothing to do.`,
+    alreadyNot: (name: string, agent: string) =>
+      `The skill ${name} is not linked for ${agent}; nothing to do.`,
   },
   reconcile: {
     agents: { copilot: "Copilot", opencode: "OpenCode" },
@@ -1935,6 +1987,16 @@ export const en = {
     skipped: (agent: string, item: string, why: string) =>
       `${agent}: skipped ${item}: ${why}`,
     failed: (agent: string, item: string) => `${agent}: ${item} failed`,
+    noSuchLeft: (item: string) =>
+      `${item} is not something sync leaves alone. agentry sync --dry-run lists what is.`,
+    kept: (agent: string, item: string) =>
+      `${agent}: ${item} stays as it is, and sync no longer mentions it. To take Claude's instead: agentry sync --replace ${item}`,
+    replacing: (agent: string, item: string, claude: boolean) =>
+      claude
+        ? `${agent}: replace ${item} with Claude's; what is there now is backed up`
+        : `${agent}: remove ${item} (Claude no longer has it); it is backed up`,
+    replaced: (agent: string, item: string) =>
+      `${agent}: ${item} now matches Claude. The old one is in agentry backups list.`,
     refusedUnknown: "the share engine would not do it.",
     rerun: "Re-run with --yes to apply.",
     confirm: (count: number) =>
@@ -1949,6 +2011,10 @@ export const en = {
       yesAndDryRun: "--yes and --dry-run cannot be used together",
       quietAndJson: "--quiet and --json cannot be used together",
       nothing: "Nothing to sync.",
+      alone:
+        "--keep works on its own, and --replace takes only --dry-run or --yes",
+      decide:
+        "Left alone on purpose? agentry sync --keep <item>. Want Claude's version? agentry sync --replace <item>.",
       quietDone: (count: number, notes: number) =>
         `agentry sync: ${count} item${count === 1 ? "" : "s"} synced${notes > 0 ? `, ${notes} left alone` : ""}.`,
       done: (count: number) => `Synced ${count} item${count === 1 ? "" : "s"}.`,

@@ -24,12 +24,21 @@ export const findingSchema = z.object({
 
 const fixInput = z.object({ dir: dirSchema, finding: findingSchema });
 
+const harnessInput = z.object({
+  dir: dirSchema,
+  id: z.string().min(1).max(100),
+  on: z.boolean(),
+});
+
 export const doctorContract = {
   // steps: how many edits and commands the fix would make (0: no automatic fix).
   previewFix: base
     .input(fixInput)
     .output(previewSchema.extend({ steps: z.number().int().nonnegative() })),
   applyFix: base.input(fixInput).output(outcomeSchema),
+  // Turn a coding agent on or off: it gets Claude's skills, or agentry's links are taken back.
+  previewHarness: base.input(harnessInput).output(previewSchema),
+  applyHarness: base.input(harnessInput).output(outcomeSchema),
   previewUndo: base.input(dirInput).output(previewSchema),
   applyUndo: base.input(dirInput).output(outcomeSchema),
 };

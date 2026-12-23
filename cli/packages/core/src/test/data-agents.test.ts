@@ -69,14 +69,14 @@ describe("load().otherAgents", () => {
 
     withCopilot();
     assert.deepEqual(data().load(repo).otherAgents, [
-      { name: "copilot", differ: 1 },
+      { name: "copilot", label: "Copilot", differ: 1, left: 0 },
     ]);
 
     mkdirSync(join(root, "xdg", "opencode"), { recursive: true });
     await sync();
     assert.deepEqual(data().load(repo).otherAgents, [
-      { name: "copilot", differ: 0 },
-      { name: "opencode", differ: 0 },
+      { name: "copilot", label: "Copilot", differ: 0, left: 0 },
+      { name: "opencode", label: "OpenCode", differ: 0, left: 0 },
     ]);
   });
 });

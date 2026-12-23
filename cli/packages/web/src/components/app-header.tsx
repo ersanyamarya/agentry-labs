@@ -110,8 +110,8 @@ export const AgentsLine = ({
       key={agent.name}
     >
       {agent.differ === 0
-        ? m.sidebar.agentInSync(m.sidebar.agentNames[agent.name])
-        : m.sidebar.agentDiffer(m.sidebar.agentNames[agent.name], agent.differ)}
+        ? m.sidebar.agentInSync(agent.label)
+        : m.sidebar.agentDiffer(agent.label, agent.differ)}
     </span>
   ));
 

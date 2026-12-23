@@ -334,6 +334,8 @@ export interface OpenCodeShareArgs {
   name: string;
   /** The folder the run is for (the fix engine's cwd); default process.cwd(). */
   path?: string;
+  /** unshare only: take away what is there even when agentry did not write it (backed up). */
+  replace?: boolean;
   yes?: boolean;
 }
 
@@ -614,11 +616,14 @@ export const createOpenCodeShare = (
       return 1;
     }
     const record = store().items[shareKey("mcp", name)];
-    if (record?.path !== file || record.sha256 === undefined) {
+    if (
+      !args.replace &&
+      (record?.path !== file || record.sha256 === undefined)
+    ) {
       err(core.refused(words.mcp.taken(name, tilde(file))));
       return 1;
     }
-    if (entryHash(found.entry) !== record.sha256) {
+    if (!args.replace && entryHash(found.entry) !== record?.sha256) {
       err(core.refused(words.mcp.changed(name, tilde(file))));
       return 1;
     }
@@ -629,8 +634,8 @@ export const createOpenCodeShare = (
         name,
         file,
         shape: found.shape,
-        sha256: record.sha256,
-        created: record.created ?? [],
+        sha256: entryHash(found.entry),
+        created: record?.created ?? [],
       },
       args
     );
@@ -745,7 +750,7 @@ export const createOpenCodeShare = (
       return 1;
     }
     const record = store().items[shareKey("rule", name)];
-    if (record?.path !== file || record.target !== entry) {
+    if (!args.replace && (record?.path !== file || record.target !== entry)) {
       err(core.refused(words.rule.taken(name, tilde(file))));
       return 1;
     }
@@ -756,7 +761,7 @@ export const createOpenCodeShare = (
         name,
         file,
         entry,
-        created: record.created ?? [],
+        created: record?.created ?? [],
       },
       args
     );
@@ -852,18 +857,19 @@ export const createOpenCodeShare = (
       return 1;
     }
     const record = store().items[shareKey("agent", name)];
-    if (record?.path !== file || record.sha256 === undefined) {
+    if (
+      !args.replace &&
+      (record?.path !== file || record.sha256 === undefined)
+    ) {
       err(core.refused(words.agent.taken(tilde(file))));
       return 1;
     }
-    if (fileHash(file) !== record.sha256) {
+    const hash = fileHash(file);
+    if (hash === undefined || !(args.replace || hash === record?.sha256)) {
       err(core.refused(words.agent.changed(name, tilde(file))));
       return 1;
     }
-    return run(
-      { kind: "agent", op: "delete", name, file, sha256: record.sha256 },
-      args
-    );
+    return run({ kind: "agent", op: "delete", name, file, sha256: hash }, args);
   };
 
   const share = ({ kind = "mcp", ...args }: OpenCodeShareArgs) =>

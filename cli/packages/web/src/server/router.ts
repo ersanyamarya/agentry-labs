@@ -136,6 +136,10 @@ export const createRouter = (data: Api) => {
     doctor: {
       previewFix: os.doctor.previewFix.handler(call(data.previewFix)),
       applyFix: os.doctor.applyFix.handler(call(data.applyFix)),
+      previewHarness: os.doctor.previewHarness.handler(
+        call(data.previewHarness)
+      ),
+      applyHarness: os.doctor.applyHarness.handler(call(data.applyHarness)),
       previewUndo: os.doctor.previewUndo.handler(call(data.previewUndo)),
       applyUndo: os.doctor.applyUndo.handler(call(data.applyUndo)),
     },

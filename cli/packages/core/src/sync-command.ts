@@ -22,10 +22,13 @@ const text = sync.cli;
 export interface SyncCommandArgs {
   dryRun?: boolean;
   json?: boolean;
+  /** Items to stop mentioning, and items to overwrite with Claude's: "mcp/browse" or "copilot:mcp/browse". */
+  keep?: string[];
   /** The folder the engines run for (their fix-engine cwd); default process.cwd(). */
   path?: string;
   /** For hooks: apply without asking, print nothing when idle and one line when something changed. */
   quiet?: boolean;
+  replace?: string[];
   yes?: boolean;
 }
 
@@ -67,6 +70,8 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
     json,
     path,
     quiet,
+    keep,
+    replace,
   }: SyncCommandArgs = {}): Promise<number> => {
     const say = options.out ?? console.log;
     const complain = options.err ?? console.error;
@@ -94,6 +99,18 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
           : say,
       err: complain,
     });
+    if (keep || replace) {
+      if (json || quiet || (keep && (replace || dryRun))) {
+        complain(text.alone);
+        return 2;
+      }
+      return keep
+        ? await engine.keep(keep)
+        : await engine.replace(replace ?? [], {
+            yes: Boolean(yes),
+            dryRun: Boolean(dryRun),
+          });
+    }
     const plan = await engine.plan({ scope: "all" });
     const reports = reportsOf(plan);
     const total = plan.agents.reduce(
@@ -104,6 +121,12 @@ export const createSyncCommand = (paths: Paths, options: FixOptions = {}) => {
       for (const line of previewLines(plan)) {
         say(line);
       }
+    }
+    if (
+      !(json || quiet) &&
+      plan.agents.some(({ notes }) => notes.some(({ setup }) => !setup))
+    ) {
+      say(text.decide);
     }
     const finish = (exitCode: number, dryRunNow: boolean): number => {
       if (json) {

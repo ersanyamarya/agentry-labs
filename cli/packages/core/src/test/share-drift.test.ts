@@ -228,6 +228,7 @@ describe("copilot skill", () => {
       kind,
       name: "demo",
       drift: "gone",
+      idle: true,
     });
   });
   test("changed: the link points elsewhere", () => {

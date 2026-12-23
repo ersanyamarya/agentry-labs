@@ -336,6 +336,8 @@ describe("Doctor", () => {
 
   test("lists the coding agents with what each one gets, and names the ones that left only settings", async () => {
     const item = {
+      canTurn: false,
+      on: true,
       checkable: true,
       evidence: ["~/.local/bin/copilot"],
       instructions: { shared: 2, total: 2 },
@@ -347,10 +349,11 @@ describe("Doctor", () => {
     };
     mockClient.load.mockResolvedValueOnce({
       ...loadFixture(),
-      otherAgents: [{ name: "copilot", differ: 1 }],
+      otherAgents: [{ name: "copilot", label: "Copilot", differ: 1, left: 2 }],
       harnesses: {
         items: [
           { ...item, id: "github-copilot", name: "GitHub Copilot" },
+          { ...item, id: "crush", name: "Crush", canTurn: true, on: false },
           { ...item, id: "codex", name: "Codex", state: "settings" },
           { ...item, id: "warp", name: "Warp", state: "settings" },
         ],
@@ -359,11 +362,21 @@ describe("Doctor", () => {
     mount(<DoctorScreen />);
     const name = await screen.findByText("GitHub Copilot");
     expect(name.nextSibling?.textContent).toBe(
-      "skills 3 of 4, instructions 2 of 2, MCP servers not shared. 1 item differs from Claude"
+      "skills 3 of 4, instructions 2 of 2, MCP servers not shared. 1 item differs from Claude. 2 items left alone"
     );
     expect(screen.getByText("Settings only").nextSibling?.textContent).toBe(
       "Codex, Warp"
     );
+    await userEvent.click(
+      screen.getByRole("button", { name: "Turn on Crush" })
+    );
+    await dialog();
+    expect(mockClient.doctor.previewHarness).toHaveBeenCalledWith({
+      dir: "/work/app",
+      id: "crush",
+      on: true,
+    });
+    expect(mockClient.doctor.applyHarness).not.toHaveBeenCalled();
   });
 
   test("u previews the undo", async () => {

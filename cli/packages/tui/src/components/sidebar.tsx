@@ -69,7 +69,7 @@ export const Sidebar = ({
   showTokens = true,
 }: {
   // The other agents that are present, with how many Claude user items each differs on (load().otherAgents).
-  agents?: { name: "copilot" | "opencode"; differ: number }[];
+  agents?: { name: string; label: string; differ: number }[];
   tab: number;
   project: string;
   counts?: Record<string, number>;
@@ -118,8 +118,8 @@ export const Sidebar = ({
       {agents.map((agent) => (
         <Text dimColor key={agent.name} wrap="truncate-end">
           {agent.differ === 0
-            ? T.agentInSync(T.agentNames[agent.name])
-            : T.agentDiffer(T.agentNames[agent.name], agent.differ)}
+            ? T.agentInSync(agent.label)
+            : T.agentDiffer(agent.label, agent.differ)}
         </Text>
       ))}
       {SIDEBAR_GROUPS.map((group) => (

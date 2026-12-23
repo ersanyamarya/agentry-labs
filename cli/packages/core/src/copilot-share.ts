@@ -30,6 +30,7 @@ import {
   statSync,
 } from "node:fs";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
+import { setAside } from "./backups.js";
 import { translateCopilotAgent } from "./copilot-agents.js";
 import {
   addEntryText,
@@ -118,6 +119,8 @@ export interface ShareRunArgs {
   dryRun?: boolean;
   /** The folder the run is for (the fix engine's cwd); default process.cwd(). */
   path?: string;
+  /** unshare only: take away what is there even when agentry did not write it (backed up). Setup's items stay refused. */
+  replace?: boolean;
   yes?: boolean;
 }
 
@@ -599,13 +602,29 @@ export const createCopilotShare = (
       : { refused: mcpWords.changed(change.name, shown) };
   };
 
+  // What the store would say had agentry written what is there now: with it, the usual checks let a replace take it away.
+  const asItIs = (change: ShareChange): ShareRecord => {
+    const base = { path: change.path, sharedAt: "" };
+    if (change.kind === "mcp") {
+      const { entry } = mcpEntry(change);
+      return entry === undefined ? base : { ...base, sha256: entryHash(entry) };
+    }
+    const { linkTarget, sha256: hash } = pathSnapshot(change.path);
+    return {
+      ...base,
+      ...(typeof linkTarget === "string" && { target: linkTarget }),
+      ...(typeof hash === "string" && { sha256: hash }),
+    };
+  };
+
   /**
    * Why the change may not run, `{ already }` when it is already so, or `{}` to go ahead. Shared by every kind: <ch>
    * must exist, the path must be under <ch> and must not resolve into Claude's folder, setup's files are refused, and
    * unlink/delete need the store's record and the same link target or sha256 on disk.
    */
   const check = (
-    change: ShareChange
+    change: ShareChange,
+    replace = false
   ): { refused?: string; already?: string; record?: ShareRecord } => {
     const shown = tilde(change.path);
     if (!existsSync(paths.copilotDir)) {
@@ -621,8 +640,9 @@ export const createCopilotShare = (
     if (readSetupOwned(paths).files.has(resolve(change.path))) {
       return { refused: words.setupOwned(shown) };
     }
-    const record =
-      readShareStore(paths).items[shareKey(change.kind, change.name)];
+    const record = replace
+      ? asItIs(change)
+      : readShareStore(paths).items[shareKey(change.kind, change.name)];
     if (change.op === "mcpAdd" || change.op === "mcpRemove") {
       return checkMcp(change, record);
     }
@@ -669,11 +689,11 @@ export const createCopilotShare = (
   /** Previews (dryRun, or no terminal without yes) or applies one change through the fix engine. */
   const run = async (
     change: ShareChange,
-    { path, yes = false, dryRun = false }: ShareRunArgs = {}
+    { path, yes = false, dryRun = false, replace = false }: ShareRunArgs = {}
   ): Promise<number> => {
     const cwd = resolve(path ?? process.cwd());
     const kind = kindWord(change.kind);
-    const checked = check(change);
+    const checked = check(change, replace);
     if (checked.refused !== undefined) {
       err(core.refused(checked.refused));
       return 1;
@@ -985,6 +1005,22 @@ export const createCopilotShare = (
         },
         args
       );
+    }
+    if (args.replace) {
+      const path = sharePath(paths, kind, name);
+      const snap = pathSnapshot(path);
+      const owned = readSetupOwned(paths).files.has(resolve(path));
+      return kind === "skill" && snap.kind === "directory" && !owned
+        ? Promise.resolve(setAside(paths, path, { ...args, out, now }))
+        : run(
+            {
+              kind,
+              name,
+              path,
+              op: snap.kind === "symlink" ? "unlink" : "delete",
+            },
+            args
+          );
     }
     const path = record?.path ?? sharePath(paths, kind, name);
     return run(

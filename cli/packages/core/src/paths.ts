@@ -105,6 +105,9 @@ export const createPaths = ({
     copilotShares: join(configDir, "agentry", "copilot-shares.json"),
     // What agentry shared with OpenCode (MCP entries so far), same version-1 store shape. See opencode-share.ts.
     opencodeShares: join(configDir, "agentry", "opencode-shares.json"),
+    // Skill links agentry made for the other coding agents, and which of those are on. See harness-skills.ts, harness-choices.ts.
+    skillLinks: join(configDir, "agentry", "skill-links.json"),
+    harnessChoices: join(configDir, "agentry", "harnesses.json"),
     // setup.sh's record of what it installed (scripts/setup-manifest.mjs); agentry only reads it.
     installManifest: join(configDir, "agentry", "install-manifest.json"),
     backupsDir: join(configDir, "backups", "agentry"),

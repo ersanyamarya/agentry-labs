@@ -537,7 +537,7 @@ describe("status", () => {
     lines.length = 0;
     assert.equal(status.run({ path: repo, json: true }), 0);
     assert.deepEqual(JSON.parse(lines.join("\n")).agents, [
-      { name: "copilot", differ: 1 },
+      { name: "copilot", label: "Copilot", differ: 1, left: 0 },
     ]);
   });
 

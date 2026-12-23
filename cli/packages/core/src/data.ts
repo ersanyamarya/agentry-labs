@@ -19,6 +19,7 @@ import { createDoctor, type DoctorOptions } from "./doctor.js";
 import { createFix, findingKey } from "./fix.js";
 import { createFixUndo } from "./fix-undo.js";
 import { createHarnesses } from "./harness-detect.js";
+import { createHarnessToggle } from "./harness-toggle.js";
 import { createHookToggle, type HookAction } from "./hook-toggle.js";
 import type { AddArgs, SetArgs } from "./mcp-edit.js";
 import { createMcpEdit } from "./mcp-edit.js";
@@ -836,6 +837,34 @@ export const createData = ({
       edit.set({ ...args, path: dir, dryRun, yes: !dryRun })
     );
 
+  // Turn a coding agent on or off (harness-toggle.ts): it gets Claude's skills, or agentry's links are taken back.
+  const harness =
+    (dryRun: boolean) =>
+    async ({ dir, id, on }: { dir: string; id: string; on: boolean }) => {
+      const { code, lines } = await capture(
+        (io) => createHarnessToggle(makePaths(dir), { ...io, now }),
+        (toggle) =>
+          toggle.run({ names: [id], on, path: dir, dryRun, yes: !dryRun })
+      );
+      return { code, text: lines.join("\n").trim() };
+    };
+  const previewHarness = async (
+    input: Parameters<ReturnType<typeof harness>>[0]
+  ): Promise<Preview> => {
+    const { code, text } = await harness(true)(input);
+    return { appliable: code === 0, text };
+  };
+  const applyHarness = async (
+    input: Parameters<ReturnType<typeof harness>>[0]
+  ): Promise<Outcome> => {
+    const { code, text } = await harness(false)(input);
+    // The steps were in the preview; a success needs only its last line ("Codex is on; ...").
+    return {
+      ok: code === 0,
+      text: code === 0 ? (text.split("\n").at(-1) ?? text) : text,
+    };
+  };
+
   const stepsOf = (planned: { edits: unknown[]; commands: unknown[] }) =>
     planned.edits.length + planned.commands.length;
 
@@ -971,6 +1000,8 @@ export const createData = ({
     applyMcpSet,
     previewHook,
     applyHook,
+    previewHarness,
+    applyHarness,
     previewFix,
     applyFix,
     previewUndo,

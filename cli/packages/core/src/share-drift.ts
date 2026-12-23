@@ -68,13 +68,16 @@ export type DriftState = "ok" | "gone" | "outdated" | "changed";
 
 export interface DriftItem {
   drift: DriftState;
+  /** Set on a gone item whose copy is gone too: nothing is left to do. */
+  idle?: boolean;
   kind: ShareKind;
   name: string;
-  target: "copilot" | "opencode";
+  /** "copilot", "opencode", or a skill folder's id (harness-skills.ts). */
+  target: string;
   why?: string;
 }
 
-const KINDS: Record<DriftItem["target"], readonly ShareKind[]> = {
+const KINDS: Record<"copilot" | "opencode", readonly ShareKind[]> = {
   copilot: ["skill", "agent", "rule", "mcp"],
   opencode: ["agent", "rule", "mcp"],
 };
@@ -144,7 +147,12 @@ const decide = (
         : copy.copy === "same"
           ? goneWhy
           : undefined;
-    return { ...base, drift: "gone", ...(why !== undefined && { why }) };
+    return {
+      ...base,
+      drift: "gone",
+      ...(copy.copy === "missing" && { idle: true }),
+      ...(why !== undefined && { why }),
+    };
   }
   if (copy.copy === "missing") {
     return { ...base, drift: "changed", why: words.missing };
@@ -161,7 +169,7 @@ const decide = (
 // Records of the kinds this target shares, sorted by kind then name; a key that is not "<kind>:<name>" is skipped.
 const recordsOf = (
   store: ShareStore,
-  target: DriftItem["target"]
+  target: keyof typeof KINDS
 ): { kind: ShareKind; name: string; record: ShareRecord }[] =>
   Object.entries(store.items)
     .flatMap(([key, record]) => {

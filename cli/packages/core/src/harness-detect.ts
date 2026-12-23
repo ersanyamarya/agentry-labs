@@ -3,10 +3,12 @@
 //
 // A settings folder stays behind when a program is removed, so a folder alone is "settings", never "installed".
 
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { shareState } from "./copilot-share.js";
+import { readChoices } from "./harness-choices.js";
+import { canTurn, harnessFolders, harnessSkillDirs } from "./harness-skills.js";
 import {
   type HarnessItem,
   harnessSummary,
@@ -49,6 +51,22 @@ const namesIn = (dir: string): string[] => {
 const skillsIn = (dir: string): string[] =>
   namesIn(dir).filter((name) => existsSync(join(dir, name, "SKILL.md")));
 
+// A command that can start: not a link to nothing, nor a small shell launcher (`exec /path/to/program "$@"`) whose program
+// was removed. The launcher is read, never run.
+const LAUNCHER = /^exec\s+"?(\/[^\s"$]+)/m;
+const works = (file: string): boolean => {
+  try {
+    if (statSync(file).size > 4096) {
+      return true;
+    }
+    const script = readFileSync(file, "utf8");
+    const program = script.startsWith("#!") && LAUNCHER.exec(script)?.[1];
+    return !program || existsSync(program);
+  } catch {
+    return existsSync(file);
+  }
+};
+
 const share = (states: { state: string }[]): Share => ({
   shared: states.filter(
     ({ state }) => !["notShared", "repoWins"].includes(state)
@@ -72,12 +90,6 @@ export const createHarnesses = (
     file.startsWith(`${paths.home}/`)
       ? `~${file.slice(paths.home.length)}`
       : file;
-  const config = env.XDG_CONFIG_HOME || join(paths.home, ".config");
-  const expand = (path: string): string =>
-    path.startsWith("$config/")
-      ? join(config, path.slice("$config/".length))
-      : join(paths.home, path.slice("~/".length));
-
   const entries = (cwd: string = process.cwd()): HarnessItem[] => {
     const bins = [
       ...new Set([
@@ -92,32 +104,16 @@ export const createHarnesses = (
     const extensions = EXTENSION_DIRS.flatMap((dir) =>
       namesIn(join(paths.home, dir)).map((name) => name.toLowerCase())
     );
+    const { on } = readChoices(paths);
     const claudeSkills = skillsIn(join(paths.configDir, "skills"));
-
-    // The settings folders, the first one moved by its variable, and the same move applied to paths inside it.
-    const foldersOf = ({ envFolder, folders }: Harness): string[] => {
-      const [first, ...rest] = folders.map(expand) as [string, ...string[]];
-      return [(envFolder && env[envFolder]) || first, ...rest];
-    };
-    const skillDirs = (harness: Harness): string[] => {
-      const from = expand(harness.folders[0] as string);
-      const to = foldersOf(harness)[0] as string;
-      return harness.skills
-        .map(expand)
-        .map((dir) =>
-          dir.startsWith(`${from}/`) ? join(to, dir.slice(from.length)) : dir
-        );
-    };
 
     const installedBy = (harness: Harness, hasFolder: boolean): string[] => {
       const commands =
         harness.ambiguousCommand && !hasFolder ? [] : (harness.commands ?? []);
       return [
         ...commands.flatMap((command) => {
-          // existsSync follows links, so a link left behind by an uninstall does not count.
           const bin = bins.find(
-            ({ dir, names }) =>
-              names.has(command) && existsSync(join(dir, command))
+            ({ dir, names }) => names.has(command) && works(join(dir, command))
           );
           return bin ? [join(bin.dir, command)] : [];
         }),
@@ -148,7 +144,9 @@ export const createHarnesses = (
 
     return harnesses
       .flatMap((harness): HarnessItem[] => {
-        const folders = foldersOf(harness).filter((dir) => existsSync(dir));
+        const folders = harnessFolders(paths, harness, env).filter((dir) =>
+          existsSync(dir)
+        );
         const installed = installedBy(harness, folders.length > 0);
         if (folders.length + installed.length === 0) {
           return [];
@@ -158,7 +156,7 @@ export const createHarnesses = (
         const own = new Set(
           readsClaudeSkills
             ? claudeSkills
-            : skillDirs(harness).flatMap(skillsIn)
+            : harnessSkillDirs(paths, harness, env).flatMap(skillsIn)
         );
         return [
           {
@@ -170,6 +168,8 @@ export const createHarnesses = (
             ),
             evidence: [...installed, ...folders].map(tilde),
             source,
+            canTurn: canTurn(harness),
+            on: !canTurn(harness) || on.includes(harness.id),
             readsClaudeSkills,
             skills: {
               shared: claudeSkills.filter((name) => own.has(name)).length,
@@ -201,13 +201,19 @@ export const createHarnesses = (
       if (mine.length > 0) {
         out(text.headings[state]);
         for (const item of mine) {
-          out(`  ${item.name.padEnd(width)}  ${harnessSummary(item)}`);
+          const switched = item.canTurn ? `${text.turned(item.on)}: ` : "";
+          out(
+            `  ${item.name.padEnd(width)}  ${switched}${harnessSummary(item)}`
+          );
           out(`  ${"".padEnd(width)}  ${item.evidence.join(", ")}`);
         }
         out("");
       }
     }
     out(text.hint);
+    if (all.some((item) => item.canTurn && !item.on)) {
+      out(text.turnHint);
+    }
     return 0;
   };
 

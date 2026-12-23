@@ -2,6 +2,7 @@
 
 import type { CatalogInstall, CatalogKind } from "@agentry/core/catalog";
 import type { createData } from "@agentry/core/data";
+import type { HarnessItem } from "@agentry/core/harness-summary";
 import type { Finding, Severity } from "@agentry/core/types";
 import type { TextProps } from "ink";
 import type { layoutFor } from "./layout.js";
@@ -41,6 +42,8 @@ export interface Row {
   globalOn?: boolean;
   // skills
   group?: string;
+  /** Doctor: a coding agent that enter turns on or off. */
+  harness?: HarnessItem;
   header?: boolean;
   // hooks
   hook?: string;

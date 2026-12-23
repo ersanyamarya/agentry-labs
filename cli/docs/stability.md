@@ -9,7 +9,7 @@ version and is listed in `CHANGELOG.md`. Anything not listed here can change in 
 The commands, subcommands and flags shown by `agentry --help` keep their names and meaning: `status`, `doctor`,
 `scan` (with `--depth`, `--only-problems`, `--no-cache`, `--fix`, `--find-skill`, `--remove-skill`, `--global`,
 `--no-backup`), `fix` and `fix --undo [--list] [--force]`, `plugin enable|disable|install|uninstall`,
-`mcp disable|enable|remove|add|set|cost|list-parked`, `hook list|disable|enable|remove`, `sync [--quiet]`,
+`mcp disable|enable|remove|add|set|cost|list-parked`, `hook list|disable|enable|remove`, `sync [--quiet] [--keep] [--replace]`, `harness [list]|on|off`,
 `shelf list|status|on|off|shelve|unshelve|promote|demote|remove`, `backups list|restore|delete|prune`,
 `catalog refresh|list|add|update|remove`, `agents list`, `rules list|remove`, `tui`, `ui [--port] [--no-open]`,
 `help`, `--help` and `--version`. The shared flags `--json`, `--dry-run`, `--yes` (`-y`), `--scope`, `--project`,

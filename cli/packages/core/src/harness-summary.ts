@@ -10,6 +10,8 @@ export interface Share {
 }
 
 export interface HarnessItem {
+  /** It can be turned on and off: not Claude Code, not Copilot or OpenCode (always on), not one that reads Claude's skills. */
+  canTurn: boolean;
   /** False when agentry knows no command, app or extension for it, so "installed" cannot be told. */
   checkable: boolean;
   /** The commands, apps, extensions and settings folders that were found. */
@@ -19,6 +21,8 @@ export interface HarnessItem {
   instructions: Share | null;
   mcp: Share | null;
   name: string;
+  /** It gets your skills. Always true when canTurn is false. */
+  on: boolean;
   readsClaudeSkills: boolean;
   skills: Share;
   /** Claude Code: where the shared setup comes from. */

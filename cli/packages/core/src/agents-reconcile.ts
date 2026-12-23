@@ -1,4 +1,4 @@
-// Make every present agent (GitHub Copilot, OpenCode) match Claude's user items for a scope. Claude stays the source of
+// Make every present agent (GitHub Copilot, OpenCode, and those turned on with `agentry harness on`) match Claude's user items for a scope. Claude stays the source of
 // truth; the two share engines (createCopilotShare, createOpenCodeShare) do every write, unchanged, through their own
 // fix-engine runs (backup set, verify, `agentry fix --undo`). Design: docs/decisions.md ("agentry: one action, every agent").
 //
@@ -13,7 +13,8 @@
 //     other, setup          -> left alone, reported (agentry did not write it, or setup owns it)
 // A Copilot skill or agent link also counts as gone when ~/.claude/skills/<name> (or agents/<name>.md) is gone, even if
 // the library folder it points at is still there: turning a skill off for Claude turns it off for Copilot too.
-// OpenCode gets nothing for skills: it reads ~/.claude/skills itself.
+// OpenCode gets nothing for skills: it reads ~/.claude/skills itself. The other coding agents that are on get skills only,
+// as links (harness-skills.ts).
 //
 // Every step is tried first as an engine dry run with its output captured; a refusal (a secret in command/url, a model
 // alias, a repo agent of the same name, a copy agentry did not write) becomes a "skipped" note, never an exit 1. Only a
@@ -23,9 +24,22 @@
 // item exists (a dry run, before the Claude change); such a share cannot be tried yet, so it is planned unchecked.
 // apply() always plans again from disk, because by then the Claude change has happened.
 
-import { existsSync, lstatSync } from "node:fs";
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+} from "node:fs";
 import { basename, join, relative, resolve, sep } from "node:path";
 import { createInterface } from "node:readline/promises";
+import {
+  claudeUserServers,
+  entryHash,
+  mcpConfigPath,
+  readMcpServers,
+  translateMcp,
+} from "./copilot-mcp.js";
 import {
   createCopilotShare,
   diskState,
@@ -36,7 +50,21 @@ import {
   shareState,
 } from "./copilot-share.js";
 import { loadSets } from "./fix-undo.js";
+import { readChoices, writeChoices } from "./harness-choices.js";
+import {
+  createSkillLinks,
+  skillLinkDrift,
+  skillLinkStates,
+  skillTargets,
+} from "./harness-skills.js";
 import { messages } from "./messages.js";
+import { translateOpenCodeAgent } from "./opencode-agents.js";
+import {
+  findEntry,
+  opencodeConfigFile,
+  readOpenCodeConfig,
+  translateOpenCodeMcp,
+} from "./opencode-mcp.js";
 import {
   createOpenCodeShare,
   opencodeAgentStates,
@@ -54,7 +82,8 @@ import type { FixOptions } from "./types.js";
 
 const { reconcile: words, copilot, opencode, core } = messages();
 
-export type ReconcileAgent = "copilot" | "opencode";
+/** "copilot", "opencode", or the id of a skill folder that agents which are on read (harness-skills.ts). */
+export type ReconcileAgent = string;
 export type ReconcileKind = ShareKind;
 
 /** One item a mutation touched, and whether the Claude item exists after it. */
@@ -75,6 +104,9 @@ export interface ReconcileStep {
   drift?: DriftState;
   kind: ReconcileKind;
   name: string;
+  /** The agent's name for people. */
+  title: string;
+  verb: keyof typeof words.verbs;
 }
 
 export interface ReconcileNote {
@@ -84,6 +116,9 @@ export interface ReconcileNote {
   name: string;
   /** left: not agentry's to change (changed, other, setup). skipped: the engine refuses the step. */
   reason: "left" | "skipped";
+  /** Setup put it there on purpose, so it is not a difference to decide about. */
+  setup?: boolean;
+  title: string;
   why: string;
 }
 
@@ -114,7 +149,175 @@ export interface ReconcileApplyArgs {
   yes?: boolean;
 }
 
-const AGENTS: ReconcileAgent[] = ["copilot", "opencode"];
+/** What the rest of this file needs to know about one agent; the only place that tells them apart. */
+interface Target {
+  drift: () => DriftItem[];
+  id: ReconcileAgent;
+  kinds: ReconcileKind[];
+  /** Short name ("Codex +2") and full name ("Codex, Cline, Warp"). */
+  label: string;
+  /** Skills are links there. */
+  linksSkills: boolean;
+  /** Why the engine would refuse to share an item, read without running it. */
+  refusal: (kind: ReconcileKind, name: string) => string | undefined;
+  /** What is there says the same as Claude's, whoever put it there: nothing to report. */
+  same: (kind: ReconcileKind, name: string) => boolean;
+  /** Where a new share would go is not free, for an item that is not on disk yet. */
+  taken: (kind: ReconcileKind, name: string) => string | undefined;
+  title: string;
+  /** Kinds agentry writes as a file, not as an entry in one. */
+  writes: ReconcileKind[];
+}
+
+/** The agents present for these paths, Copilot first, then OpenCode, then the skill folders. */
+const targetsOf = (paths: Paths, cwd: string): Target[] => [
+  ...(existsSync(paths.copilotDir)
+    ? [
+        {
+          id: "copilot",
+          label: words.agents.copilot,
+          title: words.agents.copilot,
+          kinds: ["skill", "agent", "rule", "mcp"] as ReconcileKind[],
+          linksSkills: true,
+          writes: ["rule", "agent"] as ReconcileKind[],
+          same: (kind: ReconcileKind, name: string) =>
+            kind === "skill"
+              ? sameSkill(paths, name, sharePath(paths, "skill", name))
+              : kind === "mcp" &&
+                sameEntry(
+                  translateMcp(name, claudeUserServers(paths)[name]),
+                  copilotEntry(paths, name)
+                ),
+          drift: () => copilotDrift(paths),
+          taken: (kind: ReconcileKind, name: string) =>
+            copilotTaken(paths, kind, name),
+          refusal: (kind: ReconcileKind, name: string) =>
+            createCopilotShare(paths).shareChange(kind, name, cwd).error,
+        },
+      ]
+    : []),
+  ...(existsSync(paths.opencodeDir)
+    ? [
+        {
+          id: "opencode",
+          label: words.agents.opencode,
+          title: words.agents.opencode,
+          // OpenCode reads ~/.claude/skills itself.
+          kinds: ["agent", "rule", "mcp"] as ReconcileKind[],
+          linksSkills: false,
+          writes: ["agent"] as ReconcileKind[],
+          same: (kind: ReconcileKind, name: string) =>
+            kind === "mcp" &&
+            sameEntry(
+              translateOpenCodeMcp(name, claudeUserServers(paths)[name]),
+              findEntry(
+                readOpenCodeConfig(opencodeConfigFile(paths)).json,
+                name
+              )?.entry
+            ),
+          drift: () => opencodeDrift(paths),
+          taken: () => undefined,
+          refusal: (kind: ReconcileKind, name: string) =>
+            opencodeRefusal(paths, kind, name),
+        },
+      ]
+    : []),
+  ...skillTargets(paths).map((target) => ({
+    id: target.id,
+    label: target.label,
+    title: target.names.join(", "),
+    kinds: ["skill"] as ReconcileKind[],
+    linksSkills: true,
+    writes: [],
+    same: (_kind: ReconcileKind, name: string) =>
+      sameSkill(paths, name, join(target.dir, name)),
+    drift: () => skillLinkDrift(paths, target),
+    taken: (_kind: ReconcileKind, name: string) =>
+      lexists(join(target.dir, name)) ? copilot.whyNot.other : undefined,
+    refusal: () => undefined,
+  })),
+];
+
+const copilotEntry = (paths: Paths, name: string): unknown => {
+  const read = readMcpServers(mcpConfigPath(paths));
+  return read.error === undefined ? read.servers[name] : undefined;
+};
+
+const sameEntry = (
+  made: { entry: unknown } | { error: string },
+  there: unknown
+): boolean =>
+  "entry" in made &&
+  there !== undefined &&
+  entryHash(made.entry) === entryHash(there);
+
+// Two skill folders with the same files and bytes. Finder's .DS_Store does not count.
+const sameTree = (a: string, b: string): boolean => {
+  try {
+    const [left, right] = [statSync(a), statSync(b)];
+    if (left.isFile() && right.isFile()) {
+      return (
+        left.size === right.size && readFileSync(a).equals(readFileSync(b))
+      );
+    }
+    if (!(left.isDirectory() && right.isDirectory())) {
+      return false;
+    }
+    const names = (dir: string) =>
+      readdirSync(dir)
+        .filter((name) => name !== ".DS_Store")
+        .sort();
+    const mine = names(a);
+    return (
+      mine.join("\0") === names(b).join("\0") &&
+      mine.every((name) => sameTree(join(a, name), join(b, name)))
+    );
+  } catch {
+    return false;
+  }
+};
+const sameSkill = (paths: Paths, name: string, there: string): boolean =>
+  sameTree(join(paths.configDir, "skills", name), there);
+
+const opencodeRefusal = (
+  paths: Paths,
+  kind: ReconcileKind,
+  name: string
+): string | undefined => {
+  if (kind === "mcp") {
+    const made = translateOpenCodeMcp(name, claudeUserServers(paths)[name]);
+    return "error" in made ? made.error : undefined;
+  }
+  if (kind === "agent") {
+    const file = join(paths.configDir, "agents", `${name}.md`);
+    if (existsSync(file)) {
+      const made = translateOpenCodeAgent(name, readFileSync(file, "utf8"));
+      return "error" in made ? made.error : undefined;
+    }
+  }
+  return undefined;
+};
+
+// Whether the place a new Copilot share would go is taken, for an item that is not on disk yet (a hinted share).
+const copilotTaken = (
+  paths: Paths,
+  kind: ReconcileKind,
+  name: string
+): string | undefined => {
+  if (kind === "mcp") {
+    return undefined; // the engine checks the MCP entry at apply
+  }
+  const state = diskState(
+    { kind, name, path: sharePath(paths, kind, name) },
+    readShareStore(paths),
+    readSetupOwned(paths).files
+  );
+  return state === "setup"
+    ? copilot.whyNot.setup
+    : state === "notShared"
+      ? undefined
+      : copilot.whyNot.other;
+};
 /** A scope item with this name stands for every Claude user item of its kind (used for ~/.claude.json: every MCP server). */
 export const ANY_NAME = "*";
 const KIND_ORDER: ReconcileKind[] = ["skill", "agent", "rule", "mcp"];
@@ -141,36 +344,44 @@ const lexists = (file: string): boolean => {
 };
 
 const keyOf = (kind: ReconcileKind, name: string): string => `${kind}:${name}`;
+/** How an item is written in the list of kept ones and on the command line: "copilot:mcp/browse". */
+export const keepKey = (
+  agent: ReconcileAgent,
+  kind: ReconcileKind,
+  name: string
+): string => `${agent}:${kind}/${name}`;
+// What setup.sh added is where it should be; it is told by the reason the state functions give.
+const isSetups = (why: string | undefined): boolean =>
+  why === copilot.whyNot.setup || why === opencode.whyNot.setupRule;
 const itemId = (kind: ReconcileKind, name: string): string => `${kind}/${name}`;
 
 /** The words for a step: "Copilot: link skill x", "OpenCode: add MCP server y". */
-const stepLine = (step: ReconcileStep): string => {
-  const link = step.agent === "copilot" && step.kind === "skill";
-  const verb =
-    step.action === "refresh"
-      ? words.verbs.refresh
-      : step.action === "unshare"
-        ? link
-          ? words.verbs.unlink
-          : words.verbs.remove
-        : link
-          ? words.verbs.link
-          : (step.agent === "copilot" && step.kind === "rule") ||
-              (step.agent === "opencode" && step.kind === "agent") ||
-              (step.agent === "copilot" && step.kind === "agent")
-            ? words.verbs.write
-            : words.verbs.add;
-  return words.step(
-    words.agents[step.agent],
-    verb,
+const stepLine = (step: ReconcileStep): string =>
+  words.step(
+    step.title,
+    words.verbs[step.verb],
     copilot.kinds[step.kind],
     step.name
   );
+
+const verbOf = (
+  { linksSkills, writes }: Target,
+  action: ReconcileStep["action"],
+  kind: ReconcileKind
+): ReconcileStep["verb"] => {
+  const link = linksSkills && kind === "skill";
+  if (action === "refresh") {
+    return "refresh";
+  }
+  if (action === "unshare") {
+    return link ? "unlink" : "remove";
+  }
+  return link ? "link" : writes.includes(kind) ? "write" : "add";
 };
 
 const noteLine = (note: ReconcileNote): string =>
   (note.reason === "left" ? words.left : words.skipped)(
-    words.agents[note.agent],
+    note.title,
     itemId(note.kind, note.name),
     note.why
   );
@@ -193,6 +404,10 @@ const unrecordedStates = (
   state: "shared" | "notShared" | "other" | "setup";
   why?: string;
 }[] => {
+  if (agent !== "copilot" && agent !== "opencode") {
+    const target = skillTargets(paths).find(({ id }) => id === agent);
+    return target ? skillLinkStates(paths, target) : [];
+  }
   if (agent === "copilot") {
     return shareState(paths, cwd).map((item) => ({
       kind: item.kind,
@@ -235,8 +450,6 @@ export const createReconcile = (
   }: ReconcileOptions = {}
 ) => {
   const cwd = resolve(path ?? process.cwd());
-  const present = (agent: ReconcileAgent): boolean =>
-    existsSync(agent === "copilot" ? paths.copilotDir : paths.opencodeDir);
 
   // One agent's engine with the given output; share/unshare by kind and name for this cwd.
   const engine = (
@@ -250,6 +463,16 @@ export const createReconcile = (
       confirm,
       ...io,
     };
+    const folder = skillTargets(paths).find(({ id }) => id === agent);
+    if (folder) {
+      const links = createSkillLinks(paths, folder, options);
+      return {
+        share: (_kind: ReconcileKind, name: string, args: object) =>
+          links.share({ name, path: cwd, ...args }),
+        unshare: (_kind: ReconcileKind, name: string, args: object) =>
+          links.unshare({ name, path: cwd, ...args }),
+      };
+    }
     if (agent === "copilot") {
       const shares = createCopilotShare(paths, options);
       return {
@@ -293,12 +516,17 @@ export const createReconcile = (
         .join(" ");
       return { why: why || words.refusedUnknown };
     }
+    const kindWord = copilot.kinds[kind];
+    const folder = skillTargets(paths).find(({ id }) => id === agent);
     const agentWords = agent === "copilot" ? copilot : opencode;
-    const kindWord = agentWords.kinds[kind];
     const already =
       action === "share"
-        ? agentWords.alreadyShared(kindWord, name)
-        : agentWords.alreadyNotShared(kindWord, name);
+        ? folder
+          ? messages().skillLinks.already(name, folder.label)
+          : agentWords.alreadyShared(kindWord, name)
+        : folder
+          ? messages().skillLinks.alreadyNot(name, folder.label)
+          : agentWords.alreadyNotShared(kindWord, name);
     return { result: lines.includes(already) ? "already" : "go" };
   };
 
@@ -308,31 +536,24 @@ export const createReconcile = (
       ? join(paths.configDir, "skills", name)
       : join(paths.configDir, "agents", `${name}.md`);
 
-  // Whether the place a new Copilot share would go is free, for an item that is not on disk yet (a hinted share).
-  const copilotFree = (kind: ReconcileKind, name: string): { why?: string } => {
-    if (kind === "mcp") {
-      return {}; // the engine checks the MCP entry at apply
-    }
-    const state = diskState(
-      { kind, name, path: sharePath(paths, kind, name) },
-      readShareStore(paths),
-      readSetupOwned(paths).files
-    );
-    return state === "setup"
-      ? { why: copilot.whyNot.setup }
-      : state === "notShared"
-        ? {}
-        : { why: copilot.whyNot.other };
-  };
-
   // useHints: trust each scope item's `after` (plan); false reads disk only (apply, after the Claude change).
   const planAgent = async (
-    agent: ReconcileAgent,
+    target: Target,
     scope: ReconcileScope,
-    useHints: boolean
+    useHints: boolean,
+    withKept: boolean
   ): Promise<ReconcilePlan["agents"][number]> => {
+    const { id: agent, title } = target;
+    const { keep } = readChoices(paths);
     const steps: ReconcileStep[] = [];
     const notes: ReconcileNote[] = [];
+    const add = (step: Omit<ReconcileStep, "agent" | "title" | "verb">) =>
+      steps.push({
+        ...step,
+        agent,
+        title,
+        verb: verbOf(target, step.action, step.kind),
+      });
     const keys = new Set(
       scope === "all" ? [] : scope.map((item) => keyOf(item.kind, item.name))
     );
@@ -350,30 +571,38 @@ export const createReconcile = (
     );
     const inScope = (kind: ReconcileKind, name: string): boolean =>
       (scope === "all" || keys.has(keyOf(kind, name)) || wild.has(kind)) &&
-      (agent === "copilot" || kind !== "skill");
+      target.kinds.includes(kind);
     const note = (
       item: { kind: ReconcileKind; name: string; drift?: DriftState },
       reason: ReconcileNote["reason"],
       why: string
-    ) =>
+    ) => {
+      if (!withKept && keep.includes(keepKey(agent, item.kind, item.name))) {
+        return; // the user said this difference is on purpose
+      }
       notes.push({
         agent,
+        title,
         kind: item.kind,
         name: item.name,
         reason,
         why,
         ...(item.drift !== undefined && { drift: item.drift }),
+        ...(isSetups(why) && { setup: true }),
       });
+    };
 
     // ---- recorded shares ----
-    const drift: DriftItem[] =
-      agent === "copilot" ? copilotDrift(paths) : opencodeDrift(paths);
+    const drift = target.drift();
     const recorded = new Set(drift.map((item) => keyOf(item.kind, item.name)));
     for (const item of drift) {
       if (!inScope(item.kind, item.name)) {
         continue;
       }
       if (item.drift === "changed") {
+        if (target.same(item.kind, item.name)) {
+          continue;
+        }
         note(item, "left", item.why ?? messages().sync.drift.changed);
         continue;
       }
@@ -381,7 +610,7 @@ export const createReconcile = (
       let { drift: state, why } = item;
       let checked = true;
       const linkGone =
-        agent === "copilot" &&
+        target.linksSkills &&
         item.kind === "skill" &&
         !lexists(claudeSource(item.kind, item.name));
       if (after === "absent" || (after === undefined && linkGone)) {
@@ -411,8 +640,7 @@ export const createReconcile = (
       if (state === "gone" && tried.result === "already") {
         continue; // the copy is already gone; the stale record harms nothing
       }
-      steps.push({
-        agent,
+      add({
         kind: item.kind,
         name: item.name,
         action: state === "gone" ? "unshare" : "refresh",
@@ -433,6 +661,9 @@ export const createReconcile = (
         continue;
       }
       if (item.state !== "notShared") {
+        if (item.state === "other" && target.same(item.kind, item.name)) {
+          continue;
+        }
         note(item, "left", item.why ?? copilot.whyNot.other);
         continue;
       }
@@ -440,8 +671,7 @@ export const createReconcile = (
       if ("why" in tried) {
         note(item, "skipped", tried.why);
       } else if (tried.result === "go") {
-        steps.push({
-          agent,
+        add({
           kind: item.kind,
           name: item.name,
           action: "share",
@@ -463,14 +693,12 @@ export const createReconcile = (
           continue;
         }
         seen.add(key);
-        const free =
-          agent === "copilot" ? copilotFree(item.kind, item.name) : {};
-        if (free.why !== undefined) {
-          note(item, "left", free.why);
+        const taken = target.taken(item.kind, item.name);
+        if (taken !== undefined) {
+          note(item, "left", taken);
           continue;
         }
-        steps.push({
-          agent,
+        add({
           kind: item.kind,
           name: item.name,
           action: "share",
@@ -491,13 +719,12 @@ export const createReconcile = (
   /** What each present agent needs to match Claude for the scope. Reads only (engine dry runs, output captured). */
   const planWith = async (
     scope: ReconcileScope,
-    useHints: boolean
+    useHints: boolean,
+    withKept = false
   ): Promise<ReconcilePlan> => {
     const agents: ReconcilePlan["agents"] = [];
-    for (const agent of AGENTS) {
-      if (present(agent)) {
-        agents.push(await planAgent(agent, scope, useHints));
-      }
+    for (const target of targetsOf(paths, cwd)) {
+      agents.push(await planAgent(target, scope, useHints, withKept));
     }
     return { scope, agents };
   };
@@ -560,16 +787,125 @@ export const createReconcile = (
       }
       if (code !== 0) {
         failed = true;
-        io.err(
-          words.failed(words.agents[step.agent], itemId(step.kind, step.name))
-        );
+        io.err(words.failed(step.title, itemId(step.kind, step.name)));
       }
       onStep?.(step, code);
     }
     return failed ? 1 : 0;
   };
 
-  return { plan, current, previewLines, apply };
+  // The items sync leaves alone that `item` names: "mcp/browse" for every agent, "copilot:mcp/browse" for one.
+  const leftAlone = async (item: string): Promise<ReconcileNote[]> =>
+    (await planWith("all", false, true)).agents
+      .flatMap(({ notes }) => notes)
+      .filter(({ agent, kind, name }) =>
+        [itemId(kind, name), keepKey(agent, kind, name)].includes(item)
+      );
+  const find = async (
+    items: string[]
+  ): Promise<ReconcileNote[] | undefined> => {
+    const all: ReconcileNote[] = [];
+    for (const item of items) {
+      const notes = await leftAlone(item);
+      const blocked = notes.find(({ setup }) => setup);
+      if (notes.length === 0 || blocked) {
+        err(core.refused(blocked?.why ?? words.noSuchLeft(item)));
+        return undefined;
+      }
+      all.push(...notes);
+    }
+    return all;
+  };
+
+  /** Stop mentioning these differences. Nothing else changes. Exit 1 when one is not left alone. */
+  const keep = async (items: string[]): Promise<number> => {
+    const notes = await find(items);
+    if (!notes) {
+      return 1;
+    }
+    const choices = readChoices(paths);
+    writeChoices(paths, {
+      ...choices,
+      keep: [
+        ...choices.keep,
+        ...notes.map((note) => keepKey(note.agent, note.kind, note.name)),
+      ],
+    });
+    for (const note of notes) {
+      out(words.kept(note.title, itemId(note.kind, note.name)));
+    }
+    return 0;
+  };
+
+  const claudeHas = (kind: ReconcileKind, name: string): boolean =>
+    kind === "mcp"
+      ? Object.hasOwn(claudeUserServers(paths), name)
+      : kind === "rule"
+        ? lexists(join(paths.configDir, "rules", `${name}.md`))
+        : lexists(claudeSource(kind, name));
+
+  /** Put Claude's version in place of what is there (backed up); an item Claude no longer has is removed. */
+  const replace = async (
+    items: string[],
+    { yes = false, dryRun = false }: { dryRun?: boolean; yes?: boolean } = {}
+  ): Promise<number> => {
+    const notes = await find(items);
+    if (!notes) {
+      return 1;
+    }
+    const targets = targetsOf(paths, cwd);
+    for (const { agent, kind, name } of notes) {
+      // Asked before anything is taken away: a server or agent that cannot be shared must not leave a hole.
+      const why = claudeHas(kind, name)
+        ? targets.find(({ id }) => id === agent)?.refusal(kind, name)
+        : undefined;
+      if (why !== undefined) {
+        err(core.refused(why));
+        return 1;
+      }
+    }
+    for (const { title, kind, name } of notes) {
+      out(words.replacing(title, itemId(kind, name), claudeHas(kind, name)));
+    }
+    if (dryRun) {
+      return 0;
+    }
+    if (!yes) {
+      if (!isTTY()) {
+        out(words.rerun);
+        return 0;
+      }
+      if (!(await confirm(words.confirm(notes.length)))) {
+        out(words.declined);
+        return 0;
+      }
+    }
+    let failed = false;
+    for (const { agent, title, kind, name } of notes) {
+      const run = engine(agent, { out: () => undefined, err });
+      let code = await run.unshare(kind, name, { yes: true, replace: true });
+      if (code === 0 && claudeHas(kind, name)) {
+        code = await run.share(kind, name, { yes: true });
+      }
+      if (code === 0) {
+        out(words.replaced(title, itemId(kind, name)));
+      } else {
+        failed = true;
+        err(words.failed(title, itemId(kind, name)));
+      }
+    }
+    const choices = readChoices(paths);
+    const done = notes.map((note) => keepKey(note.agent, note.kind, note.name));
+    if (!failed && choices.keep.some((item) => done.includes(item))) {
+      writeChoices(paths, {
+        ...choices,
+        keep: choices.keep.filter((item) => !done.includes(item)),
+      });
+    }
+    return failed ? 1 : 0;
+  };
+
+  return { plan, current, previewLines, apply, keep, replace };
 };
 
 // ---- a mutation plus the agents ----
@@ -584,9 +920,11 @@ export interface WithAgentsOptions extends ReconcileOptions {
 /** A scope known before the mutation, or one read from disk after it (fix and undo: the files the set wrote). */
 export type ScopeSource = ReconcileScope | (() => ReconcileScope);
 
-/** Whether Copilot or OpenCode is installed (its folder exists), the same test plan() uses. */
+/** Whether there is any agent to keep in step: Copilot, OpenCode or one that was turned on. */
 export const agentsPresent = (paths: Paths): boolean =>
-  existsSync(paths.copilotDir) || existsSync(paths.opencodeDir);
+  existsSync(paths.copilotDir) ||
+  existsSync(paths.opencodeDir) ||
+  skillTargets(paths).length > 0;
 
 /**
  * Run a Claude mutation, then make every present agent match for `scope`. With no agent folder it is exactly `run()`.
@@ -718,42 +1056,67 @@ export const scopeSince = (
       )
   );
 
-/**
- * How many Claude user items a present agent differs on, read from disk without running the engines (so a step the
- * engine would refuse still counts; `agentry sync` lists those as notes). Recorded shares that are not ok, Copilot
- * links whose Claude source is gone, and items never shared.
- */
-export const agentDiffer = (
-  paths: Paths,
-  agent: ReconcileAgent,
-  cwd: string = process.cwd()
-): number => {
-  const drift =
-    agent === "copilot" ? copilotDrift(paths) : opencodeDrift(paths);
-  const recorded = new Set(drift.map((item) => keyOf(item.kind, item.name)));
-  const differing = drift.filter(
-    (item) =>
-      item.drift !== "ok" ||
-      (agent === "copilot" &&
-        (item.kind === "skill" || item.kind === "agent") &&
-        !lexists(
-          item.kind === "skill"
-            ? join(paths.configDir, "skills", item.name)
-            : join(paths.configDir, "agents", `${item.name}.md`)
-        ))
-  ).length;
-  const unshared = unrecordedStates(paths, cwd, agent).filter(
-    (item) =>
-      item.state === "notShared" && !recorded.has(keyOf(item.kind, item.name))
-  ).length;
-  return differing + unshared;
-};
+/** An agent and how it compares with Claude. */
+export interface AgentStatus {
+  /** What `agentry sync` would change. */
+  differ: number;
+  label: string;
+  /** What differs and sync does not touch, without what setup added and what the user chose to keep. */
+  left: number;
+  name: ReconcileAgent;
+}
 
-/** The agents present on this machine, Copilot first, with the number of items each differs on. */
+/**
+ * The agents present on this machine, Copilot first. Read from disk without running the engines, but counted the way sync
+ * acts: `differ` is what it would change, `left` is what it would only mention.
+ */
 export const agentsStatus = (
   paths: Paths,
-  cwd?: string
-): { differ: number; name: ReconcileAgent }[] =>
-  AGENTS.filter((agent) =>
-    existsSync(agent === "copilot" ? paths.copilotDir : paths.opencodeDir)
-  ).map((name) => ({ name, differ: agentDiffer(paths, name, cwd) }));
+  cwd: string = process.cwd()
+): AgentStatus[] => {
+  const { keep } = readChoices(paths);
+  return targetsOf(paths, cwd).map((target) => {
+    const drift = target.drift();
+    const recorded = new Set(drift.map((item) => keyOf(item.kind, item.name)));
+    let differ = 0;
+    let left = 0;
+    const count = (
+      { kind, name }: { kind: ReconcileKind; name: string },
+      leave: boolean
+    ) => {
+      if (!leave) {
+        differ += 1;
+      } else if (!keep.includes(keepKey(target.id, kind, name))) {
+        left += 1;
+      }
+    };
+    for (const item of drift) {
+      const linkGone =
+        target.linksSkills &&
+        item.kind === "skill" &&
+        !lexists(join(paths.configDir, "skills", item.name));
+      if (item.drift === "changed" || item.why !== undefined) {
+        if (!(item.drift === "changed" && target.same(item.kind, item.name))) {
+          count(item, true);
+        }
+      } else if (!item.idle && (item.drift !== "ok" || linkGone)) {
+        count(item, false);
+      }
+    }
+    for (const item of unrecordedStates(paths, cwd, target.id)) {
+      if (recorded.has(keyOf(item.kind, item.name))) {
+        continue;
+      }
+      if (item.state === "notShared") {
+        count(item, target.refusal(item.kind, item.name) !== undefined);
+      } else if (
+        item.state === "other" &&
+        !isSetups(item.why) &&
+        !target.same(item.kind, item.name)
+      ) {
+        count(item, true);
+      }
+    }
+    return { name: target.id, label: target.label, differ, left };
+  });
+};

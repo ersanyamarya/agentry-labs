@@ -273,6 +273,8 @@ const listOf = <T extends z.ZodType>(item: T) =>
 
 const shareSchema = z.object({ shared: z.number(), total: z.number() });
 const harnessSchema = z.object({
+  canTurn: z.boolean(),
+  on: z.boolean(),
   checkable: z.boolean(),
   evidence: z.array(z.string()),
   id: z.string(),
@@ -289,7 +291,12 @@ export const loadSchema = z.object({
   dir: z.string(),
   // Present agents beyond Claude and how many Claude user items each differs on (`agentry sync` fixes them).
   otherAgents: z.array(
-    z.object({ name: z.enum(["copilot", "opencode"]), differ: z.number() })
+    z.object({
+      name: z.string(),
+      label: z.string(),
+      differ: z.number(),
+      left: z.number(),
+    })
   ),
   // Every coding agent program found on the machine and how much of the Claude setup it gets.
   harnesses: listOf(harnessSchema),
