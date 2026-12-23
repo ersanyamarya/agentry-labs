@@ -2,6 +2,29 @@
 
 Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/agentry-labs/blob/main/docs/upgrading.md).
 
+## 1.5.0 (2026-12-23)
+
+**Other coding agents**
+
+- `agentry harness` lists the coding agents on this machine, out of 73 it knows (Codex, Cursor, Antigravity and others), and how much of your Claude Code setup each one gets. It only reads and starts no program. The same list is on Doctor in both UIs.
+- `agentry harness on <name>` shares your setup with an agent, and `off` takes it back. Both preview first. An agent gets the parts it supports:
+  - **Skills:** links in the folder it reads, mostly `~/.agents/skills`.
+  - **Instructions:** `~/.claude/CLAUDE.md` and your user rules, as one marked section in the file that Codex, Antigravity, Zed, Amp, Junie or Cline reads.
+  - **MCP servers:** entries for Codex, Antigravity and Cursor. They name variables and never hold your keys. A server the agent cannot express is skipped with the reason.
+- `agentry sync` keeps the agents you turned on in step. `sync --keep` and `sync --replace` decide about items that sync leaves alone.
+- Doctor warns when `AGENTS.override.md` hides your instructions from Codex. With an agent turned on, it also points out a repo that has `CLAUDE.md` but no `AGENTS.md`; `agentry fix --rule repo-agents-md` moves the text.
+
+**What you really use**
+
+- `agentry usage [--days N] [--json]` shows how often each skill and MCP server was used and when last, next to its cost. It reads the logs of Claude Code and OpenCode on this machine, takes only names, ids, times and folders, and sends nothing.
+- Skills and MCP in both UIs have a Used column that you can sort by. `agentry status --json` adds an optional `usage` once the logs have been read.
+- New Doctor advice, `costly-no-use`: items over 100 tokens with no use found in 30 days, with the command to turn each one off.
+
+**Also**
+
+- `agentry status` is faster: about 120 ms instead of 330 on the author's Mac.
+- `agentry status` counts items that sync leaves alone apart from those it would change, and no longer reports a copy with the same content as Claude's.
+
 ## 1.4.0 (2026-12-22)
 
 - `agentry mcp cost [name]` measures the tokens each MCP server adds at session start, and what it would add if all its tools loaded upfront. It has to start or contact a server to read its tool list, so it shows what it will run with secrets masked and asks first. It never calls a tool. The results are saved and shown in `agentry status`, the terminal UI and the web UI.
