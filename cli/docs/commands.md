@@ -77,6 +77,18 @@ agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 - **Saved:** the last result is kept in `~/.claude/cache/agentry/mcp-cost.json` (counts, dates and a hash; no config). `status` and both UIs show it with its date, and say when the config changed since. They never start a server.
 - **Not measured:** SSE and WebSocket servers, a server behind a login or a `headersHelper`, one whose `${VAR}` is not set, and one that does not answer in 15 seconds. Each is listed with its reason.
 
+## What you really use
+
+`agentry usage` lists the skills and MCP servers a session in this folder loads, with their cost, how often they were used and when last. Items with no use found come first, the most expensive on top. `--days 90` looks further back than the default 30, and `--json` adds the number of sessions.
+
+- **What is read:** Claude Code's session logs on this machine (`~/.claude/projects`), from all projects. agentry takes tool names, skill names, ids, times and folders. It never keeps or prints a prompt, an argument or a result, and nothing is sent.
+- **What counts as a use:** a skill Claude called, a skill you typed as `/name`, or a call to one of the server's tools. The logs repeat calls, so each call id counts once. A project's own skill or server counts only uses inside that project's folder.
+- **"no use found" is not "unused":** Claude Code deletes logs after 30 days unless `cleanupPeriodDays` in its settings says otherwise, and the list says from which day the logs are complete. Loading a skill can also change what Claude does without a call.
+- **"new":** the skill was added or loaded inside the period and not used before that. For an MCP server you added yourself, nothing records when.
+- **Not measured yet:** other coding agents. When OpenCode runs Claude Code, the skills it opens count, but it hides which MCP server a call went to. The list says how many calls that were.
+
+The first run reads every log of the period (about 2 seconds for 1.5 GB). After that only changed logs are read; the names, ids, times and folders are kept in `~/.claude/cache/agentry/usage.json`, which you can delete at any time.
+
 ## Which coding agents are here
 
 `agentry harness` looks for about 70 coding agents (Codex, Cursor, Antigravity, Hermes and others). It reads folders only: it changes nothing and starts no program.

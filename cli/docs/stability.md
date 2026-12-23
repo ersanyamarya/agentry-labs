@@ -9,7 +9,7 @@ version and is listed in `CHANGELOG.md`. Anything not listed here can change in 
 The commands, subcommands and flags shown by `agentry --help` keep their names and meaning: `status`, `doctor`,
 `scan` (with `--depth`, `--only-problems`, `--no-cache`, `--fix`, `--find-skill`, `--remove-skill`, `--global`,
 `--no-backup`), `fix` and `fix --undo [--list] [--force]`, `plugin enable|disable|install|uninstall`,
-`mcp disable|enable|remove|add|set|cost|list-parked`, `hook list|disable|enable|remove`, `sync [--quiet] [--keep] [--replace]`, `harness [list]|on|off`,
+`mcp disable|enable|remove|add|set|cost|list-parked`, `hook list|disable|enable|remove`, `sync [--quiet] [--keep] [--replace]`, `harness [list]|on|off`, `usage [--days]`,
 `shelf list|status|on|off|shelve|unshelve|promote|demote|remove`, `backups list|restore|delete|prune`,
 `catalog refresh|list|add|update|remove`, `agents list`, `rules list|remove`, `tui`, `ui [--port] [--no-open]`,
 `help`, `--help` and `--version`. The shared flags `--json`, `--dry-run`, `--yes` (`-y`), `--scope`, `--project`,
@@ -59,7 +59,7 @@ The rules for these five documents:
   guarantee yet.
 - Secrets in `env` and `headers` stay masked in every JSON output.
 
-The JSON of `hook list`, `backups list`, `catalog list`, `agents list`, `harness`, `rules list` and `scan --find-skill` has no
+The JSON of `hook list`, `backups list`, `catalog list`, `agents list`, `harness`, `usage`, `rules list` and `scan --find-skill` has no
 `version` field and is not covered in 1.0. `cli/src/test/json-contract.test.ts` snapshots the shape (keys and value
 types) of the five covered documents, so an accidental change fails CI.
 

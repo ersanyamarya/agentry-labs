@@ -962,6 +962,29 @@ export const en = {
       noAdvice: "advice: none from doctor",
     },
   },
+  usage: {
+    columns: ["Name", "Kind", "Tokens", "Used", "Last use", "Note"],
+    kinds: { skill: "skill", mcp: "MCP server" },
+    here: (name: string) => `${name} (this project)`,
+    none: "no use found",
+    times: (n: number) => `${n}x`,
+    ago: (days: number) =>
+      days <= 0 ? "today" : days === 1 ? "yesterday" : `${days} days ago`,
+    added: (date: string) => `new, added ${date}`,
+    elsewhere: (names: string, more: number) =>
+      `Also used, but not loaded here now (built in, removed or from another project): ${names}${more > 0 ? ` and ${more} more` : ""}.`,
+    period: (from: string, to: string, logs: number) =>
+      `Period: ${from} to ${to}, all projects. Read: ${howMany(logs, "Claude Code log")}.`,
+    short: (from: string) =>
+      `The logs are complete only from ${from}, so earlier use can be missing. Claude Code deletes old logs (cleanupPeriodDays) or was not used before.`,
+    noLogs: (days: number, folder: string) =>
+      `No Claude Code logs from the last ${howMany(days, "day")} in ${folder}, so use cannot be told.`,
+    notMeasured: (names: string) => `Not measured: ${names}.`,
+    viaOpenCode: (n: number) =>
+      `${howMany(n, "call")} went through OpenCode, which hides the MCP server used. An MCP server used there can show "no use found".`,
+    unreadable: (n: number) =>
+      `warning: ${howMany(n, "log")} could not be read.`,
+  },
   harness: {
     heading: "Coding agents",
     headings: {

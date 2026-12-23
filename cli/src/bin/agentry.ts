@@ -30,6 +30,7 @@ import { createScan } from "@agentry/core/scan";
 import { createShelf } from "@agentry/core/shelf";
 import { createStatus } from "@agentry/core/status";
 import { createSyncCommand } from "@agentry/core/sync-command";
+import { createUsage } from "@agentry/core/usage";
 import { packageVersion } from "@agentry/core/version";
 
 const USAGE = `Usage: agentry <command> [options]
@@ -156,6 +157,9 @@ Commands:
                                       Give a coding agent your Claude skills (links in the folder it reads), instructions
                                       (a marked section in its own file) and MCP servers (Codex, Antigravity, Cursor;
                                       no keys are copied), or take them back. Copilot and OpenCode are always on
+  usage [--days N] [--json]           Show how often each skill and MCP server loaded here was used in the last N days
+                                      (default 30), next to its cost. Reads Claude Code's logs on this machine: names,
+                                      ids, times and folders only, and nothing is sent
   rules list [--json]                 List the CLAUDE.md and rule files loaded for this project and the user, with tokens
   rules remove <file> [--dry-run] [--no-backup]
                                       Delete one of them (label as list shows it, a path, or a unique file name), keeping a copy
@@ -168,6 +172,7 @@ Options:
   -h, --help       Show this help
       --version    Print the version
       --json       With status, doctor, scan or shelf status: machine-readable output
+      --days N     With usage: how many days back to look (default 30)
       --depth N    With scan: how many folder levels below each root to search for repos (default 4)
       --only-problems  With scan: list only repos with findings
       --fix        With scan: apply the fixes instead of listing findings (see above)
@@ -253,6 +258,7 @@ const parseCli = (argv: string[]) =>
       keep: { type: "string", multiple: true },
       replace: { type: "string", multiple: true },
       all: { type: "boolean" },
+      days: { type: "string" },
       depth: { type: "string" },
       "only-problems": { type: "boolean" },
       "no-cache": { type: "boolean" },
@@ -540,6 +546,23 @@ const runHarness = (
     return createHarnesses(createPaths()).list({ json });
   }
   return usageError(HARNESS_USAGE);
+};
+
+const runUsage = (
+  args: string[],
+  { json, days }: Values
+): number | Promise<number> => {
+  const count = days === undefined ? undefined : Number(days);
+  if (args.length > 0) {
+    return usageError("Usage: agentry usage [--days N] [--json]");
+  }
+  if (
+    count !== undefined &&
+    !(Number.isInteger(count) && count >= 1 && count <= 3650)
+  ) {
+    return usageError("--days needs a whole number from 1 to 3650");
+  }
+  return createUsage(createPaths()).run({ days: count, json });
 };
 
 const runRules = (
@@ -988,6 +1011,7 @@ const main = (argv: string[]): number | Promise<number> => {
     agents: runAgents,
     harness: runHarness,
     sync: runSync,
+    usage: runUsage,
   }[command];
   if (listing) {
     return listing(rest, values);

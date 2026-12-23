@@ -118,11 +118,11 @@ second on a machine with a few hundred logs; all checks pass.
 
 | Done | Task | Model |
 |---|---|---|
-| [ ] | `usage-claude.ts`: read `<config>/projects/**/*.jsonl` line by line, collect skill calls, `mcp__<server>__*` calls and typed `/skill` commands, unique by call id, with time and folder. Skip broken lines. | claude-agent/sonnet |
-| [ ] | `usage-store.ts`: cache per log file in `<cacheDir>/usage.json`, keyed by path, size and modified time, with a schema number. Keep only names, ids, times and folders. | claude-agent/sonnet |
-| [ ] | `usage.ts`: match uses to the skills and servers `status` lists, including `plugin:skill` and plugin server names. Return uses, last use, sessions, period covered, and names that match nothing loaded. | claude-agent/sonnet |
-| [ ] | `agentry usage [--days 30] [--json]`: a table sorted by cost with no use found first, then the period and agents read. Items added inside the period show "new". | claude-agent/sonnet |
-| [ ] | Help text, `commands.md`, `glossary.md` and `stability.md` entries for the command. | claude-agent/haiku |
+| [x] | `usage-claude.ts`: read `<config>/projects/**/*.jsonl` line by line, collect skill calls, `mcp__<server>__*` calls and typed `/skill` commands, unique by call id, with time and folder. Skip broken lines. | claude-agent/sonnet |
+| [x] | `usage-store.ts`: cache per log file in `<cacheDir>/usage.json`, keyed by path, size and modified time, with a schema number. Keep only names, ids, times and folders. | claude-agent/sonnet |
+| [x] | `usage.ts`: match uses to the skills and servers `status` lists, including `plugin:skill` and plugin server names. Return uses, last use, sessions, period covered, and names that match nothing loaded. | claude-agent/sonnet |
+| [x] | `agentry usage [--days 30] [--json]`: a table sorted by cost with no use found first, then the period and agents read. Items added inside the period show "new". | claude-agent/sonnet |
+| [x] | Help text, `commands.md`, `glossary.md` and `stability.md` entries for the command. | claude-agent/haiku |
 
 ## Phase 6: Usage in every view
 
@@ -177,3 +177,7 @@ are checked in screenshots.
 | 2026-12-23 | Phase 4: Cursor can now be turned on, for MCP servers only: it still reads Claude's skills by itself. |
 | 2026-12-23 | Phase 4: the TOML parser is `smol-toml` (BSD-3-Clause, no dependencies), bundled so that the CLI still starts without `node_modules`. |
 | 2026-12-23 | Phase 4: previews now mask `.toml` files too. Tested with the real Codex (`codex mcp list`); Antigravity and Cursor only against their docs, because they are not installed on the author's machine. |
+| 2026-12-23 | Phase 5: Claude Code deletes logs after 30 days by default, but keeps those of its desktop app. So `usage` says from which day the logs are complete, never earlier than `cleanupPeriodDays` ago, and still counts older uses it finds. |
+| 2026-12-23 | Phase 5: only logs changed inside the period are opened. On the author's Mac (1.5 GB of logs) the first run takes 1.8 seconds and the next 0.16. An independent count of the raw logs gave the same numbers. |
+| 2026-12-23 | Phase 5: "new" is the date of the skill's folder or link, or of the plugin's install, and only when there is no earlier use. Nothing records when an MCP server was added by hand, so it never shows "new". |
+| 2026-12-23 | Phase 5: most calls on the author's Mac go through OpenCode running Claude Code (15,000 in 30 days). Its skill calls are counted; the MCP server behind a call is not visible in the tool name, so `usage` prints how many there were. Phase 6 should read them. |
