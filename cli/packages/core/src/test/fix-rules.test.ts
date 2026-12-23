@@ -50,7 +50,6 @@ beforeEach(() => {
     chmodSync(join(bin, name), 0o755);
   }
   paths = createPaths({
-    memoize: true,
     env: { AGENTRY_HOME: home, CLAUDE_CONFIG_DIR: configDir },
   });
 });

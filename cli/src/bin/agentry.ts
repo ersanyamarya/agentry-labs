@@ -624,7 +624,7 @@ const runScan = (rest: string[], values: Values): number | Promise<number> => {
     return usageError("Use one of --fix, --find-skill and --remove-skill");
   }
   if (findName !== undefined || removeName !== undefined) {
-    const paths = createPaths({ memoize: true });
+    const paths = createPaths();
     const scan = createScan(paths);
     if (findName !== undefined) {
       return values.yes || values["dry-run"]
@@ -674,7 +674,7 @@ const runScan = (rest: string[], values: Values): number | Promise<number> => {
     if (values.yes && values["dry-run"]) {
       return usageError("--yes and --dry-run cannot be used together");
     }
-    const paths = createPaths({ memoize: true });
+    const paths = createPaths();
     return withSetScope(
       paths,
       () =>
@@ -688,7 +688,7 @@ const runScan = (rest: string[], values: Values): number | Promise<number> => {
       { dryRun: values["dry-run"] }
     );
   }
-  return createScan(createPaths({ memoize: true })).run({
+  return createScan(createPaths()).run({
     roots: rest,
     depth,
     json: values.json,

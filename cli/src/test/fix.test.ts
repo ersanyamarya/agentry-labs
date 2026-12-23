@@ -51,7 +51,6 @@ beforeEach(() => {
     '{\n\t"name": "demo",\n\t"value": "BAD",\n\t"keep": true\n}\n'
   );
   paths = createPaths({
-    memoize: true,
     env: { AGENTRY_HOME: home, CLAUDE_CONFIG_DIR: configDir },
   });
 });

@@ -183,7 +183,6 @@ export const createUi = ({
           COPILOT_HOME: "",
         },
         cwd: dir,
-        memoize: true,
       });
       pathsByDir.set(dir, paths);
     }

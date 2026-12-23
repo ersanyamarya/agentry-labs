@@ -138,7 +138,6 @@ const context = (items: HookItem[]): DoctorContext => ({
   mcp: { servers: [] },
   opencode: noOpenCode,
   paths: createPaths({
-    memoize: true,
     env: { AGENTRY_HOME: home, CLAUDE_CONFIG_DIR: `${home}/.claude` },
   }),
   platform: "linux",
@@ -494,7 +493,6 @@ describe("copilot rules", () => {
     const rule = rules.find((one) => one.id === id);
     assert.ok(rule, `${id} is registered`);
     const paths = createPaths({
-      memoize: true,
       env: {
         AGENTRY_HOME: h,
         CLAUDE_CONFIG_DIR: join(h, ".claude"),
@@ -891,7 +889,6 @@ describe("opencode rules", () => {
     const rule = rules.find((one) => one.id === id);
     assert.ok(rule, `${id} is registered`);
     const paths = createPaths({
-      memoize: true,
       env: {
         AGENTRY_HOME: h,
         CLAUDE_CONFIG_DIR: join(h, ".claude"),

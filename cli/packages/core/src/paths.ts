@@ -13,11 +13,9 @@ const runGit = (args: string[], cwd: string): string =>
     stdio: ["ignore", "pipe", "ignore"],
   }).trim();
 
-// `memoize` keeps each git answer for the life of this object: for long scans over many folders, not for code that edits repos.
 export interface PathsOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
-  memoize?: boolean;
 }
 
 export type Paths = ReturnType<typeof createPaths>;
@@ -25,13 +23,11 @@ export type Paths = ReturnType<typeof createPaths>;
 export const createPaths = ({
   env = process.env,
   cwd = process.cwd(),
-  memoize = false,
 }: PathsOptions = {}) => {
+  // Each git answer is kept for the life of this object: one command, or one load of a UI. A git call takes about 10 ms, and
+  // the readers ask for the same root many times.
   const answers = new Map<string, { value: string } | { error: unknown }>();
   const git = (args: string[], dir: string): string => {
-    if (!memoize) {
-      return runGit(args, dir);
-    }
     const key = `${dir}\0${args.join(" ")}`;
     if (!answers.has(key)) {
       try {

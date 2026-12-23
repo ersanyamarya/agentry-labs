@@ -67,7 +67,6 @@ const install = (installed: Record<string, unknown>) =>
 const doctor = ({ launchctl = "" } = {}) =>
   createDoctor(
     createPaths({
-      memoize: true,
       env: { AGENTRY_HOME: home, CLAUDE_CONFIG_DIR: configDir },
     }),
     {
@@ -270,7 +269,6 @@ describe("placeholders", () => {
     header();
     const linux = createDoctor(
       createPaths({
-        memoize: true,
         env: { AGENTRY_HOME: home, CLAUDE_CONFIG_DIR: configDir },
       }),
       {
