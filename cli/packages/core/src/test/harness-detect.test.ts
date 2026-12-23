@@ -157,7 +157,7 @@ describe("what each one gets", () => {
     assert.deepEqual(byId("codex")?.skills, { shared: 0, total: 1 });
   });
 
-  test("OpenCode's rules and MCP servers are counted; others are not shared yet", () => {
+  test("rules and MCP servers are counted; an agent with no known file for them says null", () => {
     dir(".claude", "rules");
     writeFileSync(join(home, ".claude/rules/a.md"), "A");
     writeFileSync(
@@ -170,10 +170,12 @@ describe("what each one gets", () => {
       JSON.stringify({ mcp: { docs: { type: "local", command: ["docs"] } } })
     );
     dir(".codex");
+    dir(".config", "zed");
     const item = byId("opencode");
     assert.deepEqual(item?.instructions, { shared: 0, total: 1 });
     assert.deepEqual(item?.mcp, { shared: 1, total: 1 });
-    assert.equal(byId("codex")?.mcp, null);
+    assert.deepEqual(byId("codex")?.mcp, { shared: 0, total: 1 });
+    assert.equal(byId("zed")?.mcp, null);
   });
 
   test("the summary line", () => {

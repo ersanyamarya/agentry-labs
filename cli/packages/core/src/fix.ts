@@ -89,6 +89,7 @@ import {
   SECRET_NAME,
 } from "./mask.js";
 import type { Paths } from "./paths.js";
+import { maskTomlLine } from "./toml-edit.js";
 import type {
   Finding,
   Fix,
@@ -503,8 +504,8 @@ export const previewDiff = (
   let sensitive: Map<string, string> | undefined;
   if (
     file.endsWith(".json") ||
-    /^\s*[[{]/.test(before) ||
-    /^\s*[[{]/.test(after)
+    (!file.endsWith(".toml") &&
+      (/^\s*[[{]/.test(before) || /^\s*[[{]/.test(after)))
   ) {
     const found = new Map<string, string>();
     sensitive = found;
@@ -528,6 +529,9 @@ export const previewDiff = (
           return token;
         }
       });
+  }
+  if (file.endsWith(".toml")) {
+    maskLine = maskTomlLine;
   }
   const ops = diffOps(
     splitLines(before).map(maskLine),

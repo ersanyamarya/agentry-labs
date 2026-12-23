@@ -153,9 +153,9 @@ Commands:
   harness [list] [--json]             List the coding agents on this machine (Codex, Cursor, Copilot, ...) and how much
                                       of your Claude Code setup each one gets. Changes nothing and starts no program
   harness on|off <name>... | --all [--dry-run] [--yes]
-                                      Give a coding agent your Claude skills (links in the folder it reads) and instructions
-                                      (a marked section in its own file), or take them back. Copilot and OpenCode are
-                                      always on
+                                      Give a coding agent your Claude skills (links in the folder it reads), instructions
+                                      (a marked section in its own file) and MCP servers (Codex, Antigravity, Cursor;
+                                      no keys are copied), or take them back. Copilot and OpenCode are always on
   rules list [--json]                 List the CLAUDE.md and rule files loaded for this project and the user, with tokens
   rules remove <file> [--dry-run] [--no-backup]
                                       Delete one of them (label as list shows it, a path, or a unique file name), keeping a copy

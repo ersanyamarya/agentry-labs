@@ -6,6 +6,21 @@
 // left out. `node scripts/harness-drift.mjs` compares this table with it. Commands, apps, extensions and instruction files
 // are agentry's own; an entry without any of the first three can be found, but never shown as installed.
 
+/** How a harness reads user MCP servers. Sources: cli/docs/harness-config-sources.md. */
+export interface HarnessMcp {
+  file: string;
+  /** json: an `mcpServers` object. toml: `[mcp_servers.<name>]` tables. */
+  format: "json" | "toml";
+  /** It connects to servers that use the old SSE transport. */
+  sse: boolean;
+  /** Its entries need `type: "stdio"`. */
+  typed?: boolean;
+  /** The field with a remote server's address. */
+  url: "url" | "serverUrl";
+  /** env: `${env:NAME}` in a value. fields: Codex's fields that name a variable. none: no documented way. */
+  variables: "env" | "fields" | "none";
+}
+
 export interface Harness {
   /** The command's name is also used by unrelated tools, so it counts only when the settings folder exists. */
   ambiguousCommand?: boolean;
@@ -25,6 +40,8 @@ export interface Harness {
   instructions?: string;
   /** It keeps them in its own settings, so agentry cannot share them. */
   instructionsInSettings?: boolean;
+  /** Its file for MCP servers; without one they are added by hand. */
+  mcp?: HarnessMcp;
   name: string;
   /** A file next to `instructions` that it reads instead when that one has text. */
   overrideFile?: string;
@@ -77,6 +94,13 @@ export const HARNESSES: Harness[] = [
     extensions: ["openai.chatgpt"],
     instructions: "~/.codex/AGENTS.md",
     overrideFile: "AGENTS.override.md",
+    mcp: {
+      file: "~/.codex/config.toml",
+      format: "toml",
+      url: "url",
+      variables: "fields",
+      sse: false,
+    },
   },
   {
     id: "antigravity",
@@ -91,11 +115,26 @@ export const HARNESSES: Harness[] = [
     commands: ["agy"],
     apps: ["Antigravity", "Antigravity IDE"],
     instructions: "~/.gemini/AGENTS.md",
+    mcp: {
+      file: "~/.gemini/config/mcp_config.json",
+      format: "json",
+      url: "serverUrl",
+      variables: "none",
+      sse: false,
+    },
   },
   {
     id: "cursor",
     name: "Cursor",
     instructionsInSettings: true,
+    mcp: {
+      file: "~/.cursor/mcp.json",
+      format: "json",
+      url: "url",
+      variables: "env",
+      sse: true,
+      typed: true,
+    },
     folders: ["~/.cursor"],
     skills: ["~/.agents/skills", "~/.cursor/skills"],
     commands: ["cursor", "cursor-agent"],

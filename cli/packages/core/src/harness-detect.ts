@@ -13,6 +13,7 @@ import {
   instructionsStates,
   instructionsTarget,
 } from "./harness-instructions.js";
+import { harnessMcpStates, mcpTarget } from "./harness-mcp.js";
 import { canTurn, harnessFolders, harnessSkillDirs } from "./harness-skills.js";
 import {
   type HarnessItem,
@@ -149,6 +150,7 @@ export const createHarnesses = (
         };
       }
       const target = instructionsTarget(paths, harness);
+      const servers = mcpTarget(paths, harness);
       return {
         instructions: target
           ? {
@@ -159,7 +161,13 @@ export const createHarnesses = (
               total: instructionsTotal,
             }
           : null,
-        mcp: null,
+        mcp: servers
+          ? share(
+              harnessMcpStates(paths, servers).map(({ there }) => ({
+                state: there ? "shared" : "notShared",
+              }))
+            )
+          : null,
       };
     };
 

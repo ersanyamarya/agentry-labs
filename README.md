@@ -40,7 +40,7 @@ Pick the skills you want afterwards: setup adds none. Open `agentry tui`, or run
 
 ![A skill is copied from the catalog into your library on this machine, where it costs nothing, then loaded, where it costs tokens; Claude Code reads it and Copilot and OpenCode are kept in sync](docs/images/how-it-fits.png)
 
-The catalog is this repo. `agentry catalog add` copies a skill into your library: a folder of topic bundles on your machine, where it costs nothing and is never published. `agentry shelf on <bundle>` loads a bundle for this project (`--global` for all projects), and that is when it starts to cost tokens. Copilot and OpenCode follow every change, and `agentry sync` catches up on anything changed outside agentry.
+The catalog is this repo. `agentry catalog add` copies a skill into your library: a folder of topic bundles on your machine, where it costs nothing and is never published. `agentry shelf on <bundle>` loads a bundle for this project (`--global` for all projects), and that is when it starts to cost tokens. Copilot and OpenCode follow every change, and `agentry sync` catches up on anything changed outside agentry. `agentry harness` lists the other coding agents on your machine (Codex, Cursor, Antigravity and more), and `agentry harness on <name>` shares your setup with one.
 
 ## What is in the repo
 

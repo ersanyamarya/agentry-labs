@@ -117,7 +117,7 @@ const tildeOf =
       : path;
 
 // The Claude user servers, or undefined when ~/.claude.json exists but cannot be read (then no server is "gone").
-const claudeServers = (
+export const claudeServers = (
   paths: Pick<Paths, "claudeJson">
 ): Record<string, unknown> | undefined => {
   const errors: ReadError[] = [];
@@ -138,7 +138,7 @@ const claudeServers = (
 };
 
 // One item from the three answers; `goneWhy` is set when unshare cannot take back an intact gone copy.
-const decide = (
+export const decide = (
   base: Pick<DriftItem, "target" | "kind" | "name">,
   gone: boolean,
   copy: Copy,

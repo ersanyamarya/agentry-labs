@@ -362,7 +362,7 @@ describe("Doctor", () => {
     mount(<DoctorScreen />);
     const name = await screen.findByText("GitHub Copilot");
     expect(name.nextSibling?.textContent).toBe(
-      "skills 3 of 4, instructions 2 of 2, MCP servers not shared. 1 item differs from Claude. 2 items left alone"
+      "skills 3 of 4, instructions 2 of 2, MCP servers are added by hand. 1 item differs from Claude. 2 items left alone"
     );
     expect(screen.getByText("Settings only").nextSibling?.textContent).toBe(
       "Codex, Warp"

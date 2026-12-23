@@ -104,11 +104,11 @@ real program for each harness the author can test; no secret is printed.
 
 | Done | Task | Model |
 |---|---|---|
-| [ ] | `cli/docs/harness-config-sources.md`: MCP file, format, variables and precedence for Codex, Antigravity, Cursor and Hermes, each fact with its source and marked docs or tested. | claude-agent/opus |
-| [ ] | One JSON writer driven by the table: file, key, URL field, variable style, refused transports. Antigravity and Cursor use it. Other keys in the file stay as they are. | claude-agent/sonnet |
-| [ ] | Codex: read `config.toml` with a small TOML parser, add or remove only agentry's own `[mcp_servers.<name>]` block, parse again before saving. `Bearer ${NAME}` becomes `bearer_token_env_var`; refuse a literal secret in a command or URL. | claude-agent/opus |
-| [ ] | Hermes, if the facts file shows a format that can be edited safely. | claude-agent/sonnet |
-| [ ] | Update the README, `components.md`, `glossary.md` and `CLAUDE.md`. | claude-agent/haiku |
+| [x] | `cli/docs/harness-config-sources.md`: MCP file, format, variables and precedence for Codex, Antigravity, Cursor and Hermes, each fact with its source and marked docs or tested. | claude-agent/opus |
+| [x] | One JSON writer driven by the table: file, key, URL field, variable style, refused transports. Antigravity and Cursor use it. Other keys in the file stay as they are. | claude-agent/sonnet |
+| [x] | Codex: read `config.toml` with a small TOML parser, add or remove only agentry's own `[mcp_servers.<name>]` block, parse again before saving. `Bearer ${NAME}` becomes `bearer_token_env_var`; refuse a literal secret in a command or URL. | claude-agent/opus |
+| [x] | Hermes, if the facts file shows a format that can be edited safely. | claude-agent/sonnet |
+| [x] | Update the README, `components.md`, `glossary.md` and `CLAUDE.md`. | claude-agent/haiku |
 
 ## Phase 5: Usage from Claude Code
 
@@ -172,3 +172,8 @@ are checked in screenshots.
 | 2026-12-23 | Phase 3: instruction files were checked against each agent's docs. Cline gets a file in `~/.cline/rules`, not `~/.agents/AGENTS.md`. Gemini CLI gets none: Antigravity reads `~/.gemini/GEMINI.md` too and would load everything twice. |
 | 2026-12-23 | Phase 3: moving a repo's `CLAUDE.md` to `AGENTS.md` runs only when asked for by name (`fix --rule`, or Fix it in a UI), and doctor suggests it only while an agent is turned on. |
 | 2026-12-23 | Phase 3: `status` and the UIs show all turned-on agents as one line ("Codex +2: in sync"). |
+| 2026-12-23 | Phase 4: no value of a variable or header is copied, also not one that looks harmless. Antigravity documents no way to read a variable, so servers that need one are skipped there with the reason. |
+| 2026-12-23 | Phase 4: Hermes is left out. agentry cannot edit YAML text and check the result, its docs do not list `env` among the fields it expands, and it could not be tested. |
+| 2026-12-23 | Phase 4: Cursor can now be turned on, for MCP servers only: it still reads Claude's skills by itself. |
+| 2026-12-23 | Phase 4: the TOML parser is `smol-toml` (BSD-3-Clause, no dependencies), bundled so that the CLI still starts without `node_modules`. |
+| 2026-12-23 | Phase 4: previews now mask `.toml` files too. Tested with the real Codex (`codex mcp list`); Antigravity and Cursor only against their docs, because they are not installed on the author's machine. |

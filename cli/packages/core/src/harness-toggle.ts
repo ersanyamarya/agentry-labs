@@ -1,10 +1,11 @@
-// `agentry harness on|off`: give a coding agent Claude's user skills and instructions, or take them back. The choice is kept in
-// harnesses.json (harness-choices.ts), so `agentry sync` and every later skill change follow it. Turning one off removes
+// `agentry harness on|off`: give a coding agent Claude's user skills, instructions and MCP servers, or take them back.
+// The choice is kept in harnesses.json (harness-choices.ts), so `agentry sync` and every later skill change follow it. Turning one off removes
 // only what agentry wrote, and links only from a folder no other agent that is on still reads.
 // Exit codes: 0 done, previewed, declined or already so; 1 refused or a write failed; 2 no such agent.
 
 import { basename } from "node:path";
 import { createInterface } from "node:readline/promises";
+import { claudeUserServers } from "./copilot-mcp.js";
 import { readChoices, writeChoices } from "./harness-choices.js";
 import { createHarnesses } from "./harness-detect.js";
 import {
@@ -15,6 +16,17 @@ import {
   instructionsTarget,
   overrideFile,
 } from "./harness-instructions.js";
+import {
+  createHarnessMcp,
+  type HarnessMcpTranslation,
+  harnessMcpDrift,
+  harnessMcpNotes,
+  harnessMcpStates,
+  type McpTarget,
+  mcpTarget,
+  sameHarnessMcp,
+  translateHarnessMcp,
+} from "./harness-mcp.js";
 import {
   canTurn,
   createSkillLinks,
@@ -110,6 +122,68 @@ export const createHarnessToggle = (
       return on ? section.share(args) : section.unshare(args);
     },
   });
+
+  const serverStep = (name: string, target: McpTarget): Step => ({
+    agent: target.name,
+    item: `mcp/${name}`,
+    run: (on, io, args) => {
+      const servers = createHarnessMcp(paths, target, io);
+      return on
+        ? servers.share({ name, ...args })
+        : servers.unshare({ name, ...args });
+    },
+  });
+
+  // One entry per MCP server in each one's own file.
+  const planServers = (
+    changing: Harness[],
+    on: boolean,
+    { steps, lines }: Plan
+  ): void => {
+    for (const target of changing.flatMap(
+      (item) => mcpTarget(paths, item) ?? []
+    )) {
+      const step = (name: string, verb: string) => {
+        steps.push(serverStep(name, target));
+        lines.push(
+          reconcile.step(target.name, verb, reconcile.kinds.mcp, name)
+        );
+      };
+      if (!on) {
+        for (const item of harnessMcpDrift(paths, target)) {
+          if (item.idle || item.why === messages().sync.drift.missing) {
+            continue;
+          }
+          // Out of date is still agentry's to remove, also when Claude's cannot be shared any more.
+          if (item.why === undefined || item.drift === "outdated") {
+            step(item.name, reconcile.verbs.remove);
+          } else {
+            lines.push(
+              reconcile.left(target.name, `mcp/${item.name}`, item.why)
+            );
+          }
+        }
+        continue;
+      }
+      const servers = claudeUserServers(paths);
+      const added: HarnessMcpTranslation[] = [];
+      for (const { name, state, why } of harnessMcpStates(paths, target)) {
+        const id = `mcp/${name}`;
+        if (state === "other" && !sameHarnessMcp(paths, target, name)) {
+          lines.push(reconcile.left(target.name, id, why ?? ""));
+        } else if (state === "notShared") {
+          const made = translateHarnessMcp(target, name, servers[name]);
+          if ("error" in made) {
+            lines.push(reconcile.skipped(target.name, id, made.error));
+          } else {
+            step(name, reconcile.verbs.add);
+            added.push(made);
+          }
+        }
+      }
+      lines.push(...harnessMcpNotes(target.name, added));
+    }
+  };
 
   const planLinks = (
     changing: Harness[],
@@ -235,9 +309,7 @@ export const createHarnessToggle = (
           : undefined
         : item.id === "claude-code"
           ? words.source(item.name)
-          : item.readsClaudeSkills && item.id !== "opencode"
-            ? words.readsClaude(item.name)
-            : words.alwaysOn(item.name);
+          : words.alwaysOn(item.name);
       if (why !== undefined) {
         err(core.refused(why));
         return 1;
@@ -274,8 +346,14 @@ export const createHarnessToggle = (
       : choices.on.filter((id) => !ids.has(id));
 
     const plan: Plan = { steps: [], lines: [] };
-    planLinks(changing, on, skillTargets(paths, { on: nextOn }), plan);
+    planLinks(
+      changing.filter((item) => !item.readsClaudeSkills),
+      on,
+      skillTargets(paths, { on: nextOn }),
+      plan
+    );
     planSections(changing, on, plan);
+    planServers(changing, on, plan);
     const { steps, lines } = plan;
     const title = changing.map((item) => item.name).join(", ");
     out(words.turn(title, on, steps.length));

@@ -166,8 +166,8 @@ describe("harness on and off", () => {
     dir(".copilot");
     assert.equal(await turn(true, ["github-copilot"]), 1);
     said(/always on/);
-    assert.equal(await turn(true, ["cursor"]), 1);
-    said(/reads Claude's skills by itself/);
+    assert.equal(await turn(true, ["opencode"]), 1);
+    said(/OpenCode is always on/);
     assert.equal(await turn(true, ["codex"]), 1);
     said(/Codex was not found/);
     assert.equal(await turn(true, ["nope"]), 2);

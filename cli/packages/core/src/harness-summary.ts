@@ -43,5 +43,5 @@ export const harnessSummary = (item: HarnessItem): string =>
         item.instructionsInSettings
           ? text.inSettings
           : text.share(text.kinds.instructions, item.instructions),
-        text.share(text.kinds.mcp, item.mcp),
+        item.mcp ? text.share(text.kinds.mcp, item.mcp) : text.byHand,
       ].join(", ");

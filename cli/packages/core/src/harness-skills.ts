@@ -100,10 +100,10 @@ export const harnessSkillDirs = (
 ): string[] =>
   harness.skills.map((dir) => expandHarnessPath(paths, harness, dir, env));
 
-/** Whether turning it on or off means anything: not Claude itself, not one that is always on or reads Claude's skills. */
+/** Whether turning it on or off means anything: not Claude itself, not one that is always on, not one with nothing to give. */
 export const canTurn = (harness: Harness): boolean =>
   harness.skills.length > 0 &&
-  !harness.readsClaudeSkills &&
+  !(harness.readsClaudeSkills && harness.mcp === undefined) &&
   !OWN_ENGINE.includes(harness.id);
 
 // The folder agentry links into for it: the shared one when it reads that, else its own.
@@ -131,7 +131,10 @@ export const skillTargets = (
 ): SkillTarget[] => {
   const byDir = new Map<string, { id: string; names: string[] }>();
   for (const harness of HARNESSES) {
-    if (!(on.includes(harness.id) && canTurn(harness))) {
+    if (
+      !(on.includes(harness.id) && canTurn(harness)) ||
+      harness.readsClaudeSkills
+    ) {
       continue;
     }
     const dir = linkDir(paths, harness);

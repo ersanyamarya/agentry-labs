@@ -23,6 +23,11 @@ import { messages } from "./messages.js";
 import type { Paths } from "./paths.js";
 
 const words = messages().opencode.mcp;
+/** The refusals, in the words of the agent the entry is for. */
+export type Refusals = Pick<
+  typeof words,
+  keyof ReturnType<typeof messages>["harnessMcp"]["refusals"]
+>;
 
 export type OpenCodeShape = "v1" | "v2";
 
@@ -197,36 +202,37 @@ interface Refused {
 
 const translateLocal = (
   name: string,
-  raw: Record<string, unknown>
+  raw: Record<string, unknown>,
+  refusals: Refusals
 ): { entry: OpenCodeLocalEntry; vars: OpenCodeMcpVar[] } | Refused => {
   const vars: OpenCodeMcpVar[] = [];
   const { command, args, env } = raw;
   if (typeof command !== "string" || command === "") {
-    return { error: words.noCommand(name) };
+    return { error: refusals.noCommand(name) };
   }
   if (command.includes("${")) {
     return {
       error: oddRef(command)
-        ? words.withDefault(name, "command")
-        : words.refNotExpanded(name, "command"),
+        ? refusals.withDefault(name, "command")
+        : refusals.refNotExpanded(name, "command"),
     };
   }
   if (maskCommand(command) !== command || looksSecret(command)) {
-    return { error: words.secretInCommand(name) };
+    return { error: refusals.secretInCommand(name) };
   }
   const parts: string[] = [command];
   if (args !== undefined) {
     if (
       !(Array.isArray(args) && args.every((arg) => typeof arg === "string"))
     ) {
-      return { error: words.badField(name, "args") };
+      return { error: refusals.badField(name, "args") };
     }
     const masked = maskArgs(args);
     const used = new Set<string>();
     for (const [index, arg] of (args as string[]).entries()) {
       if (oddRef(arg)) {
         return {
-          error: words.withDefault(name, `argument ${index + 1}`),
+          error: refusals.withDefault(name, `argument ${index + 1}`),
         };
       }
       if (masked[index] !== arg || looksSecret(arg)) {
@@ -247,15 +253,15 @@ const translateLocal = (
   const entry: OpenCodeLocalEntry = { type: "local", command: parts };
   if (env !== undefined) {
     if (!isObject(env)) {
-      return { error: words.badField(name, "env") };
+      return { error: refusals.badField(name, "env") };
     }
     const out: Record<string, string> = {};
     for (const [key, value] of Object.entries(env)) {
       if (typeof value !== "string") {
-        return { error: words.badField(name, `env ${key}`) };
+        return { error: refusals.badField(name, `env ${key}`) };
       }
       if (oddRef(value)) {
-        return { error: words.withDefault(name, `env ${key}`) };
+        return { error: refusals.withDefault(name, `env ${key}`) };
       }
       if (value === "" || ONLY_REFS.test(value)) {
         out[key] = toEnvRefs(value);
@@ -266,7 +272,7 @@ const translateLocal = (
       }
       // A literal value: OpenCode reads it from its own environment under the same name.
       if (!VAR_NAME.test(key)) {
-        return { error: words.badKey(name, key) };
+        return { error: refusals.badKey(name, key) };
       }
       out[key] = `{env:${key}}`;
       vars.push({ name: key, what: words.whatEnv(key) });
@@ -278,36 +284,37 @@ const translateLocal = (
 
 const translateRemote = (
   name: string,
-  raw: Record<string, unknown>
+  raw: Record<string, unknown>,
+  refusals: Refusals
 ): { entry: OpenCodeRemoteEntry; vars: OpenCodeMcpVar[] } | Refused => {
   const vars: OpenCodeMcpVar[] = [];
   const { url, headers } = raw;
   if (typeof url !== "string" || url === "") {
-    return { error: words.noUrl(name) };
+    return { error: refusals.noUrl(name) };
   }
   if (url.includes("${")) {
     return {
       error: oddRef(url)
-        ? words.withDefault(name, "url")
-        : words.refNotExpanded(name, "url"),
+        ? refusals.withDefault(name, "url")
+        : refusals.refNotExpanded(name, "url"),
     };
   }
   if (maskUrl(url) !== url || looksSecret(url)) {
-    return { error: words.secretInUrl(name) };
+    return { error: refusals.secretInUrl(name) };
   }
   let out: Record<string, string> | undefined;
   if (headers !== undefined) {
     if (!isObject(headers)) {
-      return { error: words.badField(name, "headers") };
+      return { error: refusals.badField(name, "headers") };
     }
     out = {};
     const used = new Set<string>();
     for (const [header, value] of Object.entries(headers)) {
       if (typeof value !== "string") {
-        return { error: words.badField(name, `header ${header}`) };
+        return { error: refusals.badField(name, `header ${header}`) };
       }
       if (oddRef(value)) {
-        return { error: words.withDefault(name, `header ${header}`) };
+        return { error: refusals.withDefault(name, `header ${header}`) };
       }
       const scheme = value.match(AUTH_SCHEME)?.[0] ?? "";
       const rest = value.slice(scheme.length);
@@ -341,10 +348,11 @@ const translateRemote = (
  */
 export const translateOpenCodeMcp = (
   name: string,
-  raw: unknown
+  raw: unknown,
+  refusals: Refusals = words
 ): OpenCodeMcpTranslation | Refused => {
   if (!isObject(raw)) {
-    return { error: words.notObject(name) };
+    return { error: refusals.notObject(name) };
   }
   const claudeType = raw.type ?? "stdio";
   const local = claudeType === "stdio";
@@ -354,13 +362,15 @@ export const translateOpenCodeMcp = (
     claudeType === "sse";
   if (!(local || remote)) {
     return {
-      error: words.badType(
+      error: refusals.badType(
         name,
         typeof claudeType === "string" ? claudeType : "?"
       ),
     };
   }
-  const made = local ? translateLocal(name, raw) : translateRemote(name, raw);
+  const made = local
+    ? translateLocal(name, raw, refusals)
+    : translateRemote(name, raw, refusals);
   if ("error" in made) {
     return made;
   }

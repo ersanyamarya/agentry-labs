@@ -108,6 +108,8 @@ export const createPaths = ({
     // Skill links agentry made for the other coding agents, and which of those are on. See harness-skills.ts, harness-choices.ts.
     skillLinks: join(configDir, "agentry", "skill-links.json"),
     // The instruction sections agentry wrote for them. See harness-instructions.ts.
+    // The MCP servers agentry added to their files. See harness-mcp.ts.
+    harnessMcp: join(configDir, "agentry", "harness-mcp.json"),
     harnessInstructions: join(configDir, "agentry", "instructions.json"),
     harnessChoices: join(configDir, "agentry", "harnesses.json"),
     // setup.sh's record of what it installed (scripts/setup-manifest.mjs); agentry only reads it.

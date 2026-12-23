@@ -980,8 +980,6 @@ export const en = {
         `${name} is where the shared setup comes from; it cannot be turned on or off.`,
       alwaysOn: (name: string) =>
         `${name} is always on: agentry sync keeps it in step.`,
-      readsClaude: (name: string) =>
-        `${name} reads Claude's skills by itself; there is nothing to turn on or off.`,
       noneToTurn: (turnOn: boolean) =>
         turnOn
           ? "No installed coding agent needs turning on."
@@ -1006,8 +1004,7 @@ export const en = {
     turnTo: (turnOn: boolean) => (turnOn ? "Turn on" : "Turn off"),
     turnName: (name: string, turnOn: boolean) =>
       `Turn ${turnOn ? "on" : "off"} ${name}`,
-    turnHint:
-      "Give one your skills and instructions: agentry harness on <name>",
+    turnHint: "Give one your setup: agentry harness on <name>",
     kinds: {
       skills: "skills",
       instructions: "instructions",
@@ -1016,6 +1013,7 @@ export const en = {
     share: (kind: string, part: { shared: number; total: number } | null) =>
       part ? `${kind} ${part.shared} of ${part.total}` : `${kind} not shared`,
     readsClaudeSkills: "reads Claude's skills",
+    byHand: "MCP servers are added by hand",
     inSettings: "instructions are set in its own settings",
     differ: (n: number) =>
       n === 1 ? "1 item differs from Claude" : `${n} items differ from Claude`,
@@ -1981,6 +1979,65 @@ export const en = {
       "The section agentry wrote was edited there; agentry leaves it alone.",
     broken: (file: string) =>
       `A section marker in ${file} is missing or doubled; fix or remove the agentry:start and agentry:end lines by hand.`,
+  },
+  // Claude's MCP servers in an agent's own file (harness-mcp.ts).
+  harnessMcp: {
+    refusals: {
+      notObject: (_agent: string, name: string) =>
+        `The MCP server ${name} is not an object; nothing to share.`,
+      badType: (agent: string, name: string, type: string) =>
+        `The MCP server ${name} has type ${type}, which agentry cannot share with ${agent}.`,
+      noCommand: (_agent: string, name: string) =>
+        `The MCP server ${name} has no command; nothing to share.`,
+      noUrl: (_agent: string, name: string) =>
+        `The MCP server ${name} has no url; nothing to share.`,
+      badField: (agent: string, name: string, field: string) =>
+        `The ${field} of the MCP server ${name} is not in a shape ${agent} takes.`,
+      badKey: (_agent: string, name: string, key: string) =>
+        `The env key ${key} of the MCP server ${name} is not a variable name.`,
+      withDefault: (agent: string, name: string, field: string) =>
+        `The ${field} of the MCP server ${name} uses \${VAR:-default}, which ${agent} does not expand; use a plain \${VAR} first.`,
+      refNotExpanded: (agent: string, name: string, field: string) =>
+        `The ${field} of the MCP server ${name} uses \${VAR}, which agentry cannot carry over to ${agent}.`,
+      secretInCommand: (_agent: string, name: string) =>
+        `The command of the MCP server ${name} looks like it holds a secret; move it to env first.`,
+      secretInUrl: (_agent: string, name: string) =>
+        `The url of the MCP server ${name} holds a secret and would be written as is; move it to a header first.`,
+    },
+    badName: (name: string, agent: string) =>
+      `The name of the MCP server ${name} has characters ${agent} may not take; use letters, digits, - and _.`,
+    noSse: (name: string, agent: string) =>
+      `The MCP server ${name} uses SSE, which ${agent} does not connect to.`,
+    noVariables: (name: string, agent: string, variables: string) =>
+      `${name} needs ${variables}, and ${agent} has no documented way to read a variable, so the value would be saved as plain text. Add this one there by hand.`,
+    codex: {
+      argument: (name: string) =>
+        `An argument of the MCP server ${name} needs a variable, which Codex does not expand; pass it through env first.`,
+      renamed: (name: string, key: string) =>
+        `The MCP server ${name} fills env ${key} from a variable with another name; Codex only passes one on under its own name.`,
+      header: (name: string, header: string) =>
+        `The header ${header} of the MCP server ${name} mixes text and a variable; Codex takes a whole variable, or "Bearer" and one.`,
+    },
+    setVariables: (agent: string, variables: string) =>
+      `${agent} reads these from its own environment, so set them before it starts: ${variables}`,
+    dropped: (agent: string, keys: string) =>
+      `Not copied to ${agent}: ${keys}.`,
+    describe: (adding: boolean, name: string, agent: string, file: string) =>
+      adding
+        ? `add the MCP server ${name} to ${file} (${agent})`
+        : `remove the MCP server ${name} from ${file} (${agent})`,
+    already: (name: string, agent: string) =>
+      `${agent} already has the MCP server ${name}.`,
+    alreadyNot: (name: string, agent: string) =>
+      `${agent} does not have the MCP server ${name}; nothing to do.`,
+    other: "Another MCP server with this name is already there.",
+    changed: (name: string, file: string) =>
+      `The MCP server ${name} in ${file} changed since agentry added it; not touching it.`,
+    notRegular: (file: string) =>
+      `${file} is not a regular file (a link?); not touching it.`,
+    unreadable: (file: string) => `${file} could not be read; not touching it.`,
+    cannotEdit: (name: string, file: string) =>
+      `${file} is written in a way that agentry cannot change for ${name} without touching the rest; change it by hand.`,
   },
   skillLinks: {
     describe: (adding: boolean, name: string, agent: string, path: string) =>

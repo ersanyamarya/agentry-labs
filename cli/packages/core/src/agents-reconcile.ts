@@ -59,6 +59,14 @@ import {
   instructionsTargets,
 } from "./harness-instructions.js";
 import {
+  createHarnessMcp,
+  harnessMcpDrift,
+  harnessMcpRefusal,
+  harnessMcpStates,
+  mcpTargets,
+  sameHarnessMcp,
+} from "./harness-mcp.js";
+import {
   createSkillLinks,
   shortLabel,
   skillLinkDrift,
@@ -270,6 +278,21 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
     states: () => instructionsStates(paths, target),
     taken: () => undefined,
     refusal: () => undefined,
+  })),
+  ...mcpTargets(paths).map((target) => ({
+    id: target.id,
+    label: target.name,
+    title: target.name,
+    kinds: ["mcp"] as ReconcileKind[],
+    linksSkills: false,
+    writes: [],
+    same: (_kind: ReconcileKind, name: string) =>
+      sameHarnessMcp(paths, target, name),
+    drift: () => harnessMcpDrift(paths, target),
+    states: () => harnessMcpStates(paths, target),
+    taken: () => undefined,
+    refusal: (_kind: ReconcileKind, name: string) =>
+      harnessMcpRefusal(paths, target, name),
   })),
 ];
 
@@ -502,6 +525,17 @@ export const createReconcile = (
           section.unshare({ path: cwd, ...args }),
       };
     }
+    const servers =
+      forKind === "mcp" && mcpTargets(paths).find(({ id }) => id === agent);
+    if (servers) {
+      const entries = createHarnessMcp(paths, servers, options);
+      return {
+        share: (_kind: ReconcileKind, name: string, args: object) =>
+          entries.share({ name, path: cwd, ...args }),
+        unshare: (_kind: ReconcileKind, name: string, args: object) =>
+          entries.unshare({ name, path: cwd, ...args }),
+      };
+    }
     const folder = skillTargets(paths).find(({ id }) => id === agent);
     if (folder) {
       const links = createSkillLinks(paths, folder, options);
@@ -558,8 +592,11 @@ export const createReconcile = (
         .join(" ");
       return { why: why || words.refusedUnknown };
     }
-    if (kind === "instructions") {
-      return { result: "go" }; // planned only when the section needs a change
+    if (
+      kind === "instructions" ||
+      (kind === "mcp" && !OWN.includes(agent as string))
+    ) {
+      return { result: "go" }; // planned only when it needs a change
     }
     const kindWord = copilot.kinds[kind];
     const folder = skillTargets(paths).find(({ id }) => id === agent);
@@ -690,6 +727,9 @@ export const createReconcile = (
       if (why !== undefined) {
         note({ ...item, drift: state }, "skipped", why);
         continue;
+      }
+      if (state === "gone" && item.idle) {
+        continue; // the copy is already gone; the stale record harms nothing
       }
       // Both actions start with the engine's unshare, which acts only on what the store records and still matches.
       const tried = await trial(agent, "unshare", item.kind, item.name);
@@ -921,7 +961,9 @@ export const createReconcile = (
     for (const { agent, kind, name } of notes) {
       // Asked before anything is taken away: a server or agent that cannot be shared must not leave a hole.
       const why = claudeHas(kind, name)
-        ? targets.find(({ id }) => id === agent)?.refusal(kind, name)
+        ? targets
+            .find(({ id, kinds }) => id === agent && kinds.includes(kind))
+            ?.refusal(kind, name)
         : undefined;
       if (why !== undefined) {
         err(core.refused(why));
@@ -989,7 +1031,8 @@ export const agentsPresent = (paths: Paths): boolean =>
   existsSync(paths.copilotDir) ||
   existsSync(paths.opencodeDir) ||
   skillTargets(paths).length > 0 ||
-  instructionsTargets(paths).length > 0;
+  instructionsTargets(paths).length > 0 ||
+  mcpTargets(paths).length > 0;
 
 /**
  * Run a Claude mutation, then make every present agent match for `scope`. With no agent folder it is exactly `run()`.
