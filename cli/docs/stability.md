@@ -59,7 +59,7 @@ The rules for these five documents:
   guarantee yet.
 - Secrets in `env` and `headers` stay masked in every JSON output.
 
-The JSON of `hook list`, `backups list`, `catalog list`, `agents list`, `rules list` and `scan --find-skill` has no
+The JSON of `hook list`, `backups list`, `catalog list`, `agents list`, `harness`, `rules list` and `scan --find-skill` has no
 `version` field and is not covered in 1.0. `cli/src/test/json-contract.test.ts` snapshots the shape (keys and value
 types) of the five covered documents, so an accidental change fails CI.
 

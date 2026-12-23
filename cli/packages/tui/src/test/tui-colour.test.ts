@@ -157,6 +157,32 @@ describe("rows carry the styles", () => {
   });
 });
 
+test("doctor lists the coding agents below the findings; one with only settings is dim and says why", () => {
+  const item = {
+    checkable: true,
+    evidence: ["~/.codex"],
+    instructions: null,
+    mcp: null,
+    readsClaudeSkills: false,
+    skills: { shared: 1, total: 2 },
+    source: false,
+  };
+  const rows = doctorRows({
+    doctor: { findings: [] },
+    harnesses: [
+      { ...item, id: "crush", name: "Crush", state: "installed" },
+      { ...item, id: "codex", name: "Codex", state: "settings" },
+    ],
+  } as unknown as Data);
+  const [crush, codex] = rows.filter((row) => row.id.startsWith("harness:"));
+  assert.match(crush!.label, /Crush\s+skills 1 of 2, instructions not shared/);
+  assert.match(codex!.label, /Codex\s+Settings only/);
+  assert.deepEqual(codex!.labelStyle, { dimColor: true });
+  assert.ok(
+    codex!.details?.some((line) => line.includes("may have been removed"))
+  );
+});
+
 describe("rendered with real escape codes", () => {
   test("the active section is cyan and bold; the others are dim; the problems line is yellow", async () => {
     ui = createUi();

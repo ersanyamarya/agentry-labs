@@ -271,12 +271,28 @@ export const catalogEntrySchema = z.object({
 const listOf = <T extends z.ZodType>(item: T) =>
   z.object({ items: z.array(item), loadError });
 
+const shareSchema = z.object({ shared: z.number(), total: z.number() });
+const harnessSchema = z.object({
+  checkable: z.boolean(),
+  evidence: z.array(z.string()),
+  id: z.string(),
+  instructions: shareSchema.nullable(),
+  mcp: shareSchema.nullable(),
+  name: z.string(),
+  readsClaudeSkills: z.boolean(),
+  skills: shareSchema,
+  source: z.boolean(),
+  state: z.enum(["installed", "settings"]),
+});
+
 export const loadSchema = z.object({
   dir: z.string(),
   // Present agents beyond Claude and how many Claude user items each differs on (`agentry sync` fixes them).
   otherAgents: z.array(
     z.object({ name: z.enum(["copilot", "opencode"]), differ: z.number() })
   ),
+  // Every coding agent program found on the machine and how much of the Claude setup it gets.
+  harnesses: listOf(harnessSchema),
   // The folders screens name in their text (where backups go, the shelf); core's path helpers stay on the server.
   paths: z.object({
     home: z.string(),

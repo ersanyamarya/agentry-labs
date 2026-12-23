@@ -163,6 +163,7 @@ describe("load", () => {
         "dir",
         "doctor",
         "groups",
+        "harnesses",
         "otherAgents",
         "parked",
         "parkedHooks",

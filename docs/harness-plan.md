@@ -65,11 +65,11 @@ result matches the table above; the command writes nothing and starts no other p
 
 | Done | Task | Model |
 |---|---|---|
-| [ ] | `harnesses.ts`: one data table with an entry per harness: name, config folder, commands, app names, editor extension ids, skill folder, instructions file. Start from the `vercel-labs/skills` table, with its MIT notice. | claude-agent/sonnet |
-| [ ] | `harness-detect.ts`: "installed" needs a command on PATH, an app or an editor extension; a folder alone is "leftover settings". Honour `CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` and similar. | claude-agent/sonnet |
-| [ ] | `agentry harness [--json]`: per harness its state, and skills, instructions and MCP servers as "shared", "reads Claude's", "not shared" or "not supported". | claude-agent/sonnet |
-| [ ] | Show the same list in both UIs on the Doctor page, replacing the "Copilot: in sync" lines. | claude-agent/sonnet |
-| [ ] | A script that compares the table with upstream and prints new or changed harnesses. | claude-agent/haiku |
+| [x] | `harnesses.ts`: one data table with an entry per harness: name, config folder, commands, app names, editor extension ids, skill folder, instructions file. Start from the `vercel-labs/skills` table, with its MIT notice. | claude-agent/sonnet |
+| [x] | `harness-detect.ts`: "installed" needs a command on PATH, an app or an editor extension; a folder alone is "leftover settings". Honour `CODEX_HOME`, `COPILOT_HOME`, `XDG_CONFIG_HOME` and similar. | claude-agent/sonnet |
+| [x] | `agentry harness [--json]`: per harness its state, and skills, instructions and MCP servers as "shared", "reads Claude's", "not shared" or "not supported". | claude-agent/sonnet |
+| [x] | Show the same list in both UIs on the Doctor page, replacing the "Copilot: in sync" lines. | claude-agent/sonnet |
+| [x] | A script that compares the table with upstream and prints new or changed harnesses. | claude-agent/haiku |
 
 ## Phase 2: Share skills with all of them
 
@@ -158,3 +158,7 @@ are checked in screenshots.
 | 2026-12-23 | New harnesses are off until turned on, because sharing writes to another program's files. |
 | 2026-12-23 | Claude's setup stays the source. Claude Code does not read `~/.agents`, so that folder is a target. |
 | 2026-12-23 | Discovery comes before usage because the user called it the better feature. |
+| 2026-12-23 | Phase 1: a command whose name other tools share (`hermes`, `goose`, `forge`, `pi`, `vibe`) counts only next to its settings folder. |
+| 2026-12-23 | Phase 1: the upstream table has no commands or apps, so agentry adds its own. An entry with none is marked `checkable: false` and never shown as installed. |
+| 2026-12-23 | Phase 1: Antigravity's app and CLI are one entry, and project-only entries are left out, which leaves 73 harnesses. |
+| 2026-12-23 | Phase 1: the sidebar and wide top bar keep the "Copilot: in sync" lines; on Doctor the difference moved into the harness's row. |

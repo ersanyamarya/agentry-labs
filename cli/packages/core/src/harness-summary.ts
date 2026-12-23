@@ -1,0 +1,39 @@
+// What one coding agent gets, as data and as one line. No Node imports: the web UI uses it in the browser.
+
+import { messages } from "./messages.js";
+
+const text = messages().harness;
+
+export interface Share {
+  shared: number;
+  total: number;
+}
+
+export interface HarnessItem {
+  /** False when agentry knows no command, app or extension for it, so "installed" cannot be told. */
+  checkable: boolean;
+  /** The commands, apps, extensions and settings folders that were found. */
+  evidence: string[];
+  id: string;
+  /** null: agentry does not share this with it yet. */
+  instructions: Share | null;
+  mcp: Share | null;
+  name: string;
+  readsClaudeSkills: boolean;
+  skills: Share;
+  /** Claude Code: where the shared setup comes from. */
+  source: boolean;
+  state: "installed" | "settings";
+}
+
+/** "skills 12 of 14, instructions 2 of 2, MCP servers not shared yet": one line, the same in the CLI and both UIs. */
+export const harnessSummary = (item: HarnessItem): string =>
+  item.source
+    ? text.source
+    : [
+        item.readsClaudeSkills
+          ? text.readsClaudeSkills
+          : text.share(text.kinds.skills, item.skills),
+        text.share(text.kinds.instructions, item.instructions),
+        text.share(text.kinds.mcp, item.mcp),
+      ].join(", ");

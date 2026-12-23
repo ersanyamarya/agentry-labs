@@ -15,6 +15,7 @@ import { createCatalog } from "@agentry/core/catalog";
 import { createDoctor } from "@agentry/core/doctor";
 import { createFix } from "@agentry/core/fix";
 import { createFixUndo } from "@agentry/core/fix-undo";
+import { createHarnesses } from "@agentry/core/harness-detect";
 import type { HookAction } from "@agentry/core/hook-toggle";
 import { createHookToggle } from "@agentry/core/hook-toggle";
 import { createMcpCost } from "@agentry/core/mcp-cost";
@@ -142,6 +143,8 @@ Commands:
                                       under ~/.claude/backups/agentry/removed/ unless --no-backup; previews, then asks (or --yes)
   agents list [--json]                List the agents installed for the user and this project, with their model and
                                       listing cost (add or remove them with catalog add|remove agent/<name>)
+  harness [list] [--json]             List the coding agents on this machine (Codex, Cursor, Copilot, ...) and how much
+                                      of your Claude Code setup each one gets. Changes nothing and starts no program
   rules list [--json]                 List the CLAUDE.md and rule files loaded for this project and the user, with tokens
   rules remove <file> [--dry-run] [--no-backup]
                                       Delete one of them (label as list shows it, a path, or a unique file name), keeping a copy
@@ -488,6 +491,13 @@ const runAgents = (args: string[], { json }: Values): number => {
     return createAgents(createPaths()).list({ json });
   }
   return usageError("Usage: agentry agents list [--json]");
+};
+
+const runHarness = (args: string[], { json }: Values): number => {
+  if (args.length === 0 || (args.length === 1 && args[0] === "list")) {
+    return createHarnesses(createPaths()).list({ json });
+  }
+  return usageError("Usage: agentry harness [list] [--json]");
 };
 
 const runRules = (
@@ -929,6 +939,7 @@ const main = (argv: string[]): number | Promise<number> => {
   const listing = {
     rules: runRules,
     agents: runAgents,
+    harness: runHarness,
     sync: runSync,
   }[command];
   if (listing) {

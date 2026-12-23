@@ -33,6 +33,7 @@ agentry catalog add mcp/trail --project --dry-run   # through `mcp add`: masked 
 agentry catalog update --all --dry-run     # or <item>...; lists every file it overwrites, saves the old copy under backups/updated/, asks (--yes for scripts)
 agentry catalog remove agent/super-planner [--project]   # delete an added agent; a copy is kept under backups/removed/ (--no-backup, --dry-run, --yes)
 agentry agents list [--json]               # agents added for you and this project, with model and listing cost
+agentry harness [list] [--json]            # coding agents on this machine, and how much of your Claude setup each one gets
 agentry rules list [--json]                # CLAUDE.md and rule files loaded here, with tokens
 agentry rules remove CLAUDE.md [--dry-run] [--no-backup]   # delete one; a copy is kept in the backups
 ```
@@ -74,6 +75,16 @@ agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 - **Estimates:** about four characters per token, with descriptions and instructions cut at 4,096 characters, as Claude Code does.
 - **Saved:** the last result is kept in `~/.claude/cache/agentry/mcp-cost.json` (counts, dates and a hash; no config). `status` and both UIs show it with its date, and say when the config changed since. They never start a server.
 - **Not measured:** SSE and WebSocket servers, a server behind a login or a `headersHelper`, one whose `${VAR}` is not set, and one that does not answer in 15 seconds. Each is listed with its reason.
+
+## Which coding agents are here
+
+`agentry harness` looks for about 70 coding agents (Codex, Cursor, Antigravity, Hermes and others). It reads folders only: it changes nothing and starts no program.
+
+- **Installed:** a command on PATH, a macOS app or an editor extension was found. A command whose name other tools also use (`goose`, `hermes`) counts only next to its settings folder.
+- **Settings found, but no app or command:** a removed program leaves its folder behind, so a folder alone does not count as installed. For a few agents agentry knows no command or app yet, and `--json` says `"checkable": false`.
+- **What each one gets:** "skills 12 of 14" compares names with your user skills in `~/.claude/skills`. "Not shared" means agentry does not share that part with this agent yet. Today it shares with Copilot and OpenCode; many others read skills from `~/.agents/skills`.
+
+The table is `packages/core/src/harnesses.ts`. `node scripts/harness-drift.mjs` (repo root) compares it with the list in `vercel-labs/skills` that it started from.
 
 ## Every agent: one action, all agents
 

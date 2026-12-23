@@ -5,6 +5,7 @@
 
 import { formatAge, formatBytes } from "@agentry/core/backups";
 import type { CatalogEntry } from "@agentry/core/catalog";
+import { harnessSummary } from "@agentry/core/harness-summary";
 import { messages } from "@agentry/core/messages";
 import type { SkillItem } from "@agentry/core/types";
 import { type Icons, iconsFor } from "./icons.js";
@@ -33,6 +34,7 @@ const {
   hooks: H,
   plugins: P,
   doctor: Dr,
+  harness: Hn,
   core: { mcpCost: MC, detail: D, columns: COL, scopeTitle },
 } = messages();
 
@@ -1061,5 +1063,34 @@ export const doctorRows = (data: Data, icons: Icons = iconsFor({})): Row[] => {
       });
     });
   }
-  return rows;
+  return [...rows, ...harnessRows(data)];
+};
+
+// The coding agents found on the machine and how much of the Claude setup each one gets, below the findings.
+const harnessRows = (data: Data): Row[] => {
+  const items = data.harnesses;
+  if (!Array.isArray(items) || items.length === 0) {
+    return [];
+  }
+  return [
+    spacer("harnesses"),
+    header("h:harnesses", Hn.heading),
+    ...items.map(
+      (item): Row => ({
+        id: `harness:${item.id}`,
+        label: `  ${item.name.padEnd(16)} ${item.state === "installed" ? harnessSummary(item) : Hn.state.settings}`,
+        ...(item.state === "settings" && { labelStyle: DIM }),
+        details: [
+          Hn.detail.state(Hn.state[item.state]),
+          Hn.detail.gets(harnessSummary(item)),
+          Hn.detail.found(item.evidence.join(", ")),
+          ...(item.state === "installed"
+            ? []
+            : [
+                item.checkable ? Hn.detail.settingsNote : Hn.detail.unknownNote,
+              ]),
+        ],
+      })
+    ),
+  ];
 };

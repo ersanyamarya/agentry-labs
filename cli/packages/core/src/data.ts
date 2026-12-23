@@ -18,6 +18,7 @@ import { type CatalogOptions, createCatalog } from "./catalog.js";
 import { createDoctor, type DoctorOptions } from "./doctor.js";
 import { createFix, findingKey } from "./fix.js";
 import { createFixUndo } from "./fix-undo.js";
+import { createHarnesses } from "./harness-detect.js";
 import { createHookToggle, type HookAction } from "./hook-toggle.js";
 import type { AddArgs, SetArgs } from "./mcp-edit.js";
 import { createMcpEdit } from "./mcp-edit.js";
@@ -164,6 +165,11 @@ export const createData = ({
         () => ({ list: agentsStatus(paths, dir) }),
         { list: [] }
       ).list,
+      harnesses: attempt(
+        "coding agents",
+        () => createHarnesses(paths, noIo).entries(dir),
+        []
+      ),
       status: attempt(
         "status",
         () =>

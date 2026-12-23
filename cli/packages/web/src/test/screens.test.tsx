@@ -334,6 +334,38 @@ describe("Doctor", () => {
     expect(mockClient.doctor.applyFix).not.toHaveBeenCalled();
   });
 
+  test("lists the coding agents with what each one gets, and names the ones that left only settings", async () => {
+    const item = {
+      checkable: true,
+      evidence: ["~/.local/bin/copilot"],
+      instructions: { shared: 2, total: 2 },
+      mcp: null,
+      readsClaudeSkills: false,
+      skills: { shared: 3, total: 4 },
+      source: false,
+      state: "installed" as const,
+    };
+    mockClient.load.mockResolvedValueOnce({
+      ...loadFixture(),
+      otherAgents: [{ name: "copilot", differ: 1 }],
+      harnesses: {
+        items: [
+          { ...item, id: "github-copilot", name: "GitHub Copilot" },
+          { ...item, id: "codex", name: "Codex", state: "settings" },
+          { ...item, id: "warp", name: "Warp", state: "settings" },
+        ],
+      },
+    });
+    mount(<DoctorScreen />);
+    const name = await screen.findByText("GitHub Copilot");
+    expect(name.nextSibling?.textContent).toBe(
+      "skills 3 of 4, instructions 2 of 2, MCP servers not shared. 1 item differs from Claude"
+    );
+    expect(screen.getByText("Settings only").nextSibling?.textContent).toBe(
+      "Codex, Warp"
+    );
+  });
+
   test("u previews the undo", async () => {
     mount(<DoctorScreen />);
     await screen.findByText("Hook script is missing");

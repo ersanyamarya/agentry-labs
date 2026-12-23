@@ -15,6 +15,7 @@ One word per idea, in the web UI, the terminal UI and the command output. The te
 | **remove** | Take it away and keep a copy in Backups | delete |
 | **delete** | Take it away and keep no copy | remove |
 | **install / uninstall** | Claude Code plugins only | add |
+| **coding agent** | A program such as Codex or Cursor, in the UIs. The command and the code say `harness`, because "agents" there are subagent files | harness (in UI text), tool |
 
 Commands, flags and JSON fields keep their names, because scripts use them: `shelf`, `shelve`, `--global`, `--group`,
 `mcp enable`, `list-parked`.

@@ -7,6 +7,7 @@ export const loadFixture = (): LoadData =>
   ({
     dir: "/work/app",
     otherAgents: [],
+    harnesses: list([]),
     paths: {
       home: "/home/me",
       configDir: "/home/me/.claude",

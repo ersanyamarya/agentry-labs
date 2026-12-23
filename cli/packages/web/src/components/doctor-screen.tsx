@@ -8,7 +8,7 @@ import { useShortcuts } from "../hooks/use-shortcuts.js";
 import { useAppData, useProject } from "../lib/app-data.js";
 import { whileLoading } from "../lib/format.js";
 import { client } from "../lib/orpc.js";
-import { AgentsLine } from "./app-header.js";
+import { Harnesses } from "./harnesses.js";
 import { Pill, type Tone } from "./pill.js";
 import { usePreviewFlow } from "./preview-flow.js";
 import { Button } from "./ui/button.js";
@@ -87,47 +87,45 @@ export const DoctorScreen = () => {
           </div>
         ))}
       </dl>
-      {data?.otherAgents.length ? (
-        <p className="flex flex-wrap gap-x-6">
-          <AgentsLine agents={data.otherAgents} />
-        </p>
-      ) : null}
-      <ul className="app:min-h-0 app:flex-1 app:overflow-y-auto app:pb-4 flex flex-col">
-        {findings.map((finding) => (
-          <li
-            className="border-row-border flex flex-col gap-3 border-t py-5"
-            key={`${finding.id}:${finding.file}:${finding.line ?? 0}:${finding.message}`}
-          >
-            <div className="flex flex-wrap items-center gap-3">
-              <Pill tone={SEVERITY[finding.severity].tone}>
-                {SEVERITY[finding.severity].label}
-              </Pill>
-              <h2 className="min-w-0 flex-1 basis-60 text-base font-medium wrap-anywhere">
-                {finding.message}
-              </h2>
-              <span className="text-muted-foreground font-mono text-xs">
-                {finding.id}
-              </span>
-            </div>
-            <p className="text-muted-text font-mono text-xs break-all">
-              {finding.file}
-              {finding.line ? `:${finding.line}` : ""}
-            </p>
-            <div className="flex flex-wrap items-center gap-3">
-              <code className="bg-muted text-body min-w-0 flex-1 basis-72 rounded-md px-3 py-2 font-mono text-xs wrap-anywhere">
-                {finding.fix ?? t.noFix}
-              </code>
-              <Button
-                className="h-11 px-4"
-                disabled={!finding.fix}
-                onClick={() => fix(finding)}
-              >
-                {t.fixIt}
-              </Button>
-            </div>
-          </li>
-        ))}
-      </ul>
+      <div className="app:min-h-0 app:flex-1 app:overflow-y-auto app:pb-4">
+        <ul className="flex flex-col">
+          {findings.map((finding) => (
+            <li
+              className="border-row-border flex flex-col gap-3 border-t py-5"
+              key={`${finding.id}:${finding.file}:${finding.line ?? 0}:${finding.message}`}
+            >
+              <div className="flex flex-wrap items-center gap-3">
+                <Pill tone={SEVERITY[finding.severity].tone}>
+                  {SEVERITY[finding.severity].label}
+                </Pill>
+                <h2 className="min-w-0 flex-1 basis-60 text-base font-medium wrap-anywhere">
+                  {finding.message}
+                </h2>
+                <span className="text-muted-foreground font-mono text-xs">
+                  {finding.id}
+                </span>
+              </div>
+              <p className="text-muted-text font-mono text-xs break-all">
+                {finding.file}
+                {finding.line ? `:${finding.line}` : ""}
+              </p>
+              <div className="flex flex-wrap items-center gap-3">
+                <code className="bg-muted text-body min-w-0 flex-1 basis-72 rounded-md px-3 py-2 font-mono text-xs wrap-anywhere">
+                  {finding.fix ?? t.noFix}
+                </code>
+                <Button
+                  className="h-11 px-4"
+                  disabled={!finding.fix}
+                  onClick={() => fix(finding)}
+                >
+                  {t.fixIt}
+                </Button>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <Harnesses data={data} />
+      </div>
       {flow.dialog}
     </section>
   );

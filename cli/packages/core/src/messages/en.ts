@@ -962,6 +962,36 @@ export const en = {
       noAdvice: "advice: none from doctor",
     },
   },
+  harness: {
+    heading: "Coding agents",
+    headings: {
+      installed: "Installed",
+      settings: "Settings found, but no app or command",
+    },
+    state: { installed: "Installed", settings: "Settings only" },
+    kinds: {
+      skills: "skills",
+      instructions: "instructions",
+      mcp: "MCP servers",
+    },
+    share: (kind: string, part: { shared: number; total: number } | null) =>
+      part ? `${kind} ${part.shared} of ${part.total}` : `${kind} not shared`,
+    readsClaudeSkills: "reads Claude's skills",
+    differ: (n: number) =>
+      n === 1 ? "1 item differs from Claude" : `${n} items differ from Claude`,
+    source: "your setup comes from here",
+    none: "No coding agents found.",
+    hint: "The numbers say how much of your Claude Code setup for all projects each one gets.",
+    detail: {
+      state: (state: string) => `state: ${state}`,
+      gets: (summary: string) => `gets: ${summary}`,
+      found: (evidence: string) => `found: ${evidence}`,
+      settingsNote:
+        "note: Only its settings were found, so it may have been removed.",
+      unknownNote:
+        "note: agentry has no way yet to tell whether this one is installed.",
+    },
+  },
   sidebar: {
     project: "PROJECT",
     groups: { library: "SETUP", discover: "DISCOVER", health: "HEALTH" },

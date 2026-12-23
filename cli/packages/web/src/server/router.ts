@@ -48,6 +48,7 @@ const remask = (server: Loaded["status"]["mcp"]["servers"][number]) => ({
 const toJson = (loaded: Loaded) => ({
   dir: loaded.dir,
   otherAgents: loaded.otherAgents,
+  harnesses: listPart(loaded.harnesses),
   paths: {
     home: loaded.paths.home,
     configDir: loaded.paths.configDir,
