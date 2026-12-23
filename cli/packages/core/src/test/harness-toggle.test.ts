@@ -74,7 +74,7 @@ describe("harness on and off", () => {
     );
     assert.deepEqual(readChoices(paths).on, ["codex"]);
     assert.deepEqual(agentsStatus(paths, home), [
-      { name: "agents-skills", label: "Codex", differ: 0, left: 0 },
+      { name: "turned-on", label: "Codex", differ: 0, left: 0 },
     ]);
 
     skill(".claude/skills", "three");
@@ -153,7 +153,7 @@ describe("harness on and off", () => {
     assert.equal(await turn(true, ["codex"]), 0);
     said(/Codex: left skill\/one alone/);
     assert.deepEqual(agentsStatus(paths, home)[0], {
-      name: "agents-skills",
+      name: "turned-on",
       label: "Codex",
       differ: 0,
       left: 1,

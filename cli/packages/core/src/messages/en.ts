@@ -989,22 +989,25 @@ export const en = {
       already: (names: string, turnOn: boolean) =>
         `Already ${turnOn ? "on" : "off"}: ${names}.`,
       turn: (names: string, turnOn: boolean, count: number) =>
-        `Turn ${turnOn ? "on" : "off"} ${names}: ${count === 0 ? "no skill links to change" : `${turnOn ? "add" : "remove"} ${howMany(count, "skill link")}`}.`,
+        `Turn ${turnOn ? "on" : "off"} ${names}: ${count === 0 ? "no files to change" : howMany(count, "change")}.`,
       isClaudes: (names: string) =>
         `${names}: its skill folder is a link to Claude's, so it has every skill already.`,
       stillNeeded: (names: string) =>
         `${names}: the links stay, because another agent that is on reads the same folder.`,
+      override: (name: string, file: string) =>
+        `Note: ${name} reads ${file} instead while that file has text, so it will not see these instructions.`,
       editsSkills: (name: string) =>
         `Note: ${name} can rewrite skills by itself. Through these links it would change your Claude skills.`,
       confirm: (names: string, turnOn: boolean) =>
         `\nTurn ${turnOn ? "on" : "off"} ${names}? [y/N] `,
       done: (names: string, turnOn: boolean, count: number) =>
-        `${names} ${names.includes(",") ? "are" : "is"} ${turnOn ? "on" : "off"}${count > 0 ? `; ${howMany(count, "skill link")} ${turnOn ? "added" : "removed"}` : ""}.`,
+        `${names} ${names.includes(",") ? "are" : "is"} ${turnOn ? "on" : "off"}${count > 0 ? `; ${howMany(count, "change")} made` : ""}.`,
     },
     turnTo: (turnOn: boolean) => (turnOn ? "Turn on" : "Turn off"),
     turnName: (name: string, turnOn: boolean) =>
       `Turn ${turnOn ? "on" : "off"} ${name}`,
-    turnHint: "Give one your skills: agentry harness on <name>",
+    turnHint:
+      "Give one your skills and instructions: agentry harness on <name>",
     kinds: {
       skills: "skills",
       instructions: "instructions",
@@ -1013,6 +1016,7 @@ export const en = {
     share: (kind: string, part: { shared: number; total: number } | null) =>
       part ? `${kind} ${part.shared} of ${part.total}` : `${kind} not shared`,
     readsClaudeSkills: "reads Claude's skills",
+    inSettings: "instructions are set in its own settings",
     differ: (n: number) =>
       n === 1 ? "1 item differs from Claude" : `${n} items differ from Claude`,
     source: "your setup comes from here",
@@ -1023,7 +1027,7 @@ export const en = {
       gets: (summary: string) => `gets: ${summary}`,
       found: (evidence: string) => `found: ${evidence}`,
       turn: (turnOn: boolean) =>
-        `${turnOn ? "on: enter turns it off" : "off: enter gives it your skills"}`,
+        `${turnOn ? "on: enter turns it off" : "off: enter gives it your setup"}`,
       settingsNote:
         "note: Only its settings were found, so it may have been removed.",
       unknownNote:
@@ -1960,6 +1964,24 @@ export const en = {
       `, ${count} left alone (agentry sync --dry-run says why)`,
   },
   // Skill links for the coding agents turned on with `agentry harness on` (harness-skills.ts).
+  // The section with Claude's instructions in an agent's own file (harness-instructions.ts).
+  instructions: {
+    describe: (adding: boolean, agent: string, file: string) =>
+      adding
+        ? `write your Claude instructions as a marked section in ${file} (${agent})`
+        : `take the section with your Claude instructions out of ${file} (${agent})`,
+    onlyFor: (globs: string) => `Only for files matching ${globs}:`,
+    already: (agent: string) => `${agent} already has your instructions.`,
+    alreadyNot: (agent: string) =>
+      `${agent} has no section with your instructions; nothing to do.`,
+    nothing: "There is no CLAUDE.md or rule for all projects to share.",
+    hasMarkers:
+      "Your Claude instructions contain agentry's own section markers; remove those first.",
+    edited:
+      "The section agentry wrote was edited there; agentry leaves it alone.",
+    broken: (file: string) =>
+      `A section marker in ${file} is missing or doubled; fix or remove the agentry:start and agentry:end lines by hand.`,
+  },
   skillLinks: {
     describe: (adding: boolean, name: string, agent: string, path: string) =>
       adding
@@ -1979,6 +2001,13 @@ export const en = {
       add: "add",
       remove: "remove",
       refresh: "refresh",
+    },
+    kinds: {
+      skill: "skill",
+      agent: "agent",
+      rule: "rule",
+      mcp: "MCP server",
+      instructions: "instructions",
     },
     step: (agent: string, verb: string, kind: string, name: string) =>
       `${agent}: ${verb} ${kind} ${name}`,

@@ -19,6 +19,8 @@ export interface HarnessItem {
   id: string;
   /** null: agentry does not share this with it yet. */
   instructions: Share | null;
+  /** It keeps instructions in its own settings, where agentry cannot put them. */
+  instructionsInSettings?: boolean;
   mcp: Share | null;
   name: string;
   /** It gets your skills. Always true when canTurn is false. */
@@ -38,6 +40,8 @@ export const harnessSummary = (item: HarnessItem): string =>
         item.readsClaudeSkills
           ? text.readsClaudeSkills
           : text.share(text.kinds.skills, item.skills),
-        text.share(text.kinds.instructions, item.instructions),
+        item.instructionsInSettings
+          ? text.inSettings
+          : text.share(text.kinds.instructions, item.instructions),
         text.share(text.kinds.mcp, item.mcp),
       ].join(", ");

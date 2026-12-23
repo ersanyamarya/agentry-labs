@@ -107,6 +107,8 @@ export const createPaths = ({
     opencodeShares: join(configDir, "agentry", "opencode-shares.json"),
     // Skill links agentry made for the other coding agents, and which of those are on. See harness-skills.ts, harness-choices.ts.
     skillLinks: join(configDir, "agentry", "skill-links.json"),
+    // The instruction sections agentry wrote for them. See harness-instructions.ts.
+    harnessInstructions: join(configDir, "agentry", "instructions.json"),
     harnessChoices: join(configDir, "agentry", "harnesses.json"),
     // setup.sh's record of what it installed (scripts/setup-manifest.mjs); agentry only reads it.
     installManifest: join(configDir, "agentry", "install-manifest.json"),

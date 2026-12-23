@@ -884,10 +884,11 @@ export const createData = ({
       err: () => undefined,
     }).plan(dir, {
       include,
+      asked: true,
     });
     const { lines } = await capture(
       (io) => fixFor(paths, io),
-      (fix) => fix.run({ path: dir, dryRun: true, include })
+      (fix) => fix.run({ path: dir, dryRun: true, include, asked: true })
     );
     const steps = stepsOf(planned);
     const text = lines
@@ -928,6 +929,7 @@ export const createData = ({
               path: dir,
               yes: true,
               include: (item: Finding) => findingKey(item) === key,
+              asked: true,
             })
         )
     );

@@ -694,6 +694,27 @@ const copilotCoauthor: FixMaker = (finding) => {
   };
 };
 
+// repo-agents-md: CLAUDE.md's text moves to a new AGENTS.md byte for byte; CLAUDE.md then imports it, so Claude Code still
+// loads the same text. Only when asked for by name (ONLY_WHEN_ASKED in fix.ts): it changes two files a team shares.
+const repoAgentsMd: FixMaker = (finding) => {
+  const agentsMd = join(dirname(finding.file), "AGENTS.md");
+  const text = readFileSync(finding.file, "utf8");
+  return [
+    {
+      ruleId: finding.id,
+      file: agentsMd,
+      describe: () => `Move the text of CLAUDE.md to ${agentsMd}`,
+      apply: (now: string | undefined) => (now ? now : text),
+    },
+    {
+      ruleId: finding.id,
+      file: finding.file,
+      describe: () => `Leave @AGENTS.md in ${finding.file}`,
+      apply: (now: string | undefined) => (now === text ? "@AGENTS.md\n" : now),
+    },
+  ];
+};
+
 // copilot-dup-hook: removes the repo copy (by the id in the message) only from `.github/hooks/*.json`, a file Claude Code
 // never reads, then its now-empty group, event and `hooks` key. A file left with nothing else (an empty object, or only
 // `version`) is removed with `rm`, backed up first like broken-skill-link. Every other file is advice only: Claude Code also
@@ -875,6 +896,7 @@ export const createFixes = ({
     "copilot-coauthor": copilotCoauthor,
     "copilot-context7-local": copilotContext7Local,
     "copilot-dup-hook": copilotDupHook,
+    "repo-agents-md": repoAgentsMd,
   };
 };
 

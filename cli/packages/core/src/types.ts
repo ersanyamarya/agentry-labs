@@ -326,6 +326,8 @@ export interface FixOptions {
 
 /** Arguments of `createFix(...).run`. `include` and `label` are for scan --fix. */
 export interface FixRunArgs {
+  /** The user picked this finding or rule by name, so a fix that never runs on its own may run. */
+  asked?: boolean;
   dryRun?: boolean;
   include?: (finding: Finding) => boolean;
   label?: string;

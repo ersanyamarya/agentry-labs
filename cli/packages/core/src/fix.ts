@@ -548,6 +548,9 @@ export const previewDiff = (
   return { text };
 };
 
+// Fixes a plain `agentry fix` or `scan --fix` leaves out: the user picks them one by one.
+const ONLY_WHEN_ASKED = new Set(["repo-agents-md"]);
+
 // ---- writing ----
 
 // Temp file in the same folder, fsync, old mode, rename: readers see the old or the new file, never half of one.
@@ -729,11 +732,16 @@ export const createFix = (
   // `include(finding)` limits the plan to some findings (scan --fix splits user-level from per-repo ones).
   const plan = (
     cwd: string,
-    { include = () => true }: Pick<FixRunArgs, "include"> = {}
+    {
+      include = () => true,
+      asked = false,
+    }: Pick<FixRunArgs, "asked" | "include"> = {}
   ): Planned => {
     const data = doctor().collect(cwd);
     const ctx = { paths, cwd, project: data.project, findings: data.findings };
-    data.findings = data.findings.filter(include);
+    data.findings = data.findings.filter(
+      (item) => include(item) && (asked || !ONLY_WHEN_ASKED.has(item.id))
+    );
     const snaps = new Map<string, Snapshot>();
     const snapOf = (file: string): Snapshot => {
       if (!snaps.has(file)) {
@@ -1066,6 +1074,7 @@ export const createFix = (
     path,
     yes = false,
     dryRun = false,
+    asked,
     include,
     label: heading,
   }: FixRunArgs = {}): Promise<number> => {
@@ -1076,7 +1085,7 @@ export const createFix = (
     }
     const previewOnly = dryRun || !(yes || isTTY());
     for (let attempt = 1; ; attempt += 1) {
-      const planned = plan(cwd, { include });
+      const planned = plan(cwd, { include, asked });
       const pathSteps = planned.links ?? [];
       if (
         heading &&

@@ -279,6 +279,7 @@ const harnessSchema = z.object({
   evidence: z.array(z.string()),
   id: z.string(),
   instructions: shareSchema.nullable(),
+  instructionsInSettings: z.boolean().optional(),
   mcp: shareSchema.nullable(),
   name: z.string(),
   readsClaudeSkills: z.boolean(),

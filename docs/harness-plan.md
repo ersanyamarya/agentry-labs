@@ -92,9 +92,9 @@ links agentry made that no other harness needs; no harness lists a skill twice.
 
 | Done | Task | Model |
 |---|---|---|
-| [ ] | Write Claude's user rules as one marked section in each turned-on harness's instructions file, by table path. Copilot and OpenCode keep their current rule sharing. | claude-agent/sonnet |
-| [ ] | Warn when Codex has an `AGENTS.override.md`, because it then ignores `AGENTS.md`. Say "set in its settings" for harnesses with no file. | claude-agent/sonnet |
-| [ ] | Doctor advice for a repo with `CLAUDE.md` and no `AGENTS.md`, with a fix: move the text to `AGENTS.md` and leave `@AGENTS.md` in `CLAUDE.md`. Previewed, backed up, never automatic. | claude-agent/sonnet |
+| [x] | Write Claude's user rules as one marked section in each turned-on harness's instructions file, by table path. Copilot and OpenCode keep their current rule sharing. | claude-agent/sonnet |
+| [x] | Warn when Codex has an `AGENTS.override.md`, because it then ignores `AGENTS.md`. Say "set in its settings" for harnesses with no file. | claude-agent/sonnet |
+| [x] | Doctor advice for a repo with `CLAUDE.md` and no `AGENTS.md`, with a fix: move the text to `AGENTS.md` and leave `@AGENTS.md` in `CLAUDE.md`. Previewed, backed up, never automatic. | claude-agent/sonnet |
 
 ## Phase 4: Share MCP servers
 
@@ -167,3 +167,8 @@ are checked in screenshots.
 | 2026-12-23 | Phase 2: Hermes changes skills in place, linked ones too (its docs), so turning it on warns about it. It stays allowed. |
 | 2026-12-23 | Phase 2: which agents need a link is worked out from the choices and the table, not stored with each link, so the two cannot disagree. |
 | 2026-12-23 | Phase 2: `status` gains `label` and `left` per agent, and `differ` no longer counts what sync leaves alone. Items added by setup count as neither. |
+| 2026-12-23 | Phase 2: a skill folder or MCP entry with the same content as Claude's is in sync, whoever put it there. |
+| 2026-12-23 | Phase 3: the section holds `~/.claude/CLAUDE.md` as well as the user rules, because both are personal instructions. |
+| 2026-12-23 | Phase 3: instruction files were checked against each agent's docs. Cline gets a file in `~/.cline/rules`, not `~/.agents/AGENTS.md`. Gemini CLI gets none: Antigravity reads `~/.gemini/GEMINI.md` too and would load everything twice. |
+| 2026-12-23 | Phase 3: moving a repo's `CLAUDE.md` to `AGENTS.md` runs only when asked for by name (`fix --rule`, or Fix it in a UI), and doctor suggests it only while an agent is turned on. |
+| 2026-12-23 | Phase 3: `status` and the UIs show all turned-on agents as one line ("Codex +2: in sync"). |

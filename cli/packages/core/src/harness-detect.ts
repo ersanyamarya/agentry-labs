@@ -8,6 +8,11 @@ import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { shareState } from "./copilot-share.js";
 import { readChoices } from "./harness-choices.js";
+import {
+  claudeInstructions,
+  instructionsStates,
+  instructionsTarget,
+} from "./harness-instructions.js";
 import { canTurn, harnessFolders, harnessSkillDirs } from "./harness-skills.js";
 import {
   type HarnessItem,
@@ -126,7 +131,11 @@ export const createHarnesses = (
       ];
     };
 
-    const shares = (id: string): Pick<HarnessItem, "instructions" | "mcp"> => {
+    const instructionsTotal = claudeInstructions(paths).length;
+    const shares = (
+      harness: Harness
+    ): Pick<HarnessItem, "instructions" | "mcp"> => {
+      const { id } = harness;
       if (id === "github-copilot") {
         const states = shareState(paths, cwd);
         const of = (kind: string) =>
@@ -139,7 +148,19 @@ export const createHarnesses = (
           mcp: share(opencodeMcpStates(paths)),
         };
       }
-      return { instructions: null, mcp: null };
+      const target = instructionsTarget(paths, harness);
+      return {
+        instructions: target
+          ? {
+              shared:
+                instructionsStates(paths, target)[0]?.state === "shared"
+                  ? instructionsTotal
+                  : 0,
+              total: instructionsTotal,
+            }
+          : null,
+        mcp: null,
+      };
     };
 
     return harnesses
@@ -175,7 +196,10 @@ export const createHarnesses = (
               shared: claudeSkills.filter((name) => own.has(name)).length,
               total: claudeSkills.length,
             },
-            ...shares(harness.id),
+            ...(harness.instructionsInSettings && {
+              instructionsInSettings: true,
+            }),
+            ...shares(harness),
           },
         ];
       })

@@ -74,21 +74,31 @@ export const harnessFolders = (
   return [(envFolder && env[envFolder]) || first, ...rest];
 };
 
-/** The skill folders it reads; one inside its settings folder moves with that folder. */
+/** A "~" or "$config" path of a harness; one inside its settings folder moves with that folder. */
+export const expandHarnessPath = (
+  paths: Pick<Paths, "home">,
+  harness: Harness,
+  path: string,
+  env: NodeJS.ProcessEnv = process.env
+): string => {
+  const expand = expander(paths, env);
+  const from = expand(harness.folders[0] as string);
+  const at = expand(path);
+  return at.startsWith(`${from}/`)
+    ? join(
+        harnessFolders(paths, harness, env)[0] as string,
+        at.slice(from.length)
+      )
+    : at;
+};
+
+/** The skill folders it reads. */
 export const harnessSkillDirs = (
   paths: Pick<Paths, "home">,
   harness: Harness,
   env: NodeJS.ProcessEnv = process.env
-): string[] => {
-  const expand = expander(paths, env);
-  const from = expand(harness.folders[0] as string);
-  const to = harnessFolders(paths, harness, env)[0] as string;
-  return harness.skills
-    .map(expand)
-    .map((dir) =>
-      dir.startsWith(`${from}/`) ? join(to, dir.slice(from.length)) : dir
-    );
-};
+): string[] =>
+  harness.skills.map((dir) => expandHarnessPath(paths, harness, dir, env));
 
 /** Whether turning it on or off means anything: not Claude itself, not one that is always on or reads Claude's skills. */
 export const canTurn = (harness: Harness): boolean =>
@@ -111,7 +121,7 @@ export const isClaudeFolder = (paths: Paths, dir: string): boolean => {
   return at === claude || at.startsWith(claude + sep);
 };
 
-const shortLabel = (names: string[]): string =>
+export const shortLabel = (names: string[]): string =>
   names.length > 2 ? `${names[0]} +${names.length - 1}` : names.join(", ");
 
 /** The folders that need links for the agents that are on. One whose settings folder is gone needs nothing. */

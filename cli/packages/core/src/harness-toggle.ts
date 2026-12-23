@@ -1,11 +1,20 @@
-// `agentry harness on|off`: give a coding agent Claude's user skills, or take agentry's links back. The choice is kept in
+// `agentry harness on|off`: give a coding agent Claude's user skills and instructions, or take them back. The choice is kept in
 // harnesses.json (harness-choices.ts), so `agentry sync` and every later skill change follow it. Turning one off removes
-// only links agentry made, and only from a folder no other agent that is on still reads.
+// only what agentry wrote, and links only from a folder no other agent that is on still reads.
 // Exit codes: 0 done, previewed, declined or already so; 1 refused or a write failed; 2 no such agent.
 
+import { basename } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { readChoices, writeChoices } from "./harness-choices.js";
 import { createHarnesses } from "./harness-detect.js";
+import {
+  createInstructions,
+  type InstructionsTarget,
+  instructionsDrift,
+  instructionsStates,
+  instructionsTarget,
+  overrideFile,
+} from "./harness-instructions.js";
 import {
   canTurn,
   createSkillLinks,
@@ -32,6 +41,22 @@ export interface HarnessToggleArgs {
   on: boolean;
   path?: string;
   yes?: boolean;
+}
+
+interface Step {
+  agent: string;
+  item: string;
+  run: (
+    on: boolean,
+    io: FixOptions,
+    args: { path?: string; yes: boolean }
+  ) => Promise<number>;
+}
+
+/** What will be done, and the lines that say so. */
+interface Plan {
+  lines: string[];
+  steps: Step[];
 }
 
 // By id or name, or a start of the id that fits only one ("hermes").
@@ -66,6 +91,125 @@ export const createHarnessToggle = (
     ...options
   }: FixOptions = {}
 ) => {
+  const tilde = (file: string): string => file.replace(`${paths.home}/`, "~/");
+  const linkStep = (name: string, target: SkillTarget): Step => ({
+    agent: target.label,
+    item: `skill/${name}`,
+    run: (on, io, args) => {
+      const links = createSkillLinks(paths, target, io);
+      return on
+        ? links.share({ name, ...args })
+        : links.unshare({ name, ...args });
+    },
+  });
+  const sectionStep = (target: InstructionsTarget): Step => ({
+    agent: target.name,
+    item: `instructions/${basename(target.file)}`,
+    run: (on, io, args) => {
+      const section = createInstructions(paths, target, io);
+      return on ? section.share(args) : section.unshare(args);
+    },
+  });
+
+  const planLinks = (
+    changing: Harness[],
+    on: boolean,
+    next: SkillTarget[],
+    { steps, lines }: Plan
+  ): void => {
+    // The folders the changing agents read: links to add when on; links to take back when off and nobody else reads it.
+    const dirs = new Set(changing.map((item) => linkDir(paths, item)));
+    for (const dir of dirs) {
+      const mine = changing.filter((item) => linkDir(paths, item) === dir);
+      const label = mine.map((item) => item.name).join(", ");
+      const target = { dir, id: "", label, names: [] };
+      if (isClaudeFolder(paths, dir)) {
+        if (on) {
+          lines.push(words.isClaudes(label));
+        }
+        continue;
+      }
+      if (on) {
+        for (const item of skillLinkStates(paths, target)) {
+          if (item.state === "notShared") {
+            steps.push(linkStep(item.name, target));
+            lines.push(
+              reconcile.step(label, reconcile.verbs.link, "skill", item.name)
+            );
+          } else if (item.state === "other") {
+            lines.push(
+              reconcile.left(label, `skill/${item.name}`, item.why ?? "")
+            );
+          }
+        }
+        continue;
+      }
+      if (next.some((item) => item.dir === dir)) {
+        lines.push(words.stillNeeded(label));
+        continue;
+      }
+      for (const item of skillLinkDrift(paths, target)) {
+        if (item.why === undefined && !item.idle) {
+          steps.push(linkStep(item.name, target));
+          lines.push(
+            reconcile.step(label, reconcile.verbs.unlink, "skill", item.name)
+          );
+        } else if (item.why !== undefined) {
+          lines.push(reconcile.left(label, `skill/${item.name}`, item.why));
+        }
+      }
+    }
+  };
+
+  // The section in each one's own instructions file.
+  const planSections = (
+    changing: Harness[],
+    on: boolean,
+    { steps, lines }: Plan
+  ): void => {
+    for (const item of changing) {
+      const target = instructionsTarget(paths, item);
+      if (!target) {
+        continue;
+      }
+      const step = (verb: string) => {
+        steps.push(sectionStep(target));
+        lines.push(
+          reconcile.step(
+            target.name,
+            verb,
+            reconcile.kinds.instructions,
+            tilde(target.file)
+          )
+        );
+      };
+      const [drift] = instructionsDrift(paths, target);
+      const [state] = instructionsStates(paths, target);
+      const why =
+        drift?.why ?? (state?.state === "other" ? state.why : undefined);
+      const id = `instructions/${basename(target.file)}`;
+      if (on) {
+        if (state?.state === "notShared") {
+          step(reconcile.verbs.write);
+        } else if (drift?.drift === "outdated") {
+          step(reconcile.verbs.refresh);
+        } else if (why !== undefined) {
+          lines.push(reconcile.left(target.name, id, why));
+        }
+        const override = overrideFile(paths, item);
+        if (override) {
+          lines.push(words.override(item.name, tilde(override)));
+        }
+      } else if (drift && !drift.idle) {
+        if (drift.why === undefined) {
+          step(reconcile.verbs.remove);
+        } else if (drift.why !== messages().sync.drift.missing) {
+          lines.push(reconcile.left(target.name, id, drift.why));
+        }
+      }
+    }
+  };
+
   const run = async ({
     all = false,
     dryRun = false,
@@ -128,52 +272,11 @@ export const createHarnessToggle = (
     const nextOn = on
       ? [...choices.on, ...ids]
       : choices.on.filter((id) => !ids.has(id));
-    const next = skillTargets(paths, { on: nextOn });
 
-    // The folders the changing agents read: links to add when on; links to take back when off and nobody else reads it.
-    const steps: { name: string; target: SkillTarget }[] = [];
-    const lines: string[] = [];
-    const dirs = new Set(changing.map((item) => linkDir(paths, item)));
-    for (const dir of dirs) {
-      const mine = changing.filter((item) => linkDir(paths, item) === dir);
-      const label = mine.map((item) => item.name).join(", ");
-      const target = { dir, id: "", label, names: [] };
-      if (isClaudeFolder(paths, dir)) {
-        if (on) {
-          lines.push(words.isClaudes(label));
-        }
-        continue;
-      }
-      if (on) {
-        for (const item of skillLinkStates(paths, target)) {
-          if (item.state === "notShared") {
-            steps.push({ name: item.name, target });
-            lines.push(
-              reconcile.step(label, reconcile.verbs.link, "skill", item.name)
-            );
-          } else if (item.state === "other") {
-            lines.push(
-              reconcile.left(label, `skill/${item.name}`, item.why ?? "")
-            );
-          }
-        }
-        continue;
-      }
-      if (next.some((item) => item.dir === dir)) {
-        lines.push(words.stillNeeded(label));
-        continue;
-      }
-      for (const item of skillLinkDrift(paths, target)) {
-        if (item.why === undefined && !item.idle) {
-          steps.push({ name: item.name, target });
-          lines.push(
-            reconcile.step(label, reconcile.verbs.unlink, "skill", item.name)
-          );
-        } else if (item.why !== undefined) {
-          lines.push(reconcile.left(label, `skill/${item.name}`, item.why));
-        }
-      }
-    }
+    const plan: Plan = { steps: [], lines: [] };
+    planLinks(changing, on, skillTargets(paths, { on: nextOn }), plan);
+    planSections(changing, on, plan);
+    const { steps, lines } = plan;
     const title = changing.map((item) => item.name).join(", ");
     out(words.turn(title, on, steps.length));
     for (const line of lines) {
@@ -204,18 +307,18 @@ export const createHarnessToggle = (
       save();
     }
     let failed = 0;
-    for (const { name, target } of steps) {
-      const links = createSkillLinks(paths, target, {
-        ...options,
-        origin: "reconcile",
-        out: () => undefined,
-        err,
-      });
-      const args = { name, yes: true, ...(path !== undefined && { path }) };
-      const code = await (on ? links.share(args) : links.unshare(args));
+    const io = {
+      ...options,
+      origin: "reconcile",
+      out: () => undefined,
+      err,
+    };
+    const args = { yes: true, ...(path !== undefined && { path }) };
+    for (const step of steps) {
+      const code = await step.run(on, io, args);
       if (code !== 0) {
         failed += 1;
-        err(reconcile.failed(target.label, `skill/${name}`));
+        err(reconcile.failed(step.agent, step.item));
       }
     }
     if (failed > 0) {

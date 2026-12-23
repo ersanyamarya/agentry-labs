@@ -77,6 +77,11 @@ export interface DriftItem {
   why?: string;
 }
 
+/** Also the one item of an instructions file (harness-instructions.ts). */
+export type AnyDriftItem = Omit<DriftItem, "kind"> & {
+  kind: ShareKind | "instructions";
+};
+
 const KINDS: Record<"copilot" | "opencode", readonly ShareKind[]> = {
   copilot: ["skill", "agent", "rule", "mcp"],
   opencode: ["agent", "rule", "mcp"],

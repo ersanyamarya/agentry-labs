@@ -52,7 +52,15 @@ import {
 import { loadSets } from "./fix-undo.js";
 import { readChoices, writeChoices } from "./harness-choices.js";
 import {
+  claudeInstructions,
+  createInstructions,
+  instructionsDrift,
+  instructionsStates,
+  instructionsTargets,
+} from "./harness-instructions.js";
+import {
   createSkillLinks,
+  shortLabel,
   skillLinkDrift,
   skillLinkStates,
   skillTargets,
@@ -73,8 +81,8 @@ import {
 } from "./opencode-share.js";
 import type { Paths } from "./paths.js";
 import {
+  type AnyDriftItem,
   copilotDrift,
-  type DriftItem,
   type DriftState,
   opencodeDrift,
 } from "./share-drift.js";
@@ -84,7 +92,8 @@ const { reconcile: words, copilot, opencode, core } = messages();
 
 /** "copilot", "opencode", or the id of a skill folder that agents which are on read (harness-skills.ts). */
 export type ReconcileAgent = string;
-export type ReconcileKind = ShareKind;
+/** "instructions": Claude's CLAUDE.md and rules as one section in an agent's own file (harness-instructions.ts). */
+export type ReconcileKind = ShareKind | "instructions";
 
 /** One item a mutation touched, and whether the Claude item exists after it. */
 export interface ReconcileScopeItem {
@@ -149,12 +158,19 @@ export interface ReconcileApplyArgs {
   yes?: boolean;
 }
 
+interface ItemState {
+  kind: ReconcileKind;
+  name: string;
+  state: "shared" | "notShared" | "other" | "setup";
+  why?: string;
+}
+
 /** What the rest of this file needs to know about one agent; the only place that tells them apart. */
 interface Target {
-  drift: () => DriftItem[];
+  drift: () => AnyDriftItem[];
   id: ReconcileAgent;
   kinds: ReconcileKind[];
-  /** Short name ("Codex +2") and full name ("Codex, Cline, Warp"). */
+  /** Short name, for one line in a message. */
   label: string;
   /** Skills are links there. */
   linksSkills: boolean;
@@ -162,6 +178,8 @@ interface Target {
   refusal: (kind: ReconcileKind, name: string) => string | undefined;
   /** What is there says the same as Claude's, whoever put it there: nothing to report. */
   same: (kind: ReconcileKind, name: string) => boolean;
+  /** The Claude user items its store does not list, with their state (other and setup carry a why). */
+  states: () => ItemState[];
   /** Where a new share would go is not free, for an item that is not on disk yet. */
   taken: (kind: ReconcileKind, name: string) => string | undefined;
   title: string;
@@ -189,10 +207,12 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
                   copilotEntry(paths, name)
                 ),
           drift: () => copilotDrift(paths),
+          states: () => copilotStates(paths, cwd),
           taken: (kind: ReconcileKind, name: string) =>
-            copilotTaken(paths, kind, name),
+            copilotTaken(paths, kind as ShareKind, name),
           refusal: (kind: ReconcileKind, name: string) =>
-            createCopilotShare(paths).shareChange(kind, name, cwd).error,
+            createCopilotShare(paths).shareChange(kind as ShareKind, name, cwd)
+              .error,
         },
       ]
     : []),
@@ -216,6 +236,7 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
               )?.entry
             ),
           drift: () => opencodeDrift(paths),
+          states: () => opencodeStates(paths, cwd),
           taken: () => undefined,
           refusal: (kind: ReconcileKind, name: string) =>
             opencodeRefusal(paths, kind, name),
@@ -232,8 +253,22 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
     same: (_kind: ReconcileKind, name: string) =>
       sameSkill(paths, name, join(target.dir, name)),
     drift: () => skillLinkDrift(paths, target),
+    states: () => skillLinkStates(paths, target),
     taken: (_kind: ReconcileKind, name: string) =>
       lexists(join(target.dir, name)) ? copilot.whyNot.other : undefined,
+    refusal: () => undefined,
+  })),
+  ...instructionsTargets(paths).map((target) => ({
+    id: target.id,
+    label: target.name,
+    title: target.name,
+    kinds: ["instructions"] as ReconcileKind[],
+    linksSkills: false,
+    writes: ["instructions"] as ReconcileKind[],
+    same: () => false,
+    drift: () => instructionsDrift(paths, target),
+    states: () => instructionsStates(paths, target),
+    taken: () => undefined,
     refusal: () => undefined,
   })),
 ];
@@ -301,7 +336,7 @@ const opencodeRefusal = (
 // Whether the place a new Copilot share would go is taken, for an item that is not on disk yet (a hinted share).
 const copilotTaken = (
   paths: Paths,
-  kind: ReconcileKind,
+  kind: ShareKind,
   name: string
 ): string | undefined => {
   if (kind === "mcp") {
@@ -320,7 +355,13 @@ const copilotTaken = (
 };
 /** A scope item with this name stands for every Claude user item of its kind (used for ~/.claude.json: every MCP server). */
 export const ANY_NAME = "*";
-const KIND_ORDER: ReconcileKind[] = ["skill", "agent", "rule", "mcp"];
+const KIND_ORDER: ReconcileKind[] = [
+  "skill",
+  "agent",
+  "rule",
+  "instructions",
+  "mcp",
+];
 
 const defaultConfirm = async (question: string): Promise<boolean> => {
   const prompt = createInterface({
@@ -360,7 +401,7 @@ const stepLine = (step: ReconcileStep): string =>
   words.step(
     step.title,
     words.verbs[step.verb],
-    copilot.kinds[step.kind],
+    words.kinds[step.kind],
     step.name
   );
 
@@ -393,31 +434,17 @@ export const previewLines = (plan: ReconcilePlan): string[] =>
     ...notes.map(noteLine),
   ]);
 
-// The Claude user items not recorded in this agent's store, with their state (other/setup carry a why).
-const unrecordedStates = (
-  paths: Paths,
-  cwd: string,
-  agent: ReconcileAgent
-): {
-  kind: ReconcileKind;
-  name: string;
-  state: "shared" | "notShared" | "other" | "setup";
-  why?: string;
-}[] => {
-  if (agent !== "copilot" && agent !== "opencode") {
-    const target = skillTargets(paths).find(({ id }) => id === agent);
-    return target ? skillLinkStates(paths, target) : [];
-  }
-  if (agent === "copilot") {
-    return shareState(paths, cwd).map((item) => ({
-      kind: item.kind,
-      name: item.name,
-      state: item.state === "repoWins" ? "notShared" : item.state,
-      ...(item.state === "other" && { why: copilot.whyNot.other }),
-      ...(item.state === "setup" && { why: copilot.whyNot.setup }),
-    }));
-  }
-  return [
+const copilotStates = (paths: Paths, cwd: string): ItemState[] =>
+  shareState(paths, cwd).map((item) => ({
+    kind: item.kind,
+    name: item.name,
+    state: item.state === "repoWins" ? "notShared" : item.state,
+    ...(item.state === "other" && { why: copilot.whyNot.other }),
+    ...(item.state === "setup" && { why: copilot.whyNot.setup }),
+  }));
+
+const opencodeStates = (paths: Paths, cwd: string): ItemState[] =>
+  [
     ...opencodeAgentStates(paths, cwd).map((item) => ({
       ...item,
       kind: "agent" as const,
@@ -435,7 +462,6 @@ const unrecordedStates = (
       ? { ...item, why: item.why ?? opencode.whyNot.other }
       : item
   );
-};
 
 export const createReconcile = (
   paths: Paths,
@@ -454,7 +480,8 @@ export const createReconcile = (
   // One agent's engine with the given output; share/unshare by kind and name for this cwd.
   const engine = (
     agent: ReconcileAgent,
-    io: { err: (text: string) => void; out: (text: string) => void }
+    io: { err: (text: string) => void; out: (text: string) => void },
+    forKind: ReconcileKind
   ) => {
     const options: FixOptions = {
       ...fixOptions,
@@ -463,6 +490,18 @@ export const createReconcile = (
       confirm,
       ...io,
     };
+    const instructions =
+      forKind === "instructions" &&
+      instructionsTargets(paths).find(({ id }) => id === agent);
+    if (instructions) {
+      const section = createInstructions(paths, instructions, options);
+      return {
+        share: (_kind: ReconcileKind, _name: string, args: object) =>
+          section.share({ path: cwd, ...args }),
+        unshare: (_kind: ReconcileKind, _name: string, args: object) =>
+          section.unshare({ path: cwd, ...args }),
+      };
+    }
     const folder = skillTargets(paths).find(({ id }) => id === agent);
     if (folder) {
       const links = createSkillLinks(paths, folder, options);
@@ -477,15 +516,14 @@ export const createReconcile = (
       const shares = createCopilotShare(paths, options);
       return {
         share: (kind: ReconcileKind, name: string, args: object) =>
-          shares.share({ kind, name, path: cwd, ...args }),
+          shares.share({ kind: kind as ShareKind, name, path: cwd, ...args }),
         unshare: (kind: ReconcileKind, name: string, args: object) =>
-          shares.unshare({ kind, name, path: cwd, ...args }),
+          shares.unshare({ kind: kind as ShareKind, name, path: cwd, ...args }),
       };
     }
     const shares = createOpenCodeShare(paths, options);
     // OpenCode never gets a skill step (see the top of this file).
-    const kindOf = (kind: ReconcileKind) =>
-      kind as Exclude<ReconcileKind, "skill">;
+    const kindOf = (kind: ReconcileKind) => kind as Exclude<ShareKind, "skill">;
     return {
       share: (kind: ReconcileKind, name: string, args: object) =>
         shares.share({ kind: kindOf(kind), name, path: cwd, ...args }),
@@ -503,10 +541,14 @@ export const createReconcile = (
   ): Promise<{ result: "go" | "already" } | { why: string }> => {
     const lines: string[] = [];
     const errors: string[] = [];
-    const code = await engine(agent, {
-      out: (text) => lines.push(String(text)),
-      err: (text) => errors.push(String(text)),
-    })[action](kind, name, { dryRun: true });
+    const code = await engine(
+      agent,
+      {
+        out: (text) => lines.push(String(text)),
+        err: (text) => errors.push(String(text)),
+      },
+      kind
+    )[action](kind, name, { dryRun: true });
     if (code !== 0) {
       const prefix = core.refused("");
       const why = errors
@@ -515,6 +557,9 @@ export const createReconcile = (
         )
         .join(" ");
       return { why: why || words.refusedUnknown };
+    }
+    if (kind === "instructions") {
+      return { result: "go" }; // planned only when the section needs a change
     }
     const kindWord = copilot.kinds[kind];
     const folder = skillTargets(paths).find(({ id }) => id === agent);
@@ -570,7 +615,12 @@ export const createReconcile = (
         : scope.map((item) => [keyOf(item.kind, item.name), item.after])
     );
     const inScope = (kind: ReconcileKind, name: string): boolean =>
-      (scope === "all" || keys.has(keyOf(kind, name)) || wild.has(kind)) &&
+      (scope === "all" ||
+        keys.has(keyOf(kind, name)) ||
+        wild.has(kind) ||
+        // Any rule is part of the one section.
+        (kind === "instructions" &&
+          scope.some((item) => item.kind === "rule"))) &&
       target.kinds.includes(kind);
     const note = (
       item: { kind: ReconcileKind; name: string; drift?: DriftState },
@@ -624,6 +674,16 @@ export const createReconcile = (
         why = undefined;
         checked = false;
       }
+      if (
+        state === "ok" &&
+        item.kind === "instructions" &&
+        useHints &&
+        scope !== "all"
+      ) {
+        // A preview before the Claude change: the section will be out of date once the rule has changed.
+        state = "outdated";
+        checked = false;
+      }
       if (state === "ok") {
         continue;
       }
@@ -651,7 +711,7 @@ export const createReconcile = (
 
     // ---- Claude user items with no record ----
     const seen = new Set<string>(recorded);
-    for (const item of unrecordedStates(paths, cwd, agent)) {
+    for (const item of target.states()) {
       const key = keyOf(item.kind, item.name);
       if (seen.has(key) || !inScope(item.kind, item.name)) {
         continue;
@@ -777,9 +837,11 @@ export const createReconcile = (
     let failed = false;
     for (const step of steps) {
       const io = sink?.(step.agent) ?? { out, err };
-      const run = engine(step.agent, io);
+      const run = engine(step.agent, io, step.kind);
       let code =
-        step.action === "share"
+        // The section is updated where it stands.
+        step.action === "share" ||
+        (step.action === "refresh" && step.kind === "instructions")
           ? 0
           : await run.unshare(step.kind, step.name, { yes: true });
       if (code === 0 && step.action !== "unshare") {
@@ -838,11 +900,13 @@ export const createReconcile = (
   };
 
   const claudeHas = (kind: ReconcileKind, name: string): boolean =>
-    kind === "mcp"
-      ? Object.hasOwn(claudeUserServers(paths), name)
-      : kind === "rule"
-        ? lexists(join(paths.configDir, "rules", `${name}.md`))
-        : lexists(claudeSource(kind, name));
+    kind === "instructions"
+      ? claudeInstructions(paths).length > 0
+      : kind === "mcp"
+        ? Object.hasOwn(claudeUserServers(paths), name)
+        : kind === "rule"
+          ? lexists(join(paths.configDir, "rules", `${name}.md`))
+          : lexists(claudeSource(kind, name));
 
   /** Put Claude's version in place of what is there (backed up); an item Claude no longer has is removed. */
   const replace = async (
@@ -882,7 +946,7 @@ export const createReconcile = (
     }
     let failed = false;
     for (const { agent, title, kind, name } of notes) {
-      const run = engine(agent, { out: () => undefined, err });
+      const run = engine(agent, { out: () => undefined, err }, kind);
       let code = await run.unshare(kind, name, { yes: true, replace: true });
       if (code === 0 && claudeHas(kind, name)) {
         code = await run.share(kind, name, { yes: true });
@@ -924,7 +988,8 @@ export type ScopeSource = ReconcileScope | (() => ReconcileScope);
 export const agentsPresent = (paths: Paths): boolean =>
   existsSync(paths.copilotDir) ||
   existsSync(paths.opencodeDir) ||
-  skillTargets(paths).length > 0;
+  skillTargets(paths).length > 0 ||
+  instructionsTargets(paths).length > 0;
 
 /**
  * Run a Claude mutation, then make every present agent match for `scope`. With no agent folder it is exactly `run()`.
@@ -993,6 +1058,10 @@ export const scopeOfFiles = (
     found.set(keyOf(item.kind, item.name), item);
   };
   for (const file of files) {
+    if (file === join(paths.configDir, "CLAUDE.md")) {
+      add({ kind: "instructions", name: ANY_NAME, after: "present" });
+      continue;
+    }
     if (file === paths.claudeJson) {
       add({ kind: "mcp", name: ANY_NAME, after: "present" });
       continue;
@@ -1056,7 +1125,9 @@ export const scopeSince = (
       )
   );
 
-/** An agent and how it compares with Claude. */
+const OWN = ["copilot", "opencode"];
+
+/** An agent and how it compares with Claude; the ones turned on with `agentry harness on` are one entry together. */
 export interface AgentStatus {
   /** What `agentry sync` would change. */
   differ: number;
@@ -1075,7 +1146,7 @@ export const agentsStatus = (
   cwd: string = process.cwd()
 ): AgentStatus[] => {
   const { keep } = readChoices(paths);
-  return targetsOf(paths, cwd).map((target) => {
+  const all = targetsOf(paths, cwd).map((target) => {
     const drift = target.drift();
     const recorded = new Set(drift.map((item) => keyOf(item.kind, item.name)));
     let differ = 0;
@@ -1103,7 +1174,7 @@ export const agentsStatus = (
         count(item, false);
       }
     }
-    for (const item of unrecordedStates(paths, cwd, target.id)) {
+    for (const item of target.states()) {
       if (recorded.has(keyOf(item.kind, item.name))) {
         continue;
       }
@@ -1117,6 +1188,31 @@ export const agentsStatus = (
         count(item, true);
       }
     }
-    return { name: target.id, label: target.label, differ, left };
+    return { target, differ, left };
   });
+  const own = all.filter(({ target }) => OWN.includes(target.id));
+  const turnedOn = all.filter(({ target }) => !OWN.includes(target.id));
+  const names = [
+    ...new Set(turnedOn.flatMap(({ target }) => target.title.split(", "))),
+  ];
+  const sum = (key: "differ" | "left") =>
+    turnedOn.reduce((total, item) => total + item[key], 0);
+  return [
+    ...own.map(({ target, differ, left }) => ({
+      name: target.id,
+      label: target.label,
+      differ,
+      left,
+    })),
+    ...(turnedOn.length > 0
+      ? [
+          {
+            name: "turned-on",
+            label: shortLabel(names),
+            differ: sum("differ"),
+            left: sum("left"),
+          },
+        ]
+      : []),
+  ];
 };

@@ -4,9 +4,12 @@
 // Rules only describe fixes (text or a suggested command); nothing here writes. Values are never printed: only names.
 
 import { execFileSync } from "node:child_process";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative, resolve } from "node:path";
 import { frontmatter } from "./agents.js";
+import { readChoices } from "./harness-choices.js";
+import { instructionsFile, overrideFile } from "./harness-instructions.js";
+import { HARNESSES } from "./harnesses.js";
 import { isObject, list, readJson } from "./inventory/common.js";
 import { copilotHookEntries, copilotHookFiles } from "./inventory/copilot.js";
 import { hookId } from "./inventory/hooks.js";
@@ -1292,6 +1295,61 @@ const copilotCannotSee: Rule = {
   },
 };
 
+// ---- the coding agents that are turned on ----
+
+// Codex reads AGENTS.override.md instead of AGENTS.md, so the section agentry wrote there is not seen.
+const instructionsOverridden: Rule = {
+  id: "instructions-overridden",
+  run: ({ paths }) => {
+    const { on } = readChoices(paths);
+    return HARNESSES.filter(({ id }) => on.includes(id)).flatMap((harness) => {
+      const override = overrideFile(paths, harness);
+      return override
+        ? [
+            finding(
+              "instructions-overridden",
+              "warning",
+              `${harness.name} reads this file instead of ${basename(instructionsFile(paths, harness) ?? "")}, so it does not see your Claude instructions`,
+              override,
+              {
+                fix: `Move what you need into ${instructionsFile(paths, harness)} and remove ${override}`,
+              }
+            ),
+          ]
+        : [];
+    });
+  },
+};
+
+// A repo whose instructions are only in CLAUDE.md, while an agent that reads AGENTS.md is on.
+const repoAgentsMd: Rule = {
+  id: "repo-agents-md",
+  run: ({ paths, project }) => {
+    const claudeMd = join(project.root, "CLAUDE.md");
+    if (
+      readChoices(paths).on.length === 0 ||
+      !lstatSync(claudeMd, { throwIfNoEntry: false })?.isFile() ||
+      ["AGENTS.md", "AGENTS.override.md"].some((name) =>
+        lstatSync(join(project.root, name), { throwIfNoEntry: false })
+      ) ||
+      readFileSync(claudeMd, "utf8").trim() === ""
+    ) {
+      return [];
+    }
+    return [
+      finding(
+        "repo-agents-md",
+        "info",
+        "This repo has CLAUDE.md but no AGENTS.md, which most other coding agents read",
+        claudeMd,
+        {
+          fix: "Move the text to AGENTS.md and leave @AGENTS.md in CLAUDE.md, so all of them read one file (only when asked: agentry fix --rule repo-agents-md)",
+        }
+      ),
+    ];
+  },
+};
+
 // ---- OpenCode ----
 //
 // Every rule here returns [] when `opencode.present` is false (no OpenCode config directory).
@@ -1703,6 +1761,8 @@ export const rules: Rule[] = [
   copilotUntrustedHooks,
   copilotDupHook,
   copilotCannotSee,
+  instructionsOverridden,
+  repoAgentsMd,
   opencodeConfigInvalid,
   opencodeMcpInvalid,
   opencodeMissingInstruction,

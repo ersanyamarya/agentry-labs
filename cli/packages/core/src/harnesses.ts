@@ -21,9 +21,13 @@ export interface Harness {
   /** Settings folders or files. "~" is the home folder, "$config" is XDG_CONFIG_HOME or ~/.config. */
   folders: string[];
   id: string;
-  /** The user-level instructions file, when it has one that is known. */
+  /** The file it reads its instructions for all projects from, checked against its docs. */
   instructions?: string;
+  /** It keeps them in its own settings, so agentry cannot share them. */
+  instructionsInSettings?: boolean;
   name: string;
+  /** A file next to `instructions` that it reads instead when that one has text. */
+  overrideFile?: string;
   /** It loads Claude's user skills from ~/.claude/skills by itself. */
   readsClaudeSkills?: boolean;
   /** The user-level skill folders it reads. */
@@ -72,6 +76,7 @@ export const HARNESSES: Harness[] = [
     apps: ["Codex"],
     extensions: ["openai.chatgpt"],
     instructions: "~/.codex/AGENTS.md",
+    overrideFile: "AGENTS.override.md",
   },
   {
     id: "antigravity",
@@ -90,6 +95,7 @@ export const HARNESSES: Harness[] = [
   {
     id: "cursor",
     name: "Cursor",
+    instructionsInSettings: true,
     folders: ["~/.cursor"],
     skills: ["~/.agents/skills", "~/.cursor/skills"],
     commands: ["cursor", "cursor-agent"],
@@ -99,10 +105,10 @@ export const HARNESSES: Harness[] = [
   {
     id: "gemini-cli",
     name: "Gemini CLI",
+    // Not its GEMINI.md: Antigravity reads that file too, and would load everything twice.
     folders: ["~/.gemini/settings.json"],
     skills: ["~/.agents/skills", "~/.gemini/skills"],
     commands: ["gemini"],
-    instructions: "~/.gemini/GEMINI.md",
   },
   {
     id: "adal",
@@ -149,6 +155,8 @@ export const HARNESSES: Harness[] = [
   {
     id: "cline",
     name: "Cline",
+    // One of the files in its rules folder.
+    instructions: "~/.cline/rules/agentry.md",
     folders: ["~/.cline"],
     skills: ["~/.agents/skills"],
     commands: ["cline"],

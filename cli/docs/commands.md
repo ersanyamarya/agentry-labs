@@ -34,7 +34,7 @@ agentry catalog update --all --dry-run     # or <item>...; lists every file it o
 agentry catalog remove agent/super-planner [--project]   # delete an added agent; a copy is kept under backups/removed/ (--no-backup, --dry-run, --yes)
 agentry agents list [--json]               # agents added for you and this project, with model and listing cost
 agentry harness [list] [--json]            # coding agents on this machine, and how much of your Claude setup each one gets
-agentry harness on|off <name>...           # give a coding agent your Claude skills, or take the links back (--all, --dry-run, --yes)
+agentry harness on|off <name>...           # give a coding agent your Claude skills and instructions, or take them back (--all, --dry-run, --yes)
 agentry rules list [--json]                # CLAUDE.md and rule files loaded here, with tokens
 agentry rules remove CLAUDE.md [--dry-run] [--no-backup]   # delete one; a copy is kept in the backups
 ```
@@ -87,12 +87,25 @@ agentry ui                     # web UI on 127.0.0.1 (see agentry ui below)
 
 ### Turn one on
 
-`agentry harness on codex` gives a coding agent every skill in `~/.claude/skills`; `--all` does it for each installed one. `off` takes the links back. Both preview first and need `--yes` without a terminal.
+`agentry harness on codex` gives a coding agent every skill in `~/.claude/skills` and your instructions; `--all` does it for each installed one. `off` takes the links back. Both preview first and need `--yes` without a terminal.
 
 - **One link per skill:** most agents read `~/.agents/skills`, so one link serves them all. The others (Hermes, Continue) get links in their own skill folder.
 - **It stays in step:** `agentry sync` and every skill change follow the choice, saved in `~/.claude/agentry/harnesses.json`.
-- **Off removes only links agentry made,** and keeps them while another agent that is on reads the same folder. To undo `on`, use `off`.
+- **Off removes only what agentry wrote,** and keeps the links while another agent that is on reads the same folder. To undo `on`, use `off`.
 - **If `~/.agents/skills` is a link to `~/.claude/skills`,** those agents have every skill already and agentry never writes there.
+- **Instructions:** `on` also writes `~/.claude/CLAUDE.md` and your user rules as one marked section into the file that agent reads for all projects. Your own text around the section stays byte for byte the same. A rule that is only for some files says so in words.
+- **Edit them in `~/.claude`, not in the section.** Sync updates the section, and leaves it alone once you have edited it there.
+
+| Agent | File |
+|---|---|
+| Codex | `~/.codex/AGENTS.md` (ignored while `AGENTS.override.md` has text; `on` and doctor warn) |
+| Antigravity | `~/.gemini/AGENTS.md` |
+| Zed, Amp | `~/.config/zed/AGENTS.md`, `~/.config/amp/AGENTS.md` |
+| Junie | `~/.junie/AGENTS.md` |
+| Cline | `~/.cline/rules/agentry.md` |
+
+- **No file to write:** Cursor keeps instructions in its settings. Gemini CLI gets skills only, because Antigravity reads its `GEMINI.md` too. For other agents no file is known yet.
+- **One file per repo:** with an agent on, doctor points out a repo that has `CLAUDE.md` but no `AGENTS.md`. `agentry fix --rule repo-agents-md` moves the text to `AGENTS.md` and leaves `@AGENTS.md` in `CLAUDE.md`. A plain `agentry fix` never does this.
 - **Always on:** Copilot and OpenCode. Cursor reads Claude's skills by itself, so there is nothing to turn on.
 - **Careful with Hermes:** it can rewrite skills while it works, and through a link that changes your Claude skill. The preview says so.
 

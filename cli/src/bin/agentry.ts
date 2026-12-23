@@ -58,6 +58,9 @@ Commands:
   fix [path] [--dry-run] [--yes]      Preview doctor's automatic fixes as a diff per file (secrets masked), ask, back
                                       each file up under ~/.claude/backups/agentry/<time>/, write, then re-run doctor
                                       to confirm each finding is gone. Without a terminal it only previews unless --yes
+  fix [path] --rule <id> [--dry-run] [--yes]
+                                      Only the fix for one doctor finding (its id, such as dup-mcp). repo-agents-md, which
+                                      moves CLAUDE.md to AGENTS.md, runs only this way or from the UIs
   fix --undo [timestamp]              Restore the files from a backup set (the newest by default) and list what changed;
                                       a file edited since the fix is skipped unless --force
   fix --undo --list                   List the backup sets with their status and file count; changes nothing
@@ -150,8 +153,9 @@ Commands:
   harness [list] [--json]             List the coding agents on this machine (Codex, Cursor, Copilot, ...) and how much
                                       of your Claude Code setup each one gets. Changes nothing and starts no program
   harness on|off <name>... | --all [--dry-run] [--yes]
-                                      Give a coding agent your Claude skills (links in the folder it reads), or take the
-                                      links back. Copilot and OpenCode are always on
+                                      Give a coding agent your Claude skills (links in the folder it reads) and instructions
+                                      (a marked section in its own file), or take them back. Copilot and OpenCode are
+                                      always on
   rules list [--json]                 List the CLAUDE.md and rule files loaded for this project and the user, with tokens
   rules remove <file> [--dry-run] [--no-backup]
                                       Delete one of them (label as list shows it, a path, or a unique file name), keeping a copy
@@ -261,6 +265,7 @@ const parseCli = (argv: string[]) =>
       list: { type: "boolean" },
       force: { type: "boolean" },
       fix: { type: "boolean" },
+      rule: { type: "string" },
       scope: { type: "string" },
       "no-backup": { type: "boolean" },
       "older-than": { type: "string" },
@@ -885,6 +890,7 @@ const main = (argv: string[]): number | Promise<number> => {
     );
   }
   if (command === "fix") {
+    const { rule } = values;
     if (values.list || values.force) {
       return usageError("--list and --force go with fix --undo");
     }
@@ -902,6 +908,10 @@ const main = (argv: string[]): number | Promise<number> => {
           path: rest[0],
           yes: values.yes,
           dryRun: values["dry-run"],
+          ...(rule !== undefined && {
+            include: ({ id }: { id: string }) => id === rule,
+            asked: true,
+          }),
         }),
       { dryRun: values["dry-run"] }
     );
