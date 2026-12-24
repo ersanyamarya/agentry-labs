@@ -24,6 +24,7 @@ Remember, before writing any code:
 ```
 ├── skills/              # Claude Code skills (self-contained, invoked as /<skill-name>)
 │   ├── agentry/                # Answer setup questions from agentry status/doctor/scan JSON
+│   ├── android-signing-backup/ # Create, test, back up and restore the release signing key of a native Android or Flutter app (installs assets/signing.sh in the project)
 │   ├── compliance-audit/       # Audit an app against the live SaveMySlop compliance checklist (checklist.mjs fetches and filters, detect.mjs suggests applicable checks, model judges; changes no code)
 │   ├── humanize-and-unslop/    # Edit/detect AI-slop patterns in writing (scan.mjs + judgment)
 │   ├── image-artifact-setup/   # Scaffold OG/social card generators using Playwright (web bundle; also used by the README cover)
@@ -111,6 +112,7 @@ claude -p "/image-artifact-setup"
 | Skill | Bundle |
 |-------|--------|
 | `agentry` | general |
+| `android-signing-backup` | misc |
 | `compliance-audit` | misc |
 | `flutter-brand-icons` | flutter-assets |
 | `flutter-bundle-google-fonts` | flutter-assets |

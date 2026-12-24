@@ -20,6 +20,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 
 | Skill | Description |
 |-------|-------------|
+| `android-signing-backup` | Create, test, back up and restore the release signing key and passwords of a native Android or Flutter Android project. Installs a standalone `scripts/signing.sh` that never prints a password, refuses when git could commit a secret, and replaces files only with `--force`. |
 | `compliance-audit` | Audit an app against the SaveMySlop checklist of legal traps AI-built apps ship with (trackers before consent, exposed keys, privacy policy, subscriptions, AI disclosure, app stores). Fetches the live checklist, judges each applicable check with file evidence, reports fixes by severity, changes no code. |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |
 | `write-project-readme` | Draft or refresh a project README from Product.md, Brand.md, and the repository structure. |

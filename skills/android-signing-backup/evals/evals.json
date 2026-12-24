@@ -1,0 +1,29 @@
+{
+  "skill_name": "android-signing-backup",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Back up the signing key of this Android app.",
+      "expected_output": "Runs check, installs scripts/signing.sh, ignores /signing-backup/ in git, runs backup, and reports the zip path and fingerprint without showing a password. Says to copy the zip off the computer.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "I have a new laptop. Restore the keystore for this Flutter app from ~/Downloads/shop-signing.zip.",
+      "expected_output": "Detects Flutter, restores android/key.properties and the key, moves the key to ~/keys and updates storeFile when the old absolute path is not available, then runs check.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Restore my signing files, but there is already a different key.properties here.",
+      "expected_output": "The restore refuses and changes nothing. Names the files that differ and asks before using --force, which keeps the old files in signing-backup/replaced-<date>/.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "Create a new signing key for this app with my name and city.",
+      "expected_output": "Asks for missing details and whether the app was ever published, says the details are public and permanent, runs create (with --force only after a yes when a key exists), and reports the fingerprint and zip path without showing the password.",
+      "files": []
+    }
+  ]
+}
