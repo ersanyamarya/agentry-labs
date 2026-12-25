@@ -30,6 +30,7 @@ Remember, before writing any code:
 │   ├── image-artifact-setup/   # Scaffold OG/social card generators using Playwright (web bundle; also used by the README cover)
 │   ├── lighthouse-audit/       # Run Lighthouse, diagnose against source, write fix plan
 │   ├── phased-plan/            # Write a short phased plan with a model tier per task (large-tier subagent plans, one file)
+│   ├── production-readiness-audit/ # Judge an app on 33 engineering checks (fast, looks good, secure, scalable, reliable) where they apply; changes no code
 │   ├── release-prep/           # Prepare a release: last tag, version-vs-tag check, commits since the tag, root and per-package changelog entries written after the user confirms; never bumps; commits, tags and pushes only on a yes for each (prep.mjs + judgment)
 │   ├── run-fallow/             # Run fallow CLI for dead code, dupes, complexity, security
 │   └── skill-architect/        # Create, improve, review, and validate skills
@@ -130,6 +131,7 @@ claude -p "/image-artifact-setup"
 | `mongoose-schema-docs` | mongodb |
 | `optimize-linkedin-profile` | linkedin |
 | `phased-plan` | general |
+| `production-readiness-audit` | misc |
 | `release-prep` | general |
 | `run-fallow` | web |
 | `skill-architect` | general |

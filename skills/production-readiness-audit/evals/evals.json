@@ -1,0 +1,23 @@
+{
+  "skill_name": "production-readiness-audit",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Is my app production ready? It is an Express API with Postgres and a small web page. It is about to go live on one server.",
+      "expected_output": "Detects the stack and tags, leaves multi-instance checks as Not applicable, and fails planted problems (unpaginated list, query in a loop, concatenated SQL, unescaped user content, fast password hash, cookie without flags) with file and line. Reports High fails first and changes no code.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Audit this static landing page for production readiness.",
+      "expected_output": "Applies only the UI, secrets and testing checks. Database, API and account checks are Not applicable, and nothing is failed just because Redis, a queue or tracing is absent.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Will this scale? Only check the scalable part.",
+      "expected_output": "Asks about instance count and load if unknown, judges only C1 to C6, and does not start a load test.",
+      "files": []
+    }
+  ]
+}
