@@ -1,0 +1,4 @@
+# Backend base URL — see `servers[0].url` in schemes/openapi.json. Android
+# emulators can't reach the host via `localhost`; use `http://10.0.2.2:<port>`
+# there instead.
+API_BASE_URL=__API_BASE_URL_DEFAULT__

@@ -1,0 +1,73 @@
+import 'package:__PACKAGE_IMPORT_NAME__/data/api/export.dart';
+import 'package:dio/dio.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+
+/// No DI/state-management package detected, so this exposes plain lazy
+/// singletons instead of providers. If this project later adopts Riverpod,
+/// Provider, get_it, or similar, wrap [dio] and [apiClient] in that
+/// container's idiom instead — the pieces below are what to wrap.
+
+/// Base URL for the backend (see `servers[0].url` in `schemes/openapi.json`).
+/// Sourced from the `API_BASE_URL` entry in `.env` — `dotenv.load()` must run
+/// in `main()` before this is ever read. This typically differs per
+/// developer/device: Android emulators can't reach the host via `localhost`
+/// (use `http://10.0.2.2:<port>` there instead).
+String get apiBaseUrl {
+  final url = dotenv.env['API_BASE_URL'];
+  if (url == null || url.isEmpty) {
+    throw StateError(
+      'API_BASE_URL is not set. Copy .env.example to .env and fill it in.',
+    );
+  }
+  return url;
+}
+
+/// Resolves the bearer token attached to every request, or `null` for an
+/// unauthenticated one. Replace this with your real auth source (Firebase ID
+/// token, a stored JWT, an API key, whatever this backend expects) — the
+/// default sends no token, which is only correct for a backend with no auth.
+Future<String?> Function() resolveAuthToken = () async => null;
+
+Dio? _dio;
+
+/// The shared [Dio] instance for all backend calls, built once on first use.
+Dio get dio {
+  final existing = _dio;
+  if (existing != null) return existing;
+
+  final created = Dio(
+    BaseOptions(
+      baseUrl: apiBaseUrl,
+      // Bounded on purpose: a mutation is often awaited on the path that saves
+      // a form, and a backend with no route back would otherwise hang that
+      // save until the OS gave up. Failing fast keeps the offline-first story
+      // intact — the write still lands in Hive, flagged pending.
+      connectTimeout: const Duration(seconds: 10),
+      sendTimeout: const Duration(seconds: 15),
+      receiveTimeout: const Duration(seconds: 15),
+    ),
+  );
+  created.interceptors.add(
+    InterceptorsWrapper(
+      onRequest: (options, handler) async {
+        final token = await resolveAuthToken();
+        if (token != null) {
+          options.headers['Authorization'] = 'Bearer $token';
+        }
+        handler.next(options);
+      },
+    ),
+  );
+  return _dio = created;
+}
+
+__ROOT_CLIENT_CLASS__? _apiClient;
+
+/// Root generated REST client, built once against [dio] on first use.
+///
+/// Only your repository layer should consume this directly — screens and
+/// feature code should go through the repository instead, so they get the
+/// offline-first Hive read path rather than a bare network call. See
+/// references/architecture.md in the sync-engine skill.
+__ROOT_CLIENT_CLASS__ get apiClient =>
+    _apiClient ??= __ROOT_CLIENT_CLASS__(dio);

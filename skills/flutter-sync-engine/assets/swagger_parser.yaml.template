@@ -1,0 +1,19 @@
+# swagger_parser 2.x. Generates the backend REST client from schemes/openapi.json into lib/data/api.
+# Re-run the project's schema sync script after the backend's OpenAPI spec changes: it re-fetches the schema and
+# regenerates. Plain Dio methods and plain codecs need no build_runner step.
+#
+# For several backends, replace schema_path with an inputs map, one id per backend, each reading schemes/<id>.json
+# into lib/data/api/<id>:
+#   inputs:
+#     iam:
+#       schema_path: schemes/iam.json
+#       generation:
+#         root_api_class_name: IamApi
+swagger_parser:
+  schema_path: schemes/openapi.json
+  output_directory: lib/data/api
+  generation:
+    root_api_class_name: __ROOT_CLIENT_CLASS__
+    http_client: dio
+    serializer: plain
+    prune_unused_models: true

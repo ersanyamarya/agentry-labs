@@ -121,6 +121,7 @@ claude -p "/image-artifact-setup"
 | `flutter-logging-strategy` | flutter |
 | `flutter-quality-gate` | flutter |
 | `flutter-store-assets` | flutter-assets |
+| `flutter-sync-engine` | flutter |
 | `generate-commit-message` | general |
 | `humanize-and-unslop` | general |
 | `image-artifact-setup` | web |

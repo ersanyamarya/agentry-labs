@@ -22,6 +22,7 @@ web	skills/image-artifact-setup
 flutter	skills/flutter-lib-refactor
 flutter	skills/flutter-logging-strategy
 flutter	skills/flutter-quality-gate
+flutter	skills/flutter-sync-engine
 flutter	skills/theme-hardcoding-audit
 flutter-assets	skills/flutter-brand-icons
 flutter-assets	skills/flutter-bundle-google-fonts

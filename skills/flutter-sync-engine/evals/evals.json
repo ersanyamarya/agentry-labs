@@ -1,0 +1,23 @@
+{
+	"skill_name": "flutter-sync-engine",
+	"evals": [
+		{
+			"id": 1,
+			"prompt": "Make notes in the phone app work offline and upload them when the connection is back.",
+			"expected_output": "Reads pubspec.yaml and existing data code, confirms the schema and API base URLs, generates the client with swagger_parser, then adds a Hive-backed repository with queued local-first writes, following references/adding-a-synced-entity.md.",
+			"files": []
+		},
+		{
+			"id": 2,
+			"prompt": "The backend added a field to tasks, update the Dart client in my Flutter app.",
+			"expected_output": "Takes the update flow: runs the project's sync script, repairs handwritten mappings, never hand-edits generated files, runs flutter analyze and the sync tests.",
+			"files": []
+		},
+		{
+			"id": 3,
+			"prompt": "Generate a REST client from our OpenAPI spec for the Flutter app, nothing else.",
+			"expected_output": "Configures swagger_parser and generates the client only; adds no Hive box or repository.",
+			"files": []
+		}
+	]
+}

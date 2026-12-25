@@ -39,6 +39,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | `flutter-lib-refactor` | Audit and refactor a Flutter project's lib/ folder into a feature-first layered architecture. |
 | `flutter-logging-strategy` | Establish, audit, and enforce a consistent logging strategy in any Flutter/Dart project using package:logging — installs the dependency if missing, builds a named-logger  |
 | `flutter-quality-gate` | Run the Flutter quality checks (format, analyze, test) for a Flutter app and fix common issues. |
+| `flutter-sync-engine` | Add an offline-first sync layer to a Flutter app: a Dart client generated from OpenAPI, Hive storage and queued local-first writes. |
 | `theme-hardcoding-audit` | Audit the app for hardcoded theme values, local styling drift, and visual inconsistencies. |
 
 **`mongodb`** (MongoDB / Mongoose projects):

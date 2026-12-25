@@ -1,0 +1,53 @@
+import 'package:hive_ce/hive_ce.dart';
+
+part 'sync_state.g.dart';
+
+/// Where a locally stored entity stands relative to the backend.
+///
+/// Reads are always served from Hive (offline-first), so every syncable
+/// entity carries the outcome of its last round trip. The repository's
+/// hydrate path uses this to decide whether a server copy may overwrite the
+/// local one, and the push path uses it to decide what to send and which
+/// endpoint to call.
+///
+/// typeId __SYNC_STATE_TYPE_ID__. Persisted by index — never reorder or
+/// remove values; only append. See the typeId registry note wherever this
+/// project's Hive models are documented (or start one, if this is the first
+/// @HiveType — a one-line append-only list of "typeId N -> ClassName" saves
+/// real pain later, since Hive has no way to detect a reused number pointing
+/// at a different shape).
+@HiveType(typeId: __SYNC_STATE_TYPE_ID__)
+enum SyncState {
+  /// Matches the backend as of the last successful hydrate.
+  @HiveField(0)
+  synced,
+
+  /// Created on this device; the backend has never seen it. Its id is a local
+  /// id (e.g. a uuid), not a backend id, until a create succeeds and the
+  /// repository adopts the backend's id in its place.
+  @HiveField(1)
+  pendingCreate,
+
+  /// Edited on this device after having been synced.
+  @HiveField(2)
+  pendingUpdate,
+
+  /// Deleted on this device while the backend still has it. Kept as a
+  /// tombstone so the delete can be replayed, and filtered out of every read.
+  @HiveField(3)
+  pendingDelete;
+
+  /// Owes the backend a write. Hydrate must not clobber these.
+  bool get isPending => this != SyncState.synced;
+
+  /// Nothing on the backend to reconcile against yet.
+  bool get isLocalOnly => this == SyncState.pendingCreate;
+
+  /// A tombstone — present in Hive purely to replay the delete.
+  bool get isDeleted => this == SyncState.pendingDelete;
+
+  /// The state an already-stored entity moves to when edited locally: a
+  /// never-pushed create stays a create, anything else becomes an update.
+  SyncState get afterLocalEdit =>
+      this == SyncState.pendingCreate ? this : SyncState.pendingUpdate;
+}
