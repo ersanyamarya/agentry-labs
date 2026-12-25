@@ -72,7 +72,7 @@ types) of the five covered documents, so an accidental change fails CI.
   off` removes only links that point into your library.
 - `bundles.tsv` at the repo root: one `<bundle><TAB><path>` line per component; lines starting with `#` and blank
   lines are ignored. `<path>` is `skills/<name>`, `agents/<name>.agent.md`, `rules/<name>.md` or
-  `claude-md-files/<name>.md`. The bundles are `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video` and `linkedin`.
+  `claude-md-files/<name>.md`. The bundles are `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video`, `linkedin` and `rust`.
   New bundles can be added; a bundle is not renamed or removed in a minor release. `scripts/check-bundles.mjs` checks
   the file and `agentry catalog` reads it to pick a skill's bundle.
 

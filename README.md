@@ -46,7 +46,7 @@ The catalog is this repo. `agentry catalog add` copies a skill into your library
 
 | | |
 |---|---|
-| `skills/` | Claude Code skills in eight topic bundles: `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video`, `linkedin` |
+| `skills/` | Claude Code skills in nine topic bundles: `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video`, `linkedin`, `rust` |
 | `rules/` | `context7` and `trail`, installed as user-level rules |
 | `claude-md-files/` | A starting template for project guidance |
 | `global/` | The settings, MCP and plugin config that setup merges into Claude, Copilot and OpenCode |

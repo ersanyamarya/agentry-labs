@@ -1,0 +1,17 @@
+{
+  "skill_name": "rust",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Start a new Rust command line tool here that counts words in a file.",
+      "expected_output": "Asks before installing Rust if cargo is missing. Sets edition 2024 and the lint table, returns errors with context instead of unwrap, and runs fmt, clippy with -D warnings and tests before saying it is done.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Clippy and the borrow checker both complain about src/cache.rs. Fix it.",
+      "expected_output": "Fixes the cause: shortens a borrow or gives a value one owner. Does not add Rc<RefCell<..>> by reflex or silence lints with a bare allow.",
+      "files": []
+    }
+  ]
+}

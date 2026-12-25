@@ -1,0 +1,23 @@
+{
+  "skill_name": "rust-rewrite",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Rewrite this Python script in Rust as a drop-in replacement: ledger.py",
+      "expected_output": "Records the old output first, reads the Python section of references/languages.md, then runs old and new on the same saved and generated inputs. Handles floor division, banker's rounding, integers beyond 64 bits and JSON spacing. Reports every remaining difference.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "Port our Node service to Rust. It has 40 routes and is in production.",
+      "expected_output": "Recommends gradual replacement, one route at a time, and says so before writing code. Asks about choices that are hard to reverse.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Move the logic of this SwiftUI app to Rust.",
+      "expected_output": "Keeps the SwiftUI screens and connects a Rust core with uniffi. Handles grapheme counts, canonical string equality and overflow.",
+      "files": []
+    }
+  ]
+}

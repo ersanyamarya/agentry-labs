@@ -80,7 +80,7 @@ Skills are not added by setup. When it finishes, pick bundles with `agentry tui`
 
 ## Bundles
 
-`bundles.tsv` tags each component with one topic bundle: `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video` or `linkedin`. A bundle is a topic, never a scope: pick all projects or this project when you load it (`agentry shelf on <bundle> [--global]`, or the scope in the UI). `node scripts/check-bundles.mjs` checks the file, and CI runs it.
+`bundles.tsv` tags each component with one topic bundle: `general`, `misc`, `web`, `flutter`, `flutter-assets`, `mongodb`, `video`, `linkedin` or `rust`. A bundle is a topic, never a scope: pick all projects or this project when you load it (`agentry shelf on <bundle> [--global]`, or the scope in the UI). `node scripts/check-bundles.mjs` checks the file, and CI runs it.
 
 ## Manual copy
 
@@ -98,4 +98,4 @@ Full walkthrough for a new machine, including Hindsight and the environment vari
 ## Skill library
 
 Every loaded skill puts its name and description in every session, and past the listing budget Claude Code drops
-descriptions, so rarely used skills crowd out the useful ones. Rarely used bundles live in `~/.claude/skill-shelf/<bundle>/` instead (the eight topic bundles, plus local bundles such as `audit`, `design`, `dev-tools`) and are linked in when needed. Every bundle is in your library, so installs never copy them back. Load one with `agentry shelf on <bundle>`; every shelf command is in the [command reference](../cli/docs/commands.md).
+descriptions, so rarely used skills crowd out the useful ones. Rarely used bundles live in `~/.claude/skill-shelf/<bundle>/` instead (the nine topic bundles, plus local bundles such as `audit`, `design`, `dev-tools`) and are linked in when needed. Every bundle is in your library, so installs never copy them back. Load one with `agentry shelf on <bundle>`; every shelf command is in the [command reference](../cli/docs/commands.md).

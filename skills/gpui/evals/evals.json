@@ -1,0 +1,17 @@
+{
+  "skill_name": "gpui",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Turn this React task list into a native desktop app with GPUI: Tasks.tsx",
+      "expected_output": "Reads references/building-an-app.md, uses gpui-kit for the text field and buttons, keeps loading and error states, never saves before a successful load, and tests the real view with simulated typing and clicks.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "My GPUI view does not update when the background task finishes.",
+      "expected_output": "Checks that the change happens inside update with cx.notify() and that the Task is stored or detached rather than dropped.",
+      "files": []
+    }
+  ]
+}

@@ -50,6 +50,14 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | `mongodb-data-modeling` | Design new MongoDB/Mongoose schemas or audit existing ones against document-modeling best practices — embedding vs. referencing, unbounded arrays, compound index field or |
 | `mongoose-schema-docs` | Generate documentation and an entity-relationship diagram from a codebase's Mongoose schemas. |
 
+**`rust`** (Rust projects, and moving existing code to Rust):
+
+| Skill | Description |
+|-------|-------------|
+| `rust` | Set up a Rust project with a tested lint table, the checks to run before calling work done, and the rules no tool enforces. |
+| `rust-rewrite` | Port TypeScript, JavaScript, Python or Swift to Rust, gradually by default, with a table per language of what changes silently, and compare old and new on the same inputs. Partly based on [Fldicoahkiin/rust-rewrite](https://github.com/Fldicoahkiin/rust-rewrite) (MIT). |
+| `gpui` | Build, port and test desktop interfaces with GPUI (Zed's UI framework) and `gpui-kit`, including what React and SwiftUI ideas become. Samples are compiled against `gpui` 0.3.0. |
+
 **`web`** (web UI projects):
 
 | Skill | Description |
