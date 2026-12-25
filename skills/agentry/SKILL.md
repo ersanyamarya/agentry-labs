@@ -50,5 +50,5 @@ The `agentry` CLI reports what a Claude session loads (skills, MCP servers, hook
    - Cross-reference: each skill in `catalog.json` has a `description`; `shelf.json` tells whether it's `on` (linked) or `off`.
    - The model matches the task against the skill descriptions and suggests up to 3 most relevant, showing bundle and token cost.
    - Offer: "These skills might help: 1. `motion-graphics` (~1527 tokens) for video workflows. 2. `shadcn` (~620 tokens) for React components. 3. `production-readiness-audit` (~185 tokens) for production checks. Run `agentry shelf on <skill>` to load one, or `agentry shelf off --all` to start fresh."
-   - **Note:** toggling a skill with the CLI updates Claude's view in the next prompt. Verify by running `agentry status` after turning one on.
+   - **Note:** after running `agentry shelf on <skill>`, Claude Code watches skill folders and picks up changes in the next prompt. Verify by running `agentry status` after turning one on.
 
