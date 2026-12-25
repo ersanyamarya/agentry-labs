@@ -12,18 +12,24 @@ import React from "react";
 import type { Row, SetLock } from "./types.js";
 import { useCursor } from "./use-cursor.js";
 
+// Filter rows by query: substring match of the label or details, any case.
+// Returns rows in their original order, preserving headers and blank lines.
 export const filterRows = (rows: Row[], query: string) => {
   const needle = query.trim().toLowerCase();
-  return needle
-    ? rows.filter(
-        (row) =>
-          !(row.header || row.blank) &&
-          [row.label, ...(row.details ?? [])]
-            .join("\n")
-            .toLowerCase()
-            .includes(needle)
-      )
-    : rows;
+  if (!needle) {
+    return rows;
+  }
+
+  const out: Row[] = [];
+
+  for (const row of rows) {
+    const text = [row.label, ...(row.details ?? [])].join("\n").toLowerCase();
+    if (text.includes(needle)) {
+      out.push(row);
+    }
+  }
+
+  return out;
 };
 
 export interface SortMode {
