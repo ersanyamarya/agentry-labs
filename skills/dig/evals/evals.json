@@ -1,0 +1,28 @@
+{
+  "evals": [
+    {
+      "id": "research-reddit",
+      "prompt": "/dig \"climate change\" --sources reddit",
+      "expected_output": "A research brief with 3-5 top Reddit posts about climate change from the last 30 days, each with title, score, and top comments. Should include source attribution and a summary of main discussion themes.",
+      "files": ["scripts/collect.mjs", "references/sources.md"]
+    },
+    {
+      "id": "research-multi-source",
+      "prompt": "/dig \"AI tools for developers\"",
+      "expected_output": "A research brief covering Reddit, X, YouTube, and Web sources for AI tools for developers. Should have 8-12 total posts/comments across sources, with source attribution for each. Should surface both popular and niche discussions.",
+      "files": ["scripts/collect.mjs", "references/sources.md", "references/storage.md"]
+    },
+    {
+      "id": "library-search",
+      "prompt": "/dig search my library \"MCP servers\"",
+      "expected_output": "Should find and return any previous research briefs about MCP servers from the library. If found, return the topic, date, sources, and a link/reference to the brief. If not found, return a message indicating no previous research on that topic.",
+      "files": ["scripts/collect.mjs", "references/storage.md"]
+    },
+    {
+      "id": "source-priority",
+      "prompt": "/dig \"best VS code extensions\" --sources reddit,x",
+      "expected_output": "Should only research Reddit and X sources, ignoring YouTube and Web. Should have clear source attribution and not include posts from unsourced channels.",
+      "files": ["scripts/collect.mjs", "references/sources.md"]
+    }
+  ]
+}
