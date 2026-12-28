@@ -79,6 +79,8 @@ Use `open: popup.html` or `options.html` for extension pages. A page on the web 
 ## Read the extension first
 
 - Screens come from `manifest.json` (`options_ui`, `action.default_popup`, `side_panel`). Do not assume `popup.html` exists.
+- **Show the page the extension works on.** Extension pages alone do not say what it is for. For a content script, add a screen of the routed page with the extension's button or mark on it, before anything is opened, and start each journey there. A dialog that covers the page does not replace that screen.
+- `popup.html` and a side panel open as pages of their own: the tool cannot draw them over a website. Tell the user, and show the page they act on as its own screen beside them.
 - A route must match the manifest's `content_scripts.matches`, or nothing is injected.
 - A fixture must have the elements the content script looks for. Find its selectors in the source (`querySelector`) and copy their shape, not the site's look.
 - Find the real storage keys by searching for `chrome.storage` before writing the seed. The keys below are examples.
