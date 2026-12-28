@@ -25,7 +25,7 @@ Remember, before writing any code:
 ├── skills/              # Claude Code skills (self-contained, invoked as /<skill-name>)
 │   ├── agentry/                # Answer setup questions from agentry status/doctor/scan JSON
 │   ├── android-signing-backup/ # Create, test, back up and restore the release signing key of a native Android or Flutter app (installs assets/signing.sh in the project)
-│   ├── app-capture-setup/          # Set up repeatable screenshots and user-journey videos from one capture.yaml, on made-up demo data, using stack-capture (Flutter, Rust GPUI, web apps and browser extensions ready made; captures the running app only)
+│   ├── app-capture-setup/          # Set up repeatable screenshots and user-journey videos from one capture.yaml, on made-up demo data, using stack-capture (Flutter, Rust GPUI, web apps, browser extensions and terminal apps ready made; captures the running app only)
 │   ├── compliance-audit/       # Audit an app against the live SaveMySlop compliance checklist (checklist.mjs fetches and filters, detect.mjs suggests applicable checks, model judges; changes no code)
 │   ├── gpui/                   # Build, port and test GPUI desktop UI (Zed's framework) with gpui-kit; samples compiled against gpui 0.3.0
 │   ├── humanize-and-unslop/    # Edit/detect AI-slop patterns in writing (scan.mjs + judgment)

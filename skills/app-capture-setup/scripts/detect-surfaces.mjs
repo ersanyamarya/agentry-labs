@@ -199,6 +199,19 @@ for (const { dir, files } of folders) {
 		}
 	}
 
+	if (files.has("go.mod")) {
+		const text = read(join(dir, "go.mod"));
+		const kit = ["bubbletea", "tview"].find((n) => new RegExp(`(charmbracelet|rivo)\\S*/${n}\\b`).test(text));
+		if (kit && (existsSync(join(dir, "main.go")) || existsSync(join(dir, "cmd"))))
+			add(dir, { evidence: [`go.mod requires ${kit}`, "has a main program"], kind: "tui", name: text.match(/^module\s+(\S+)/m)?.[1].split("/").pop(), stack: "go-tui" });
+	}
+
+	if (files.has("pyproject.toml")) {
+		const text = read(join(dir, "pyproject.toml"));
+		if (/["']textual\b|^textual\s*=/m.test(text) && /^\[(project|tool\.poetry)\.scripts\]/m.test(text))
+			add(dir, { evidence: ["pyproject.toml depends on textual", "declares a script"], kind: "tui", name: text.match(/^name\s*=\s*"([^"]+)"/m)?.[1], stack: "python-tui" });
+	}
+
 	if (files.has("package.json")) {
 		const pkg = json(join(dir, "package.json")) ?? {};
 		const runtime = new Set(Object.keys(pkg.dependencies ?? {}));
@@ -284,7 +297,7 @@ for (const { dir, files } of folders) {
 }
 
 // What capture can do with each stack today.
-const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright" };
+const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright", ratatui: "vhs", "node-tui": "vhs", "go-tui": "vhs", "python-tui": "vhs" };
 const all = surfaces
 	.map((s) => ({ ...s, driver: DRIVERS[s.stack] ?? null }))
 	.sort((a, b) => Number(Boolean(b.driver)) - Number(Boolean(a.driver)) || a.folder.localeCompare(b.folder));

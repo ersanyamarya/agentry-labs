@@ -1,0 +1,46 @@
+# Screenshots and a short GIF of `agentry tui` on made-up data: stack-capture run --root .
+version: 1
+app: agentry
+driver: vhs
+output: out/capture
+demo:
+  method: storage
+  wipesAppData: false
+devices:
+  term: { kind: terminal, size: [118, 29] }
+screens:
+  - name: skills
+    open: sh capture/tui.sh
+    steps:
+      - waitFor: { text: tokens at session start, timeoutMs: 60000 }
+      - press: enter
+      - press: down
+      - waitFor: { text: "skill in general" }
+  - name: doctor
+    open: sh capture/tui.sh
+    steps:
+      - waitFor: { text: tokens at session start, timeoutMs: 60000 }
+      - press: tab
+      - press: down
+      - press: down
+      - press: down
+      - press: down
+      - press: down
+      - press: down
+      - waitFor: { text: missing-hook-file }
+journeys:
+  - name: browse
+    steps:
+      - open: sh capture/tui.sh
+      - waitFor: { text: tokens at session start, timeoutMs: 60000 }
+      - wait: 1500
+      - press: enter
+      - wait: 800
+      - press: down
+      - wait: 800
+      - press: down
+      - wait: 1500
+    outputs:
+      - { profile: readme-gif, device: term, theme: dark }
+profiles:
+  readme-gif: { extends: gif, width: 1200 }

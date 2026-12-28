@@ -61,10 +61,27 @@ test("web apps, TUIs, extensions and static sites are found; libraries and templ
 		"site/index.html": "<html></html>",
 		"tools/gen/templates/app/package.json": { dependencies: { next: "1" }, name: "tpl" },
 	});
-	assert.deepEqual(summary(surfaces), ["web:apps/web", "browser-extension:ext", "node-tui:cli", "static-site:site"]);
+	assert.deepEqual(summary(surfaces), ["web:apps/web", "node-tui:cli", "browser-extension:ext", "static-site:site"]);
 	assert.deepEqual(
 		surfaces.map((s) => s.driver),
-		["playwright", "playwright", null, null],
+		["playwright", "vhs", "playwright", null],
+	);
+});
+
+test("Rust, Go and Python terminal apps use the vhs driver; libraries do not count", () => {
+	const surfaces = detect({
+		"go/go.mod": "module example.com/notes\n\nrequire github.com/charmbracelet/bubbletea v1.0.0\n",
+		"go/main.go": "package main",
+		"golib/go.mod": "module example.com/kit\n\nrequire github.com/rivo/tview v0.1.0\n",
+		"py/pyproject.toml": '[project]\nname = "notes"\ndependencies = ["textual>=1"]\n\n[project.scripts]\nnotes = "notes:main"\n',
+		"pylib/pyproject.toml": '[project]\nname = "kit"\ndependencies = ["textual"]\n',
+		"rs/Cargo.toml": '[package]\nname = "rs"\n\n[dependencies]\nratatui = "1"\n',
+		"rs/src/main.rs": "fn main() {}",
+	});
+	assert.deepEqual(summary(surfaces), ["go-tui:go", "python-tui:py", "ratatui:rs"]);
+	assert.deepEqual(
+		surfaces.map((s) => s.driver),
+		["vhs", "vhs", "vhs"],
 	);
 });
 

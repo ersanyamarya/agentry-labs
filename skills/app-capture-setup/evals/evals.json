@@ -20,6 +20,12 @@
 			"files": []
 		},
 		{
+			"id": "terminal-app-first-setup",
+			"prompt": "Make screenshots and a GIF of my terminal app for the README, with fake data.",
+			"expected_output": "Reads references/stack-tui.md. Asks before installing VHS and before choosing the data method, story, screens and video. Writes a launch script with set -e that builds made-up data under the job's HOME, and a capture.yaml with a terminal device, waitFor steps only their own screen can satisfy, and a wider gif profile. Runs check and run, and looks at every picture and at GIF frames for colour and real-machine names. Commits nothing.",
+			"files": []
+		},
+		{
 			"id": "add-video-format",
 			"prompt": "Add an App Store preview video to the capture we already set up.",
 			"expected_output": "Takes the short path: adds an output with profile app-store-iphone to a journey, runs check and run --only, without repeating the setup questions.",

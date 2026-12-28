@@ -6,7 +6,7 @@ Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/
 
 **New skill**
 
-- New `app-capture-setup` skill sets up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). It is in the `misc` bundle. Flutter, Rust GPUI, web apps and browser extensions are ready made; other stacks need their own harness.
+- New `app-capture-setup` skill sets up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). It is in the `misc` bundle. Flutter, Rust GPUI, web apps, browser extensions and terminal apps are ready made; other stacks need their own harness.
 
 **Deprecated**
 

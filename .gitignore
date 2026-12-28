@@ -16,3 +16,6 @@ cli/packages/web/src/assets/logo.svg
 
 # Working files of the impeccable design skill; the surface briefs and design.json are kept
 .impeccable
+
+# Output of stack-capture (capture.yaml)
+out/capture/
