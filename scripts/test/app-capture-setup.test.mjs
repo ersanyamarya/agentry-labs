@@ -131,6 +131,12 @@ test("native Swift and Android apps are found", () => {
 	assert.equal(surfaces[1].driver, "harness");
 });
 
+test("a VS Code extension uses the vscode driver", () => {
+	const surfaces = detect({ "package.json": { engines: { vscode: "^1.100.0" }, name: "ext" } });
+	assert.deepEqual(summary(surfaces), ["vscode-extension:."]);
+	assert.equal(surfaces[0].driver, "vscode");
+});
+
 test("native iOS and React Native apps use the maestro driver, XcodeGen projects included", () => {
 	const surfaces = detect({
 		"gen/project.yml": "name: Packing\ntargets:\n  Packing:\n    type: application\n    platform: iOS\n",

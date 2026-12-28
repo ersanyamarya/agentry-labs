@@ -300,7 +300,7 @@ for (const { dir, files } of folders) {
 }
 
 // What capture can do with each stack today.
-const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright", ratatui: "vhs", "node-tui": "vhs", "go-tui": "vhs", "python-tui": "vhs", "react-native": "maestro", "swift-ios": "maestro", android: "maestro", "swift-macos": "harness" };
+const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright", ratatui: "vhs", "node-tui": "vhs", "go-tui": "vhs", "python-tui": "vhs", "react-native": "maestro", "swift-ios": "maestro", android: "maestro", "swift-macos": "harness", "vscode-extension": "vscode" };
 const all = surfaces
 	.map((s) => ({ ...s, driver: DRIVERS[s.stack] ?? null }))
 	.sort((a, b) => Number(Boolean(b.driver)) - Number(Boolean(a.driver)) || a.folder.localeCompare(b.folder));
