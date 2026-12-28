@@ -32,6 +32,12 @@
 			"files": []
 		},
 		{
+			"id": "android-tv-first-setup",
+			"prompt": "Take screenshots and a short video of my Android TV launcher with fake data.",
+			"expected_output": "Reads references/stack-android.md. Asks before installing anything or starting an emulator, and before choosing the data method, story, screens and video. Adds a demo build type with BuildConfig.DEMO and its own .demo app ID, fakes outside services, and writes a capture.yaml with driver maestro on android-emulator, driven by press keys with a waitFor after them. Tries the focus order on the emulator, runs check and run, looks at every picture and video frames. Commits nothing.",
+			"files": []
+		},
+		{
 			"id": "add-video-format",
 			"prompt": "Add an App Store preview video to the capture we already set up.",
 			"expected_output": "Takes the short path: adds an output with profile app-store-iphone to a journey, runs check and run --only, without repeating the setup questions.",

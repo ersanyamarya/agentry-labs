@@ -1,7 +1,7 @@
 ---
 name: app-capture-setup
 author: Sanyam Arya
-description: Set up repeatable screenshots and user-journey videos of an app from one capture.yaml, on made-up demo data, using stack-capture (@gentlemans-stack/capture). Finds the project's apps and stacks, agrees the demo data, screens and videos with the user, writes the demo code and harness, and runs the first capture. Use when the user asks to "set up screenshots for this app", "record a demo video of my app", "set up capture.yaml", "add an App Store preview video", "add a screen or journey to the capture", or "screenshot my app with fake data". Flutter, Rust GPUI, web apps, browser extensions, terminal apps and native iOS apps are ready made; other stacks need their own harness. Captures the running app only; composing social cards, banners or store artwork is image-artifact-setup.
+description: Set up repeatable screenshots and user-journey videos of an app from one capture.yaml, on made-up demo data, using stack-capture (@gentlemans-stack/capture). Finds the project's apps and stacks, agrees the demo data, screens and videos with the user, writes the demo code and harness, and runs the first capture. Use when the user asks to "set up screenshots for this app", "record a demo video of my app", "set up capture.yaml", "add an App Store preview video", "add a screen or journey to the capture", or "screenshot my app with fake data". Flutter, Rust GPUI, web apps, browser extensions, terminal apps and native iOS and Android apps are ready made; other stacks need their own harness. Captures the running app only; composing social cards, banners or store artwork is image-artifact-setup.
 argument-hint: "[app-folder]"
 ---
 
@@ -25,7 +25,7 @@ When the app already has a `capture.yaml`:
    - a local checkout of gentlemans-stack, if the user has one: `node <checkout>/tools/capture/src/cli.ts`
    - the published package: `npm view @gentlemans-stack/capture version`, then run it at that pinned version with `npx -y -p @gentlemans-stack/capture@<version> stack-capture`
 
-   With none, stop and say so. Needs Node, and `ffmpeg` and `ffprobe` for videos. Web apps and extensions also need Chromium, terminal apps need VHS, and native iOS apps need Maestro (see the stack reference).
+   With none, stop and say so. Needs Node, and `ffmpeg` and `ffprobe` for videos. Web apps and extensions also need Chromium, terminal apps need VHS, and native iOS and Android apps need Maestro (see the stack reference).
 
 2. **Find the apps.** Execute `node ${CLAUDE_SKILL_DIR}/scripts/detect-surfaces.mjs <project-root>`. It reads manifests only, so confirm data signs in the code and ignore archived or internal apps. **Ask** which apps matter.
    - `driver: flutter`: read `references/stack-flutter.md`.
@@ -33,6 +33,7 @@ When the app already has a `capture.yaml`:
    - `driver: "playwright"` with stack `web` or `browser-extension`: read `references/stack-web.md`. A `static-site` or no surface, where a script in `package.json` serves a page a browser can open, is a web app too.
    - `driver: "vhs"`: read `references/stack-tui.md`. A command-line program with a full-screen view that the script did not list (a `tui` subcommand, for one) is a terminal app too.
    - `driver: "maestro"` with stack `swift-ios` or `react-native`: read `references/stack-ios.md`.
+   - `driver: "maestro"` with stack `android`: read `references/stack-android.md`.
    - Nothing listed: the script reads manifests only, so a single script file is missed. Read the README, classify the app by hand and use the matching reference.
    - `driver: null`: there is no ready harness. Say so plainly. Offer the `harness` driver: the project writes a program that speaks the protocol (the package's `examples/harness` is the smallest one; section 6 of the spec at github.com/ersanyamarya/gentlemans-stack, `tools/capture/SPEC.md`, defines it). **Ask** whether that work is wanted before starting.
 
@@ -57,4 +58,4 @@ When the app already has a `capture.yaml`:
 
 ## Failures
 
-Read the message before changing code: it names the file key, target or command. A target that is not found means its name in the app or a missing wait, never a reason to remove the step. A failed run keeps its pictures in `<output>/rejected/`.
+Read the message before changing code: it names the file key, target or command. A target that is not found means its name in the app or a missing wait, never a reason to remove the step. A run whose checks fail keeps its pictures in `<output>/rejected/`; a run that stops at a step writes none.

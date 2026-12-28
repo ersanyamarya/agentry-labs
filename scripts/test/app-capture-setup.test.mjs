@@ -127,6 +127,7 @@ test("native Swift and Android apps are found", () => {
 		"mac/Tool.xcodeproj/project.pbxproj": "SDKROOT = macosx;",
 	});
 	assert.deepEqual(summary(surfaces), ["android:droid/app", "swift-macos:mac"]);
+	assert.equal(surfaces[0].driver, "maestro");
 });
 
 test("native iOS and React Native apps use the maestro driver, XcodeGen projects included", () => {

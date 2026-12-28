@@ -296,11 +296,11 @@ for (const { dir, files } of folders) {
 
 	const gradle = ["build.gradle", "build.gradle.kts"].find((f) => files.has(f));
 	if (gradle && /com\.android\.application|android\.application\)/.test(read(join(dir, gradle))) && !/^\s*.*apply false/m.test(read(join(dir, gradle))))
-		add(dir, { evidence: [`${gradle} applies the Android application plugin`], kind: "app", permissions: permissionsIn(join(dir, "..")), stack: "android" });
+		add(dir, { evidence: [`${gradle} applies the Android application plugin`, ...(/leanback/.test(read(join(dir, "src/main/AndroidManifest.xml"))) ? ["leanback in the manifest: a TV app"] : [])], kind: "app", permissions: permissionsIn(join(dir, "..")), stack: "android" });
 }
 
 // What capture can do with each stack today.
-const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright", ratatui: "vhs", "node-tui": "vhs", "go-tui": "vhs", "python-tui": "vhs", "react-native": "maestro", "swift-ios": "maestro" };
+const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright", ratatui: "vhs", "node-tui": "vhs", "go-tui": "vhs", "python-tui": "vhs", "react-native": "maestro", "swift-ios": "maestro", android: "maestro" };
 const all = surfaces
 	.map((s) => ({ ...s, driver: DRIVERS[s.stack] ?? null }))
 	.sort((a, b) => Number(Boolean(b.driver)) - Number(Boolean(a.driver)) || a.folder.localeCompare(b.folder));
