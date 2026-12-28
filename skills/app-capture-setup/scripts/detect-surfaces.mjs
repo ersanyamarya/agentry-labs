@@ -216,7 +216,8 @@ for (const { dir, files } of folders) {
 			// A package that only exports components is a library; a TUI is something you start.
 			found = pkg.bin || scripts.length ? { kind: "tui", stack: "node-tui", why: runtime.has("ink") ? "ink" : "blessed" } : null;
 		else {
-			const web = has("next", "@tanstack/react-start", "astro", "nuxt", "gatsby", "@sveltejs/kit", "@remix-run/react", "vite", "react-scripts", "@angular/core", "wxt", "plasmo");
+			const extensionKit = has("wxt", "plasmo", "@crxjs/vite-plugin", "vite-plugin-web-extension");
+			const web = has("next", "@tanstack/react-start", "astro", "nuxt", "gatsby", "@sveltejs/kit", "@remix-run/react", "vite", "react-scripts", "@angular/core", ...extensionKit);
 			// A bundler alone also builds libraries: a page needs an HTML entry, a framework config or a way to serve it.
 			const builds = config.map((f) => read(join(dir, f))).join("\n");
 			const served =
@@ -225,7 +226,7 @@ for (const { dir, files } of folders) {
 				has("next", "gatsby", "react-scripts").length > 0 ||
 				(/tanstackStart|sveltekit\(|reactRouter\(|plugin-react|react\(\)/.test(builds) && !/\blib\s*:/.test(builds));
 			if (web.length && served)
-				found = has("wxt", "plasmo").length
+				found = extensionKit.length
 					? { kind: "extension", stack: "browser-extension", why: web.join(", ") }
 					: { kind: "web", stack: "web", why: web.join(", ") };
 		}
@@ -242,15 +243,20 @@ for (const { dir, files } of folders) {
 		}
 	}
 
-	if (files.has("manifest.json") && json(join(dir, "manifest.json"))?.manifest_version) {
-		const manifest = json(join(dir, "manifest.json"));
-		add(dir, {
-			evidence: [`manifest.json, manifest_version ${manifest.manifest_version}`],
-			kind: "extension",
-			name: manifest.name,
-			permissions: (manifest.permissions ?? []).filter((p) => typeof p === "string"),
-			stack: "browser-extension",
-		});
+	const manifest = files.has("manifest.json") ? json(join(dir, "manifest.json")) : null;
+	if (manifest?.manifest_version) {
+		// A manifest in public/ belongs to the project above it. Its built dist/ folder is the one to load.
+		const owner = basename(dir) === "public" ? resolve(dir, "..") : dir;
+		const evidence = [
+			`manifest.json, manifest_version ${manifest.manifest_version}`,
+			existsSync(join(owner, "dist", "manifest.json")) ? "dist/manifest.json: built, the folder to load" : "dist/ not built yet: build it before capture",
+		];
+		const permissions = (manifest.permissions ?? []).filter((p) => typeof p === "string");
+		const project = surfaces.find((s) => s.folder === (relative(root, owner) || ".") && s.kind === "web");
+		if (project) {
+			Object.assign(project, { evidence: [...evidence, ...project.evidence], kind: "extension", stack: "browser-extension" });
+			if (permissions.length > 0) project.data.permissions = permissions.slice(0, 8);
+		} else add(owner, { evidence, kind: "extension", name: manifest.name, permissions, stack: "browser-extension" });
 	} else if (files.has("index.html") && !files.has("package.json") && !surfaces.some((s) => join(root, s.folder) === resolve(dir, ".."))) {
 		if (["", "site", "website", "docs", "public", "web", "landing"].includes(dir === root ? "" : basename(dir)))
 			add(dir, { evidence: ["index.html without a package.json"], kind: "web", stack: "static-site" });
@@ -278,7 +284,7 @@ for (const { dir, files } of folders) {
 }
 
 // What capture can do with each stack today.
-const DRIVERS = { flutter: "flutter", gpui: "harness" };
+const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright" };
 const all = surfaces
 	.map((s) => ({ ...s, driver: DRIVERS[s.stack] ?? null }))
 	.sort((a, b) => Number(Boolean(b.driver)) - Number(Boolean(a.driver)) || a.folder.localeCompare(b.folder));

@@ -1,7 +1,7 @@
 ---
 name: app-capture-setup
 author: Sanyam Arya
-description: Set up repeatable screenshots and user-journey videos of an app from one capture.yaml, on made-up demo data, using stack-capture (@gentlemans-stack/capture). Finds the project's apps and stacks, agrees the demo data, screens and videos with the user, writes the demo code and harness, and runs the first capture. Use when the user asks to "set up screenshots for this app", "record a demo video of my app", "set up capture.yaml", "add an App Store preview video", "add a screen or journey to the capture", or "screenshot my app with fake data". Flutter and Rust GPUI are ready made; other stacks need their own harness. Captures the running app only; composing social cards, banners or store artwork is image-artifact-setup.
+description: Set up repeatable screenshots and user-journey videos of an app from one capture.yaml, on made-up demo data, using stack-capture (@gentlemans-stack/capture). Finds the project's apps and stacks, agrees the demo data, screens and videos with the user, writes the demo code and harness, and runs the first capture. Use when the user asks to "set up screenshots for this app", "record a demo video of my app", "set up capture.yaml", "add an App Store preview video", "add a screen or journey to the capture", or "screenshot my app with fake data". Flutter, Rust GPUI, web apps and browser extensions are ready made; other stacks need their own harness. Captures the running app only; composing social cards, banners or store artwork is image-artifact-setup.
 argument-hint: "[app-folder]"
 ---
 
@@ -25,11 +25,12 @@ When the app already has a `capture.yaml`:
    - a local checkout of gentlemans-stack, if the user has one: `node <checkout>/tools/capture/src/cli.ts`
    - the published package: `npm view @gentlemans-stack/capture version`, then run it at that pinned version with `npx -y -p @gentlemans-stack/capture@<version> stack-capture`
 
-   With none, stop and say so. Needs Node, and `ffmpeg` and `ffprobe` for videos.
+   With none, stop and say so. Needs Node, and `ffmpeg` and `ffprobe` for videos. Web apps and extensions also need Chromium (see the stack reference).
 
 2. **Find the apps.** Execute `node ${CLAUDE_SKILL_DIR}/scripts/detect-surfaces.mjs <project-root>`. It reads manifests only, so confirm data signs in the code and ignore archived or internal apps. **Ask** which apps matter.
    - `driver: flutter`: read `references/stack-flutter.md`.
    - `driver: "harness"` with stack `gpui`: read `references/stack-gpui.md`.
+   - `driver: "playwright"` with stack `web` or `browser-extension`: read `references/stack-web.md`. A `static-site` or no surface, where a script in `package.json` serves a page a browser can open, is a web app too.
    - `driver: null`: there is no ready harness. Say so plainly. Offer the `harness` driver: the project writes a program that speaks the protocol (the package's `examples/harness` is the smallest one; section 6 of the spec at github.com/ersanyamarya/gentlemans-stack, `tools/capture/SPEC.md`, defines it). **Ask** whether that work is wanted before starting.
 
 3. **Demo data method.** Read `references/demo-data.md`. **Ask**: recommend `storage`, `backend` or `fakes`, give the reason, and name anything that will be cleared.
@@ -40,7 +41,7 @@ When the app already has a `capture.yaml`:
 
 6. **Videos.** **Ask** where they will be used (App Store, website, README, elsewhere) and propose a journey for each as numbered steps. No video is a valid answer.
 
-7. **Write it.** Put `capture.yaml` in the app's folder, then the demo code, then the harness (each stack reference has a `capture.yaml` to start from) copied from the package's `harnesses/` folder (in the checkout: `tools/capture/harnesses/`; from npm, install the package into a `mktemp` folder and copy from there). Add the output folder (default `dist/<app>`) to `.gitignore`. Change nothing a normal build would show.
+7. **Write it.** Put `capture.yaml` in the app's folder, then the demo code, then the harness (each stack reference has a `capture.yaml` to start from) copied from the package's `harnesses/` folder (in the checkout: `tools/capture/harnesses/`; from npm, install the package into a `mktemp` folder and copy from there). `driver: playwright` has no harness to copy: skip that part. Add the output folder (default `dist/<app>`) to `.gitignore`. Change nothing a normal build would show.
 
 8. **Check.** Run `stack-capture check --root <project-root>`, fix every problem, and run the project's own analyzer or compiler on the new code. **Ask** the user to boot simulators or grant permissions; never boot one.
 

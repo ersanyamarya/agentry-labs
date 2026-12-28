@@ -61,8 +61,46 @@ test("web apps, TUIs, extensions and static sites are found; libraries and templ
 		"site/index.html": "<html></html>",
 		"tools/gen/templates/app/package.json": { dependencies: { next: "1" }, name: "tpl" },
 	});
-	assert.deepEqual(summary(surfaces), ["web:apps/web", "node-tui:cli", "browser-extension:ext", "static-site:site"]);
-	assert.ok(surfaces.every((s) => s.driver === null));
+	assert.deepEqual(summary(surfaces), ["web:apps/web", "browser-extension:ext", "node-tui:cli", "static-site:site"]);
+	assert.deepEqual(
+		surfaces.map((s) => s.driver),
+		["playwright", "playwright", null, null],
+	);
+});
+
+test("a Vite project with public/manifest.json is one extension, and its built folder is named", () => {
+	const surfaces = detect({
+		"apps/ext/package.json": { devDependencies: { vite: "5" }, name: "ext", scripts: { build: "vite build", dev: "vite" } },
+		"apps/ext/vite.config.ts": "export default {}",
+		"apps/ext/public/manifest.json": { manifest_version: 3, name: "Ext", permissions: ["storage", "activeTab"] },
+		"apps/ext/dist/manifest.json": { manifest_version: 3, name: "Ext" },
+		"apps/ext2/package.json": { devDependencies: { vite: "5" }, name: "ext2", scripts: { dev: "vite" } },
+		"apps/ext2/vite.config.ts": "export default {}",
+		"apps/ext2/public/manifest.json": { manifest_version: 3, name: "Ext2" },
+		"apps/pwa/package.json": { devDependencies: { vite: "5" }, name: "pwa", scripts: { dev: "vite" } },
+		"apps/pwa/vite.config.ts": "export default {}",
+		"apps/pwa/public/manifest.json": { name: "PWA", start_url: "/" },
+	});
+	assert.deepEqual(summary(surfaces), ["browser-extension:apps/ext", "browser-extension:apps/ext2", "web:apps/pwa"]);
+	assert.equal(surfaces[0].driver, "playwright");
+	assert.deepEqual(surfaces[0].data, { permissions: ["storage", "activeTab"] });
+	assert.ok(surfaces[0].evidence.includes("dist/manifest.json: built, the folder to load"));
+	assert.ok(surfaces[1].evidence.includes("dist/ not built yet: build it before capture"));
+});
+
+test("a plain extension with public/manifest.json is named by its project folder", () => {
+	const surfaces = detect({ "plain/public/manifest.json": { manifest_version: 2, name: "Plain", permissions: ["storage"] } });
+	assert.deepEqual(summary(surfaces), ["browser-extension:plain"]);
+	assert.deepEqual(surfaces[0].data, { permissions: ["storage"] });
+});
+
+test("a crxjs extension is found from its package, with no manifest.json on disk", () => {
+	const surfaces = detect({
+		"apps/crx/package.json": { devDependencies: { "@crxjs/vite-plugin": "2", vite: "5" }, name: "crx", scripts: { dev: "vite" } },
+		"apps/crx/vite.config.ts": "export default {}",
+	});
+	assert.deepEqual(summary(surfaces), ["browser-extension:apps/crx"]);
+	assert.equal(surfaces[0].driver, "playwright");
 });
 
 test("native Swift and Android apps are found", () => {

@@ -14,6 +14,12 @@
 			"files": []
 		},
 		{
+			"id": "web-extension-first-setup",
+			"prompt": "Make screenshots of my browser extension's popup and options page, with fake data, and a short video of adding a note.",
+			"expected_output": "Runs detect-surfaces.mjs and finds a browser-extension surface with driver playwright (or a web surface for a web app). Reads references/stack-web.md. Asks before choosing the data method, story, screens and video. Builds the extension first, so the playwright.extension folder has a manifest.json. Writes capture.yaml and a seed script that clears chrome.storage and sets made-up notes, points any provider address at localhost, and skips the harness copy. Asks before installing Chromium. Runs check and run, and looks at every picture and video. Commits nothing.",
+			"files": []
+		},
+		{
 			"id": "add-video-format",
 			"prompt": "Add an App Store preview video to the capture we already set up.",
 			"expected_output": "Takes the short path: adds an output with profile app-store-iphone to a journey, runs check and run --only, without repeating the setup questions.",
