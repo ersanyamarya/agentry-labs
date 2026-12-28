@@ -128,6 +128,7 @@ test("native Swift and Android apps are found", () => {
 	});
 	assert.deepEqual(summary(surfaces), ["android:droid/app", "swift-macos:mac"]);
 	assert.equal(surfaces[0].driver, "maestro");
+	assert.equal(surfaces[1].driver, "harness");
 });
 
 test("native iOS and React Native apps use the maestro driver, XcodeGen projects included", () => {
