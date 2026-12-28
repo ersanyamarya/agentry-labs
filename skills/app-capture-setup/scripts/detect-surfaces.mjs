@@ -275,17 +275,20 @@ for (const { dir, files } of folders) {
 			add(dir, { evidence: ["index.html without a package.json"], kind: "web", stack: "static-site" });
 	}
 
+	// An XcodeGen project may not have its .xcodeproj in the repository.
 	const xcode = [...files].filter((f) => f.endsWith(".xcodeproj"));
+	const xcodegen = !xcode.length && files.has("project.yml") ? read(join(dir, "project.yml")) : "";
 	const swiftPackage = files.has("Package.swift") && /executableTarget/.test(read(join(dir, "Package.swift")));
-	if (xcode.length || swiftPackage) {
-		const project = xcode.map((f) => read(join(dir, f, "project.pbxproj"))).join("\n") + read(join(dir, "Package.swift"));
-		const ios = /SDKROOT = iphoneos|IPHONEOS_DEPLOYMENT_TARGET|\.iOS\(/.test(project);
-		const mac = /SDKROOT = macosx|MACOSX_DEPLOYMENT_TARGET|\.macOS\(/.test(project);
+	const generated = /^targets:/m.test(xcodegen) && /type:\s*application\b/.test(xcodegen);
+	if (xcode.length || swiftPackage || generated) {
+		const project = xcode.map((f) => read(join(dir, f, "project.pbxproj"))).join("\n") + read(join(dir, "Package.swift")) + xcodegen;
+		const ios = /SDKROOT = iphoneos|IPHONEOS_DEPLOYMENT_TARGET|\.iOS\(|platform:\s*iOS\b/.test(project);
+		const mac = /SDKROOT = macosx|MACOSX_DEPLOYMENT_TARGET|\.macOS\(|platform:\s*macOS\b/.test(project);
 		if (ios || mac)
 			add(dir, {
-				evidence: [xcode[0] ?? "Package.swift with an executable target"],
+				evidence: [xcode[0] ?? (generated ? "project.yml (XcodeGen) with an application target" : "Package.swift with an executable target")],
 				kind: "app",
-				name: xcode[0]?.replace(".xcodeproj", ""),
+				name: xcode[0]?.replace(".xcodeproj", "") ?? (generated ? xcodegen.match(/^name:\s*(\S+)/m)?.[1] : undefined),
 				permissions: permissionsIn(dir),
 				stack: ios ? "swift-ios" : "swift-macos",
 			});
@@ -297,7 +300,7 @@ for (const { dir, files } of folders) {
 }
 
 // What capture can do with each stack today.
-const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright", ratatui: "vhs", "node-tui": "vhs", "go-tui": "vhs", "python-tui": "vhs" };
+const DRIVERS = { flutter: "flutter", gpui: "harness", web: "playwright", "browser-extension": "playwright", ratatui: "vhs", "node-tui": "vhs", "go-tui": "vhs", "python-tui": "vhs", "react-native": "maestro", "swift-ios": "maestro" };
 const all = surfaces
 	.map((s) => ({ ...s, driver: DRIVERS[s.stack] ?? null }))
 	.sort((a, b) => Number(Boolean(b.driver)) - Number(Boolean(a.driver)) || a.folder.localeCompare(b.folder));

@@ -129,6 +129,21 @@ test("native Swift and Android apps are found", () => {
 	assert.deepEqual(summary(surfaces), ["android:droid/app", "swift-macos:mac"]);
 });
 
+test("native iOS and React Native apps use the maestro driver, XcodeGen projects included", () => {
+	const surfaces = detect({
+		"gen/project.yml": "name: Packing\ntargets:\n  Packing:\n    type: application\n    platform: iOS\n",
+		"lib/project.yml": "name: Kit\ntargets:\n  Kit:\n    type: framework\n    platform: iOS\n",
+		"native/Tool.xcodeproj/project.pbxproj": "IPHONEOS_DEPLOYMENT_TARGET = 17.0;",
+		"rn/app.json": {},
+		"rn/package.json": { dependencies: { "react-native": "1" }, name: "rn" },
+	});
+	assert.deepEqual(summary(surfaces), ["swift-ios:gen", "swift-ios:native", "react-native:rn"]);
+	assert.deepEqual(
+		surfaces.map((s) => s.driver),
+		["maestro", "maestro", "maestro"],
+	);
+});
+
 test("a folder that does not exist is a usage error", () => {
 	assert.throws(() => execFileSync(process.execPath, [script, "/nonexistent"], { stdio: "pipe" }), { status: 2 });
 });

@@ -26,6 +26,12 @@
 			"files": []
 		},
 		{
+			"id": "native-ios-first-setup",
+			"prompt": "Set up App Store screenshots and a preview video for my SwiftUI app with fake data.",
+			"expected_output": "Reads references/stack-ios.md. Asks before installing Maestro (from the maker's tap) and before choosing the data method, story, screens and video. Adds a Demo configuration with DEMO and its own .demo app ID, fakes outside services behind #if DEMO, and writes a capture.yaml with driver maestro whose demo.appId matches the build. Asks the user to boot a simulator. Runs check and run, looks at every picture and video frames. Commits nothing.",
+			"files": []
+		},
+		{
 			"id": "add-video-format",
 			"prompt": "Add an App Store preview video to the capture we already set up.",
 			"expected_output": "Takes the short path: adds an output with profile app-store-iphone to a journey, runs check and run --only, without repeating the setup questions.",
