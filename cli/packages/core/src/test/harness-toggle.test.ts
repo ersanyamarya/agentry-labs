@@ -177,10 +177,17 @@ describe("harness on and off", () => {
   test("--all turns on the installed ones only", async () => {
     dir(".codex");
     dir("Applications", "Warp.app");
-    await turn(true, [], { all: true });
-    assert.deepEqual(readChoices(paths).on, ["warp"]);
-    await turn(false, [], { all: true });
-    assert.deepEqual(readChoices(paths).on, []);
+    // Detection reads PATH: keep this machine's own tools (gemini, agy, ...) out.
+    const { PATH } = process.env;
+    process.env.PATH = "/usr/bin:/bin";
+    try {
+      await turn(true, [], { all: true });
+      assert.deepEqual(readChoices(paths).on, ["warp"]);
+      await turn(false, [], { all: true });
+      assert.deepEqual(readChoices(paths).on, []);
+    } finally {
+      process.env.PATH = PATH;
+    }
   });
 });
 
