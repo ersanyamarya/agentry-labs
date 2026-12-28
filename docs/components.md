@@ -58,6 +58,12 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | `rust-rewrite` | Port TypeScript, JavaScript, Python or Swift to Rust, gradually by default, with a table per language of what changes silently, and compare old and new on the same inputs. Partly based on [Fldicoahkiin/rust-rewrite](https://github.com/Fldicoahkiin/rust-rewrite) (MIT). |
 | `gpui` | Build, port and test desktop interfaces with GPUI (Zed's UI framework) and `gpui-kit`, including what React and SwiftUI ideas become. Samples are compiled against `gpui` 0.3.0. |
 
+**`swift`** (Swift and macOS projects):
+
+| Skill | Description |
+|-------|-------------|
+| `swift` | Set up a Swift or macOS project with a root Package.swift of layer and feature targets, a thin app target, injectable I/O seams and Swift Testing. |
+
 **`web`** (web UI projects):
 
 | Skill | Description |

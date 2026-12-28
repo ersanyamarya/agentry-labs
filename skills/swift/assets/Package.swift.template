@@ -1,0 +1,38 @@
+// swift-tools-version: 6.0
+// Copy to the repository root as Package.swift and rename MyApp to the project name.
+import PackageDescription
+
+let package = Package(
+    name: "MyApp",
+    platforms: [.macOS(.v14)],
+    products: [
+        .library(name: "Domain", targets: ["Domain"]),
+        .library(name: "Application", targets: ["Application"]),
+        .library(name: "Infrastructure", targets: ["Infrastructure"]),
+        .library(name: "DesignSystem", targets: ["DesignSystem"]),
+        .library(name: "FeatureHome", targets: ["FeatureHome"]),
+        .executable(name: "App", targets: ["App"]),
+    ],
+    targets: [
+        // Pure Swift: entities, use cases, protocols. No UI framework.
+        .target(name: "Domain"),
+        .target(name: "Application", dependencies: ["Domain"]),
+        // Adapters: Core Data, SwiftData, URLSession, files.
+        .target(name: "Infrastructure", dependencies: ["Domain", "Application"]),
+        // Shared SwiftUI primitives, no domain types.
+        .target(name: "DesignSystem"),
+        // One target per feature; never depends on another feature.
+        .target(name: "FeatureHome", dependencies: ["Application", "DesignSystem"]),
+        // Composition root: @main, concrete services, routing.
+        .executableTarget(
+            name: "App",
+            dependencies: [
+                "Domain", "Application", "Infrastructure", "DesignSystem", "FeatureHome",
+            ]
+        ),
+        .testTarget(name: "DomainTests", dependencies: ["Domain"]),
+        .testTarget(name: "ApplicationTests", dependencies: ["Application", "Domain"]),
+        .testTarget(name: "InfrastructureTests", dependencies: ["Infrastructure"]),
+        .testTarget(name: "FeatureHomeTests", dependencies: ["FeatureHome"]),
+    ]
+)

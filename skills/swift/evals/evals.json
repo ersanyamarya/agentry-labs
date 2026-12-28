@@ -1,0 +1,23 @@
+{
+  "skill_name": "swift",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "Start a new macOS SwiftUI app here for tracking tasks. Set up the project structure so it stays testable.",
+      "expected_output": "Asks before installing Swift if missing. Creates one root Package.swift (tools version 6.0) with Domain, Application, Infrastructure, DesignSystem, FeatureHome and App targets; keeps Domain/Application free of SwiftUI; injects a TaskRepository port and Clock through init; adds Swift Testing targets; runs swift format lint, swift build and swift test before saying it is done.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "This Swift view model calls Date() and UserDefaults directly and has no tests. Make it testable.",
+      "expected_output": "Extracts the ambient calls behind an injected Clock or protocol with a production default, leaves no singletons, and adds Swift Testing tests using an in-memory fake with a fixed clock. Does not mock frameworks they do not own.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "Where should I put a helper that formats task due dates, and can FeatureSettings use it from FeatureHome?",
+      "expected_output": "Moves shared formatting logic into Domain or Application (pure Swift, no UI framework) instead of letting one feature import another. Keeps the feature's public API to one entry point.",
+      "files": []
+    }
+  ]
+}
