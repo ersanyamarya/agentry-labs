@@ -2,6 +2,16 @@
 
 Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/agentry-labs/blob/main/docs/upgrading.md).
 
+## Unreleased
+
+**New skill**
+
+- New `app-capture-setup` skill sets up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). It is in the `misc` bundle. Flutter and Rust GPUI are ready made; other stacks need their own harness.
+
+**Deprecated**
+
+- `flutter-store-assets` runs the old `image-gen-tools` and now triggers only when you name it or the tool. Move to `app-capture-setup` and `brand-assets`.
+
 ## 1.5.0 (2026-12-23)
 
 **Other coding agents**

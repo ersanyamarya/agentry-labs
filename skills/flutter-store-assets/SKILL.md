@@ -1,11 +1,13 @@
 ---
 name: flutter-store-assets
 author: Sanyam Arya
-description: Operates the gentlemans-stack image tool (tools/image-gen-tools) for a Flutter app. Checks the tool is synced, drafts apps/<app>/image-gen.config.json with the user, runs capture on booted simulators and this Mac with demo data, then renders store cards (App Store iPhone, iPad, Mac; Play phone, tablet), the Play feature graphic, store listing icons and website images through the nx targets, and reports the outputs. Use when the user asks to "make store screenshots", "generate store assets", "capture the app with demo data", "regenerate the store images", "make website screenshots", or "set up the image config" for a Flutter app in the stack. Does not copy any tool code into projects.
+description: Deprecated. Runs the old image-gen-tools (tools/image-gen-tools) in a Flutter project that has not moved to stack-capture and brand-assets yet. Use only when the user names flutter-store-assets or image-gen-tools, or asks to "regenerate the images with the old image tool". For new screenshot or video setup use app-capture-setup.
 argument-hint: "[app-name]"
 ---
 
 # Flutter store assets
+
+**Deprecated.** `image-gen-tools` is replaced by `stack-capture` (screenshots and videos, set up by `app-capture-setup`) and `brand-assets` (store, website and YouTube images). Say so before running anything, and continue only for a project that has not moved yet. Set up nothing new with the old tool.
 
 Runs the stack's single image tool. The tool owns capture, store cards, the feature graphic, listing icons and website images. This skill detects the app, drafts the config with the user, runs the nx targets and reports. It never copies tool or harness code into a project.
 

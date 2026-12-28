@@ -1,0 +1,79 @@
+// detect-surfaces.mjs of the app-capture-setup skill, on made-up project folders.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import { fileURLToPath } from "node:url";
+
+const script = join(dirname(fileURLToPath(import.meta.url)), "../../skills/app-capture-setup/scripts/detect-surfaces.mjs");
+
+const detect = (files) => {
+	const root = mkdtempSync(join(tmpdir(), "surfaces-"));
+	try {
+		for (const [path, content] of Object.entries(files)) {
+			mkdirSync(join(root, dirname(path)), { recursive: true });
+			writeFileSync(join(root, path), typeof content === "string" ? content : JSON.stringify(content));
+		}
+		return JSON.parse(execFileSync(process.execPath, [script, root], { encoding: "utf8" })).surfaces;
+	} finally {
+		rmSync(root, { force: true, recursive: true });
+	}
+};
+const summary = (surfaces) => surfaces.map((s) => `${s.stack}:${s.folder}`);
+
+test("a Flutter app is one surface with its platforms, permissions and data signs", () => {
+	const surfaces = detect({
+		"apps/a/android/app/build.gradle": 'apply plugin: "com.android.application"',
+		"apps/a/ios/Runner/Info.plist": "<key>NSCameraUsageDescription</key>",
+		"apps/a/ios/Runner.xcodeproj/project.pbxproj": "SDKROOT = iphoneos;",
+		"apps/a/lib/main.dart": "",
+		"apps/a/pubspec.yaml": "name: a\ndependencies:\n  flutter:\n    sdk: flutter\n  store: any\ndev_dependencies:\n  dio: any\n",
+		"packages/store/pubspec.yaml": "name: store\ndependencies:\n  hive: any\n",
+	});
+	assert.deepEqual(summary(surfaces), ["flutter:apps/a"]);
+	assert.equal(surfaces[0].driver, "flutter");
+	assert.deepEqual(surfaces[0].data, { localStorage: ["hive"], permissions: ["Camera"] });
+});
+
+test("a GPUI app takes data signs from the workspace crates it uses", () => {
+	const surfaces = detect({
+		"crates/app/Cargo.toml": '[package]\nname = "app"\n\n[dependencies]\ngpui-kit = "1"\ncore = { path = "../core" }\n\n[dev-dependencies]\nrusqlite = "1"\n',
+		"crates/app/src/main.rs": "fn main() {}",
+		"crates/core/Cargo.toml": '[package]\nname = "core"\n\n[dependencies.ureq]\nversion = "3"\n',
+		"crates/core/src/lib.rs": "",
+	});
+	assert.deepEqual(summary(surfaces), ["gpui:crates/app"]);
+	assert.equal(surfaces[0].driver, "harness");
+	assert.deepEqual(surfaces[0].data, { backend: ["ureq"] });
+});
+
+test("web apps, TUIs, extensions and static sites are found; libraries and templates are not", () => {
+	const surfaces = detect({
+		"apps/web/package.json": { dependencies: { "@tanstack/react-start": "1" }, devDependencies: { vite: "1" }, name: "web" },
+		"apps/web/vite.config.mts": "export default { plugins: [tanstackStart()] }",
+		"cli/package.json": { bin: "x.js", dependencies: { ink: "1" }, name: "cli" },
+		"ext/manifest.json": { manifest_version: 3, name: "ext" },
+		"libs/ui/package.json": { dependencies: { ink: "1" }, name: "ui" },
+		"libs/kit/package.json": { devDependencies: { vite: "1" }, name: "kit" },
+		"libs/kit/vite.config.mts": "export default { build: { lib: {} }, plugins: [react()] }",
+		"site/index.html": "<html></html>",
+		"tools/gen/templates/app/package.json": { dependencies: { next: "1" }, name: "tpl" },
+	});
+	assert.deepEqual(summary(surfaces), ["web:apps/web", "node-tui:cli", "browser-extension:ext", "static-site:site"]);
+	assert.ok(surfaces.every((s) => s.driver === null));
+});
+
+test("native Swift and Android apps are found", () => {
+	const surfaces = detect({
+		"droid/app/build.gradle.kts": 'plugins { id("com.android.application") }',
+		"droid/build.gradle.kts": 'plugins { id("com.android.application") apply false }',
+		"mac/Tool.xcodeproj/project.pbxproj": "SDKROOT = macosx;",
+	});
+	assert.deepEqual(summary(surfaces), ["android:droid/app", "swift-macos:mac"]);
+});
+
+test("a folder that does not exist is a usage error", () => {
+	assert.throws(() => execFileSync(process.execPath, [script, "/nonexistent"], { stdio: "pipe" }), { status: 2 });
+});

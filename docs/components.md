@@ -21,6 +21,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | Skill | Description |
 |-------|-------------|
 | `android-signing-backup` | Create, test, back up and restore the release signing key and passwords of a native Android or Flutter Android project. Installs a standalone `scripts/signing.sh` that never prints a password, refuses when git could commit a secret, and replaces files only with `--force`. |
+| `app-capture-setup` | Set up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). Flutter and Rust GPUI are ready made; captures the running app only. |
 | `compliance-audit` | Audit an app against the SaveMySlop checklist of legal traps AI-built apps ship with (trackers before consent, exposed keys, privacy policy, subscriptions, AI disclosure, app stores). Fetches the live checklist, judges each applicable check with file evidence, reports fixes by severity, changes no code. |
 | `production-readiness-audit` | Audit an app against 33 engineering checks (Fast, Looks good, Secure, Scalable, Reliable), only where each applies, with file evidence and fixes by severity; changes no code. |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |
@@ -70,7 +71,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 |-------|-------------|
 | `run-fallow` | Run the `fallow` CLI on any JavaScript/TypeScript project to find dead code, unused dependencies, duplication, complexity hotspots, and security candidates, then report c |
 
-`image-artifact-setup` and `lighthouse-audit` are also in `web`; `youtube-upload-kit` is the one skill in `video` (turn a finished OpenFilm film into a YouTube upload kit); `flutter-brand-icons`, `flutter-bundle-google-fonts`, `flutter-device-scripts-setup` and `flutter-store-assets` are in `flutter-assets`. Load a bundle with `agentry shelf on <bundle>` (see [Skill library](#skill-library)).
+`image-artifact-setup` and `lighthouse-audit` are also in `web`; `youtube-upload-kit` is the one skill in `video` (turn a finished OpenFilm film into a YouTube upload kit); `flutter-brand-icons`, `flutter-bundle-google-fonts`, `flutter-device-scripts-setup` and `flutter-store-assets` (deprecated: replaced by `app-capture-setup` and the stack's `brand-assets`) are in `flutter-assets`. Load a bundle with `agentry shelf on <bundle>` (see [Skill library](#skill-library)).
 
 Skills tied to gentlemans-stack layers, generators and libs (Nx workspace and package linking, `api-endpoints`, `service-handler-tests`, `domain-repository-tests` and similar) live in that repo's `.claude/skills` and reach projects through its sync, not from here.
 
