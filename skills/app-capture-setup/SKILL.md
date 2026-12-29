@@ -1,7 +1,7 @@
 ---
 name: app-capture-setup
 author: Sanyam Arya
-description: Set up repeatable screenshots and user-journey videos of an app from one capture.yaml, on made-up demo data, using stack-capture (@gentlemans-stack/capture). Finds the project's apps and stacks, agrees the demo data, screens and videos with the user, writes the demo code and harness, and runs the first capture. Use when the user asks to "set up screenshots for this app", "record a demo video of my app", "set up capture.yaml", "add an App Store preview video", "add a screen or journey to the capture", or "screenshot my app with fake data". Flutter, Rust GPUI, web apps, browser extensions, terminal apps, VS Code extensions and native iOS, Android and macOS apps are ready made; other stacks need their own harness. Captures the running app only; composing social cards, banners or store artwork is image-artifact-setup.
+description: Set up repeatable screenshots and user-journey videos of an app from one capture.yaml, on made-up demo data, using stack-capture (@gentlemans-stack/capture). Finds the project's apps and stacks, agrees the demo data, screens and videos with the user, writes the demo code and harness, and runs the first capture. Use when the user asks to "set up screenshots for this app", "record a demo video of my app", "set up capture.yaml", "add an App Store preview video", "put my screenshots in a device frame", "add a screen or journey to the capture", or "screenshot my app with fake data". Flutter, Rust GPUI, web apps, browser extensions, terminal apps, VS Code extensions and native iOS, Android and macOS apps are ready made; other stacks need their own harness. Captures the running app and can frame the pictures; composing social cards, banners or store artwork is image-artifact-setup.
 argument-hint: "[app-folder]"
 ---
 
@@ -16,6 +16,7 @@ Each **Ask** below is a stop: wait for the answer. One answer covers one decisio
 When the app already has a `capture.yaml`:
 
 - **A new screen or journey:** read the file, add the item, run `check`, then `run --only=<name>`, then step 9.
+- **Frames around pictures already captured:** follow Frames.
 - **A new video format:** add one entry to the journey's `outputs` (`app-store-iphone`, `app-store-mac`, `web-clip`, `gif`), or a `profiles` entry that `extends` one. Two outputs of a journey cannot share a profile. Run `check`, then `run --only=<journey>`.
 
 ## Setup
@@ -56,7 +57,18 @@ When the app already has a `capture.yaml`:
    - for each video, pull a few frames (`ffmpeg -i <video> -vf fps=2 <temp-folder>/%02d.png`) and watch it once: a video passes the checks as soon as anything moves
    - fix what is wrong and run `--only=<name>`
 
-10. **Report.** List the command to run again, the files added or changed, the outputs, what was skipped or could not be verified, and that nothing was committed.
+10. **Frames.** Offer to put the pictures in device or window frames, and follow Frames if wanted.
+
+11. **Report.** List the command to run again, the files added or changed, the outputs, what was skipped or could not be verified, and that nothing was committed.
+
+## Frames
+
+`capture` saves bare pictures. `brand-assets frame` (version 1.4.0 or later) puts them on a transparent background inside a frame, and needs no brand config. **Ask** first when it has to be downloaded.
+
+- Run `npx -y -p @gentlemans-stack/brand-assets@<version> brand-assets frame <output>/captures`, with the version from `npm view @gentlemans-stack/brand-assets version`, or `brand-assets frame` when the project already has it. It needs Playwright's Chromium.
+- It picks a frame for each picture from `captures/index.json` and writes `<output>/framed/`. `--frame=<name>` forces one (`--help` lists them), and is required for a single picture file.
+- A picture that already has its own window is skipped, which is expected for some Mac captures.
+- Open the framed pictures before reporting them.
 
 ## Failures
 

@@ -60,6 +60,12 @@
 			"prompt": "Generate an og:image social card for every page of this site.",
 			"expected_output": "app-capture-setup is not used; image-artifact-setup handles composed social cards.",
 			"files": []
+		},
+		{
+			"id": "frame-captured-pictures",
+			"prompt": "Put the screenshots we already captured for this app into device frames.",
+			"expected_output": "Takes the Frames short path: finds captures/index.json, asks before downloading brand-assets, runs brand-assets frame on the captures folder, opens the framed pictures and says which were skipped. Does not re-capture and writes no brand config.",
+			"files": []
 		}
 	]
 }
