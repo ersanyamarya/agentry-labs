@@ -39,6 +39,37 @@ The `claude-agent` provider uses the same aliases as Claude Code and tracks the 
 Use the model names the Copilot CLI accepts on this machine; check its model picker or `--help`, because the names
 change more often than the tiers. Keep the same three-tier split.
 
+## Optional worker pools
+
+Pools add capacity beside the three tiers. Offer one only when it is detected, and use it only when the user accepts it
+for this plan. `model-choice.md` says which rows fit and what happens when a pool fails.
+
+### Antigravity CLI (`agy`): in-between rows
+
+- **Detect:** `agy` is on PATH and `agy usage --json` reports a weekly `remaining_fraction` of 0.25 or more. The 25%
+  cutoff is a starting guess; adjust it once the real cost per row is known.
+- **IDs:** use what `agy models` prints, at `low` or `medium` effort only, such as `gemini-helium-low` or
+  `gemini-4-hydrogen-medium`. `high` and `xhigh` drain the weekly quota.
+- **Run,** from the repo root and in the background when batched:
+  `agy -p "<brief>" --model gemini-helium-low --mode accept-edits --print-timeout 10m </dev/null`
+
+### Free pool: trivial rows
+
+A router over free model tiers. Example: [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi) set up as an OpenCode
+provider, with the ID `freellmapi/auto:coder`; the provider and profile names depend on the user's setup.
+
+- **Detect:** the ID is in the harness's model list or config (OpenCode: `provider` in `opencode.json`). Being listed
+  does not prove it is reliable.
+- **Privacy:** briefs and file contents go to third-party providers that may keep them or train on them.
+- **Serial:** one row at a time, because free tiers limit bursts. It may overlap other pools' rows in a batch.
+- **Run:** as a normal subagent, with absolute file paths in the brief.
+
+### Mixed rosters
+
+Pass every ID in the Model column to `check-plan.mjs --models`, with the `large` model last. Example:
+`--models "freellmapi/auto:coder,claude-agent/haiku,gemini-helium-low,claude-agent/sonnet,claude-agent/opus"
+--serial "freellmapi/auto:coder"`.
+
 ## No roster
 
 Keep the tier labels `SMALL`, `MID`, `LARGE` in the Model column, put the intended mapping at the top of the plan, and

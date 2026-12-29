@@ -1,7 +1,9 @@
 #!/usr/bin/env node
-// Checks a phased plan's mechanical rules: phase sections, Value/Done when lines, task table shape, checkboxes, models.
-// Usage: node check-plan.mjs <plan.md> [--models "<small>,<mid>,<large>"] [--limit N]
+// Checks a phased plan's mechanical rules: phase sections, Value/Done when lines, task table shape, checkboxes, models,
+// and that rows marked "[batch X]" list their files after "Files:" and share none within a phase.
+// Usage: node check-plan.mjs <plan.md> [--models "<small>,<mid>,<large>"] [--serial "<id>,..."] [--limit N]
 // --models defaults to the portable tier labels SMALL,MID,LARGE; pass model IDs when the plan names them.
+// --serial names models that run one row at a time, so a batch may hold only one of their rows.
 import fs from 'node:fs';
 import { parseArgs } from 'node:util';
 
@@ -10,11 +12,12 @@ const { values, positionals } = parseArgs({
 	options: {
 		limit: { type: 'string', default: '15' },
 		models: { type: 'string', default: 'SMALL,MID,LARGE' },
+		serial: { type: 'string', default: '' },
 	},
 });
 
 if (positionals.length !== 1) {
-	console.error('Usage: node check-plan.mjs <plan.md> [--models "<small>,<mid>,<large>"] [--limit N]');
+	console.error('Usage: node check-plan.mjs <plan.md> [--models "<small>,<mid>,<large>"] [--serial "<id>,..."] [--limit N]');
 	process.exit(1);
 }
 
@@ -22,12 +25,39 @@ const lines = fs.readFileSync(positionals[0], 'utf8').split('\n');
 const limit = Number(values.limit);
 const allowed = values.models.split(',').map((m) => m.trim());
 const priciest = allowed[allowed.length - 1];
+const serial = values.serial.split(',').map((m) => m.trim()).filter(Boolean);
+// Bare gemini-* IDs are the agy CLI's; a harness's own models carry a provider prefix.
+const overEffort = /^gemini-.*-(high|xhigh)$/;
 
 const errors = [];
 const phases = [];
 const priciestRows = [];
 const modelCounts = Object.fromEntries(allowed.map((m) => [m, 0]));
 let current;
+
+for (const m of serial) if (!allowed.includes(m)) errors.push(`--serial model "${m}" is not in --models`);
+
+const filesOf = (task) => {
+	const list = task.match(/\bFiles:(.*)$/)?.[1] ?? '';
+	return [...list.matchAll(/`([^`]+)`/g)].map((m) => m[1].trim().replace(/^\.\//, '').replace(/\/+$/, ''));
+};
+const overlaps = (a, b) => a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
+
+function checkBatch(n, task, model) {
+	const id = task.match(/^\[batch ([^\]]+)\]/i)?.[1].trim().toUpperCase();
+	if (!id) return;
+	const files = filesOf(task);
+	if (files.length === 0) errors.push(`L${n}: batch ${id} row has no "Files:" list of backticked paths`);
+	const rows = current.batches.get(id) ?? [];
+	for (const row of rows) {
+		const shared = files.find((f) => row.files.some((g) => overlaps(f, g)));
+		if (shared) errors.push(`L${n}: batch ${id} shares "${shared}" with L${row.n}`);
+		if (model === row.model && serial.includes(model)) {
+			errors.push(`L${n}: batch ${id} has a second "${model}" row (L${row.n}); it runs one at a time`);
+		}
+	}
+	current.batches.set(id, [...rows, { files, model, n }]);
+}
 
 // Unescaped pipes split table cells, even inside backticks.
 const cellsOf = (line) => line.replace(/\\\|/g, '\u0000').split('|').slice(1, -1).map((c) => c.trim());
@@ -36,7 +66,7 @@ for (const [index, line] of lines.entries()) {
 	const n = index + 1;
 	const phase = line.match(/^##\s+Phase\s+(\S+?):?\s+(.*)$/);
 	if (phase) {
-		current = { done: 0, doneWhen: false, line: n, name: `Phase ${phase[1]}: ${phase[2]}`, tasks: 0, value: false };
+		current = { batches: new Map(), done: 0, doneWhen: false, line: n, name: `Phase ${phase[1]}: ${phase[2]}`, tasks: 0, value: false };
 		phases.push(current);
 		continue;
 	}
@@ -61,6 +91,8 @@ for (const [index, line] of lines.entries()) {
 	if (!task) errors.push(`L${n}: empty task description`);
 	if (!allowed.includes(model)) errors.push(`L${n}: model "${model}" is not one of ${allowed.join(', ')}`);
 	else modelCounts[model] += 1;
+	if (overEffort.test(model)) errors.push(`L${n}: model "${model}" is above medium effort; agy rows use low or medium`);
+	checkBatch(n, task, model);
 	if (model === priciest) priciestRows.push(`L${n} ${current.name.split(':')[0]}: ${task.slice(0, 90)}`);
 }
 

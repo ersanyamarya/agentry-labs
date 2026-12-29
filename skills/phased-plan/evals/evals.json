@@ -18,6 +18,12 @@
 			"prompt": "Review docs/migration-plan.md: half the tasks use the large-tier model. Fix the model choices and make sure the file passes the plan checks.",
 			"expected_output": "Reads references/model-choice.md, downgrades large-tier rows whose only justification is size or importance to mid (or small for mechanical rows), keeps large only where a mistake is costly and hard to catch (spec others build on, hard-to-undo writes, security) and writes each remaining reason into How to use this plan. Runs check-plan.mjs with the plan's roster, fixes table or checkbox errors, and reports the before/after tier counts.",
 			"files": ["docs/migration-plan.md"]
+		},
+		{
+			"id": "parallel-multipool",
+			"prompt": "Make a phased plan to split the config loader and add two independent helpers. freellmapi/auto:coder and agy are available on this machine. Put it in docs.",
+			"expected_output": "Detects agy (agy usage --json) and the free pool from the harness model list or config without spending a model call, then asks the user to choose the roster: recommends agy only at 25% weekly quota or more, and warns that the free pool sends code to third parties, recommending no for a private repo. Uses only accepted pools. Trivial one-file rows go to the free pool, in-between self-contained rows to agy at low or medium effort (never high or xhigh), coupled rows to mid, and large rows stay native with a reason. Rows that can run together carry [batch X] and a Files: list with no shared files, and at most one free pool row per batch. How to use this plan covers re-checking pools at run time, agy falling back to mid, up to 4 free pool attempts with files restored and the error passed on before falling back to small, and coordinator-only tests and git. Runs check-plan.mjs with every model ID, large last, and --serial for the free pool until errorCount is 0.",
+			"files": []
 		}
 	]
 }

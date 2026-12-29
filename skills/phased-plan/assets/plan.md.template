@@ -10,17 +10,28 @@
 - **Model column:** `SMALL` mechanical, `MID` normal implementation, `LARGE` only for: [one line per large-tier task
   with its reason].
 - **Roster:** `SMALL` = [model], `MID` = [model], `LARGE` = [model]. Replace the labels in the task table with these
-  IDs when the roster is fixed.
+  IDs when the roster is fixed. [Accepted pools, or delete: "In-between rows = `agy` [ID]. Trivial rows = [free pool
+  ID]."]
 - **The coordinator runs on `MID` and never switches model** (the prompt cache is per model). `MID` rows run inline.
 - **`SMALL` and `LARGE` rows run as subagents** when the harness can choose a subagent model; otherwise run them
-  inline. The brief must stand alone: task row, files, "Done when" check and, for `LARGE`, its reason. The coordinator
-  reviews the diff, runs [test command], then ticks the box.
-- **Batch:** consecutive `SMALL` rows on nearby files go to one subagent; a lone one-file `SMALL` row runs inline.
-  Subagents on the same files run one after another.
+  inline. The brief must stand alone: task row, exact file paths, "Done when" check and, for `LARGE`, its reason. The
+  coordinator reviews the diff, runs [test command], then ticks the box.
+- **Workers edit only their row's files.** They never run git or the shared test suite; the coordinator does both.
+- **Group small rows:** consecutive `SMALL` rows on nearby files go to one subagent; a lone one-file `SMALL` row runs
+  inline. Subagents on the same files run one after another.
+- [Keep only if rows are marked `[batch X]`: "**Batches:** rows with the same marker in a phase share no files and run at
+  the same time, `MID` rows as subagents too. Unmarked rows run in order. Review and test after the whole batch."]
+- [Keep only if a pool is used: "**Pools:** check each pool when its phase starts, since this plan may run in another
+  harness or on another day. If a pool is missing, use the row's fallback and log it."]
+- [Keep only with `agy`: "**`agy` rows:** copy the row's files and run `agy usage --json` first. If `remaining_fraction` is
+  under 0.25, run the row on `MID`. If the row fails or times out, restore the copies, then run it on `MID`. Command: `agy -p "<brief>" --model <ID> --mode
+  accept-edits --print-timeout 10m </dev/null`."]
+- [Keep only with a free pool: "**Free pool rows:** one at a time, never two at once. Copy the row's files before the
+  first attempt. Test each result; on failure, restore the copies (delete files the row created) and retry with the
+  error output. After 4 attempts or about 5 minutes in total, run the row on `SMALL`."]
 - A task runs in its own session (the harness's new-session command with the tier's model) only if the user wants to
   steer it.
-- [Keep only if tasks can truly run in parallel: "Rows X and Y share no files and may run in parallel; ask the user
-  before creating a worktree." Otherwise delete this line.]
+- [Keep only if the user asked for isolated worktrees: "Ask the user before creating a worktree."]
 - Ask before going beyond a phase's tasks. Log decisions and surprises in "Decisions log".
 
 ## Ground rules

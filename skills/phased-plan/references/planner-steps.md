@@ -14,23 +14,29 @@ note any gap in the Decisions log instead of guessing silently.
    - Give each phase a `**Value:**` line (what becomes possible) and a `**Done when:**` line (checks a reviewer can run).
    - Write each task as one bounded change naming files, commands or behaviour. Split anything one pass cannot finish
      and review.
+   - Mark rows that can run at the same time: start the task with `[batch A]` and end it with
+     ``Files: `src/a.mjs`, `test/a.test.mjs` (new)``. List every file the row edits or creates. Rows in one batch share
+     no files and do not need each other's result. Leave other rows unmarked; they run in order.
    - Add an "Out of scope" list of tempting extras nobody asked for.
 
-3. **Assign tiers**
-   - Read `model-choice.md` (same folder) and pick the cheapest tier that does each task well.
-   - Read `model-rosters.md` only when the brief leaves the tier-to-model mapping unclear.
+3. **Assign tiers and pools**
+   - Read `model-choice.md` (same folder) and pick the cheapest tier or accepted pool that does each task well.
+   - Read `model-rosters.md` when the brief includes a pool or leaves the model mapping unclear.
+   - Use only pools the brief says the user accepted. At most one free-pool row per batch.
    - Every large-tier task gets a one-line reason in the plan; downgrade any whose only reason is size or importance.
 
 4. **Write the plan**
    - Start from `../assets/plan.md.template`; keep its execution rules and fill the brackets (test command, branching
      answer, roster).
    - Replace each tier label with its model ID when the brief fixed a roster; otherwise keep `SMALL`, `MID`, `LARGE`.
-   - Keep the worktree line only if two or more tasks share no files and can run in parallel; otherwise delete it.
+   - Keep the template's batch and pool bullets that apply and delete the rest.
+   - Keep the worktree line only if the user asked for isolated worktrees; batches share one workspace.
    - Fill "Ground rules" from facts you found, not assumptions.
    - Log the brief's answers in "Decisions log" with today's date.
    - Never put an unescaped `|` in a table cell, even in backticks; write `list`, `on` and `off` instead.
 
 5. **Check**
    - Run `node <skill-dir>/scripts/check-plan.mjs <plan-file> --models "<small>,<mid>,<large>"`, passing the exact
-     strings used in the Model column, and fix every `errors` entry until `errorCount` is 0.
+     strings used in the Model column (add `--serial "<free pool ID>"` if the plan has one), and fix
+     every `errors` entry until `errorCount` is 0.
    - Return only the file path and one line per phase.

@@ -36,3 +36,19 @@ Use it only when a mistake is costly **and** hard to catch in review. Write the 
 
 Not reasons on their own: "it's long", "it's important", "it has many steps", UI structure, defining a data shape,
 or writing explanatory text. Those are mid tier.
+
+## Optional pools
+
+Only when the user accepted the pool for this plan. Without it, the row goes to the fallback in the last column.
+
+| Row | Goes to | If that fails or is unavailable |
+|---|---|---|
+| Trivial: one file, fully specified, wrong output is obvious | Free pool | `small`, after up to 4 attempts |
+| Mechanical, but not trivial | `small` | `mid` |
+| In-between: too hard for `small`, overkill for `mid`, self-contained | `agy` at `low` or `medium` effort | `mid` |
+| Tied to other files, or needs design choices | `mid` | `large`, with a stated reason |
+| Large tier | `large` | Stop and ask the user |
+
+- In-between examples: a bounded parser or module with a clear contract, or a change that needs a lot of reading but
+  few decisions.
+- `agy` never takes trivial, mechanical or large rows. The free pool never takes anything above trivial.

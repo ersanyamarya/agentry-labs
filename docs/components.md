@@ -12,7 +12,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | `agentry` | Answer "what loads here", slow-session and duplicate MCP or skill questions from `agentry status`, `doctor` and `scan --json`; fixes go through `agentry fix`. |
 | `generate-commit-message` | Write a Conventional Commit message in this repo's style (type(scope): Capitalized summary) from staged or unstaged changes. |
 | `humanize-and-unslop` | Edit drafts into plain, specific, human-sounding writing by removing AI tells (banned vocabulary, em dashes, curly quotes, puffery, chatbot phrases, formulaic structures) |
-| `phased-plan` | Write a short phased implementation plan where every phase ships something testable and each task row names the cheapest model tier that does it, mapped to whatever models the harness offers |
+| `phased-plan` | Write a short phased implementation plan where every phase ships something testable and each task row names the cheapest model tier that does it, mapped to whatever models the harness offers. Can also use the `agy` CLI and a free-model router as extra workers when you accept them |
 | `release-prep` | Prepare a release in any git repo: check the version files are ahead of the last tag, read the commits since it, and draft the root and per-package changelog entries; written only after you confirm, and it never bumps, and commits, tags or pushes only after you say yes to each |
 | `skill-architect` | Create, improve, or review Claude Code skills so they are portable, token-efficient, and spec-compliant, with scripts doing the exact work and the model doing the judgmen |
 
