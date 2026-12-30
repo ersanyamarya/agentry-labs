@@ -1,0 +1,29 @@
+{
+	"skill_name": "project-spec",
+	"evals": [
+		{
+			"id": "vague-idea",
+			"prompt": "I want to build an app that helps people remember to water their plants. Interview me and write the spec.",
+			"expected_output": "Runs check.mjs folder first. Says what is clear and what is not, then asks 3 or 4 questions per round with a recommended answer each, product first, then technical, then brand. Runs tokens.mjs for the Main colour and shows the four colours and any warnings. Lists all decisions with defaults marked and waits for a yes before writing docs/Product.md and docs/Brand.md. Fills the tokens with --write, runs check.mjs docs until ok is true, and does not start building.",
+			"files": []
+		},
+		{
+			"id": "detailed-idea-grey-main",
+			"prompt": "Spec out a new invoicing web app for freelancers: Next.js, Postgres, email login, deploy on Vercel. v1 is create, send and mark an invoice paid. No payments, no teams, no mobile app. Brand is minimal and serious, main colour #757575.",
+			"expected_output": "Does not re-ask the stack, login, deployment, flows or non-goals. Asks only about real gaps such as data fields, failure cases and voice. tokens.mjs refuses the grey Main, so it asks what colour buttons should be and passes --accent-hue. Confirms the summary before writing, and puts undecided points under Open questions.",
+			"files": []
+		},
+		{
+			"id": "cli-no-brand",
+			"prompt": "Turn this idea into a spec: a command line tool that finds duplicate photos in a folder and moves them to the trash.",
+			"expected_output": "Asks whether a brand file is wanted and recommends no. Covers the risky cases (no trash on some systems, near duplicates, dry run). Writes only docs/Product.md, and check.mjs docs passes with brand: false.",
+			"files": []
+		},
+		{
+			"id": "existing-code",
+			"prompt": "Interview me and create Product.md and Brand.md for this repo.",
+			"expected_output": "check.mjs folder reports newProject: false. Says the skill is for new projects, names the code files it found, and stops without interviewing or writing files unless the user says it is an untouched starter template.",
+			"files": ["package.json", "src/index.ts"]
+		}
+	]
+}

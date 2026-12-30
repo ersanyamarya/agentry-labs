@@ -24,6 +24,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | `app-capture-setup` | Set up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). Flutter, Rust GPUI, web apps, browser extensions, terminal apps and native iOS and Android apps are ready made; captures the running app only. |
 | `compliance-audit` | Audit an app against the SaveMySlop checklist of legal traps AI-built apps ship with (trackers before consent, exposed keys, privacy policy, subscriptions, AI disclosure, app stores). Fetches the live checklist, judges each applicable check with file evidence, reports fixes by severity, changes no code. |
 | `production-readiness-audit` | Audit an app against 33 engineering checks (Fast, Looks good, Secure, Scalable, Reliable), only where each applies, with file evidence and fixes by severity; changes no code. |
+| `project-spec` | Interview you about a brand new project, then write `docs/Product.md` and `docs/Brand.md` for coding agents. Scripts compute every colour, contrast ratio and type size from one Main colour; stops when the folder already has code. |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |
 | `write-project-readme` | Draft or refresh a project README from Product.md, Brand.md, and the repository structure. |
 
