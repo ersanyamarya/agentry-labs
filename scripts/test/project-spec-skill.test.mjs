@@ -104,6 +104,10 @@ test('check.mjs docs reports unfilled text, missing sections and missing files',
   assert.match(check('docs', project({ 'docs/Product.md': raw })).problems.join(), /unfilled text/);
   const noGoals = template('Product').replace(/## Non-goals[\s\S]*?(?=## Arch)/, '');
   assert.match(check('docs', project({ 'docs/Product.md': noGoals })).problems.join(), /missing section "## Non-goals"/);
+  for (const row of ['', '| Postgres | | MongoDB |\n']) {
+    const decisions = template('Product').replace('| filled | filled | filled |\n', row);
+    assert.match(check('docs', project({ 'docs/Product.md': decisions })).problems.join(), /"Technical decisions" needs/);
+  }
   assert.equal(run('check.mjs', 'docs', project()).status, 1);
   assert.deepEqual(check('docs', project({ 'docs/Product.md': template('Product') })), { ok: true, brand: false, problems: [] });
 });

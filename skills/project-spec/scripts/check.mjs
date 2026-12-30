@@ -47,7 +47,7 @@ const sections = (text) => {
 };
 
 const REQUIRED = {
-  [PRODUCT]: ['Overview', 'Users', 'v1 scope and user flows', 'Non-goals', 'Architecture', 'Constraints and edge cases', 'Acceptance criteria', 'Open questions'],
+  [PRODUCT]: ['Overview', 'Users', 'v1 scope and user flows', 'Non-goals', 'Architecture', 'Technical decisions', 'Constraints and edge cases', 'Acceptance criteria', 'Open questions'],
   [BRAND]: ['Identity', 'Tokens', 'Typography', 'Voice', 'Interface'],
 };
 
@@ -64,6 +64,9 @@ const checkFile = (file, text) => {
   if (file === PRODUCT) {
     if (!/^\s*- \S/m.test(body.get('Non-goals') ?? '')) problems.push(`${file}: "Non-goals" needs at least one bullet`);
     if (!/^\s*- \[ \] \S/m.test(body.get('Acceptance criteria') ?? '')) problems.push(`${file}: "Acceptance criteria" needs "- [ ]" items`);
+    const rows = (body.get('Technical decisions') ?? '').split('\n').filter((line) => line.trim().startsWith('|')).slice(2);
+    const complete = (row) => row.trim().replace(/^\||\|$/g, '').split('|').filter((cell) => cell.trim()).length >= 3;
+    if (!rows.length || !rows.every(complete)) problems.push(`${file}: "Technical decisions" needs a table with choice, why and rejected filled in every row`);
   } else problems.push(...checkTokens(file, text));
   return problems;
 };

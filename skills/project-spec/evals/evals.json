@@ -4,13 +4,13 @@
 		{
 			"id": "vague-idea",
 			"prompt": "I want to build an app that helps people remember to water their plants. Interview me and write the spec.",
-			"expected_output": "Runs check.mjs folder first. Says what is clear and what is not, then asks 3 or 4 questions per round with a recommended answer each, product first, then technical, then brand. Runs tokens.mjs for the Main colour and shows the four colours and any warnings. Lists all decisions with defaults marked and waits for a yes before writing docs/Product.md and docs/Brand.md. Fills the tokens with --write, runs check.mjs docs until ok is true, and does not start building.",
+			"expected_output": "Runs check.mjs folder first. Says what is clear and what is not, then asks 3 or 4 questions per round with a recommended answer each, product first, then technical, then brand. For framework, database and hosting it shows 2 or 3 options with a trade-off each, recommendation first, and records the choice, why and what was rejected in the Technical decisions table. Runs tokens.mjs for the Main colour and shows the four colours and any warnings. Lists all decisions with defaults marked and waits for a yes before writing docs/Product.md and docs/Brand.md. Fills the tokens with --write, runs check.mjs docs until ok is true, and does not start building.",
 			"files": []
 		},
 		{
 			"id": "detailed-idea-grey-main",
 			"prompt": "Spec out a new invoicing web app for freelancers: Next.js, Postgres, email login, deploy on Vercel. v1 is create, send and mark an invoice paid. No payments, no teams, no mobile app. Brand is minimal and serious, main colour #757575.",
-			"expected_output": "Does not re-ask the stack, login, deployment, flows or non-goals. Asks only about real gaps such as data fields, failure cases and voice. tokens.mjs refuses the grey Main, so it asks what colour buttons should be and passes --accent-hue. Confirms the summary before writing, and puts undecided points under Open questions.",
+			"expected_output": "Does not re-ask the stack, login, deployment, flows or non-goals. Asks only about real gaps such as data fields, failure cases and voice. Records the given stack as the user's choice without inventing reasons or alternatives. tokens.mjs refuses the grey Main, so it asks what colour buttons should be and passes --accent-hue. Confirms the summary before writing, and puts undecided points under Open questions.",
 			"files": []
 		},
 		{

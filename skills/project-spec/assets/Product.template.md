@@ -32,6 +32,12 @@ Do not build these in v1:
 - **Deployment:** {{target}}
 - **Folders:** {{layout and naming rules}}
 
+## Technical decisions
+
+| Choice | Why | Rejected |
+| --- | --- | --- |
+| {{Framework, database, hosting or other choice that is costly to change}} | {{the reason, tied to this project}} | {{each alternative, and why not}} |
+
 ## Constraints and edge cases
 
 - **Limits:** {{performance, security, privacy, cost, platforms}}

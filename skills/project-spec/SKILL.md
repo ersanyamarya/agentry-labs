@@ -22,6 +22,7 @@ Interview the user about a new project and write two short files a coding agent 
    - Ask 3 or 4 questions per round, for at most 4 rounds. Use the question tool when the harness has one.
    - Skip what the user already answered. When nothing is unclear, go to step 4.
    - Give each question a concrete recommended answer, so "yes" is enough. When the user is unsure, use that answer and mark it as a default.
+   - For a choice that is costly to change later (framework, database, hosting), show 2 or 3 options with a one-line trade-off each, recommendation first. Skip this when the user already chose; ask for the reason only if it is not clear.
    - Cover the areas in this order:
      1. **Product:** target user, problem, main v1 flows, what is out of v1.
      2. **Technical:** stack, data, auth, integrations, deployment, limits, failure cases.
@@ -42,6 +43,7 @@ Interview the user about a new project and write two short files a coding agent 
    - Read `assets/Product.template.md` and `assets/Brand.template.md`, and keep their `##` headings.
    - Write `docs/Product.md` and `docs/Brand.md`. Replace every `{{...}}`; repeat or delete bullets as needed.
    - Keep decisions explicit: exact versions, field types, font names. Put anything undecided under Open questions with the default to use meanwhile, never as a settled decision.
+   - Give each costly choice a row in the Technical decisions table: the choice, why, and what was rejected. When the user chose without comparing, write "User's choice" and "None compared"; never invent a reason or an alternative.
    - Keep product and technical rules in Product.md and visual and voice rules in Brand.md, so an agent can load one alone.
    - Leave the two `tokens` comment lines in Brand.md, then execute `tokens.mjs` again with the confirmed options plus `--write <project-dir>/docs/Brand.md`. Never type token values.
 
