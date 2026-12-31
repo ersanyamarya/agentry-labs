@@ -33,7 +33,7 @@ Remember, before writing any code:
 │   ├── lighthouse-audit/       # Run Lighthouse, diagnose against source, write fix plan
 │   ├── phased-plan/            # Write a short phased plan with a model tier per task (large-tier subagent plans, one file)
 │   ├── production-readiness-audit/ # Judge an app on 33 engineering checks (fast, looks good, secure, scalable, reliable) where they apply; changes no code
-│   ├── project-spec/           # Interview the user about a new project (no code yet) and write docs/Product.md and docs/Brand.md; scripts compute every colour, contrast ratio and type size
+│   ├── project-spec/           # Interview the user about a new project (no code yet) and write docs/Product.md and docs/Brand.md; scripts compute every colour, contrast ratio and type size, and draw a preview page of the palette, fonts and logo variants
 │   ├── release-prep/           # Prepare a release: last tag, version-vs-tag check, commits since the tag, root and per-package changelog entries written after the user confirms; never bumps; commits, tags and pushes only on a yes for each (prep.mjs + judgment)
 │   ├── run-fallow/             # Run fallow CLI for dead code, dupes, complexity, security
 │   ├── rust/                   # Rust project setup, lint table, final checks and the rules no tool enforces

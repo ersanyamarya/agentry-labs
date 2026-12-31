@@ -1,0 +1,29 @@
+{
+  "name": "Fernly",
+  "tagline": "Plants that never go thirsty",
+  "copy": {
+    "body": "Fernly reminds you on the day each plant needs water, and stays quiet the rest of the week.",
+    "button": "Add a plant",
+    "link": "See the schedule",
+    "error": "No plant name yet. Type one to save.",
+    "empty": "No plants yet. Add the one nearest to you."
+  },
+  "directions": [
+    {
+      "label": "Calm greenhouse",
+      "idea": "Soft serif headings and a deep leaf green.",
+      "main": "155,80,60",
+      "typeBase": 16,
+      "typeRatio": 1.25,
+      "radius": 12,
+      "fonts": {
+        "heading": { "family": "Fraunces", "weights": [600], "fallback": "serif" },
+        "body": { "family": "Inter", "weights": [400, 600] },
+        "mono": { "family": "JetBrains Mono" }
+      },
+      "logos": [
+        { "label": "Drop leaf", "idea": "A leaf inside a water drop.", "file": "logo.example.svg", "accent": true, "icon": { "ground": "dark", "accent": true } }
+      ]
+    }
+  ]
+}

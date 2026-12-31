@@ -12,6 +12,14 @@
 <!-- tokens:start -->
 <!-- tokens:end -->
 
+## Logo
+
+- **Idea:** {{what the symbol shows and why, or "Name only, in the heading font"}}
+- **Default layout:** {{horizontal, stacked, symbol or name only; with or without the accent colour}}
+- **App icon:** {{ground, and with or without the accent colour}}
+- **Files:** {{each file as a link, such as [logo.svg](brand/logo.svg), with where to use it, or "None yet"}}
+- **Rules:** {{smallest size, clear space, and what never to do to it}}
+
 ## Typography
 
 - **Headings:** {{font, weights, fallback stack}}

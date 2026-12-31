@@ -155,7 +155,7 @@ export const renderBlock = (t) => {
   const hsb = (x) => `${x.hsb[0]}, ${x.hsb[1]}%, ${x.hsb[2]}%`;
   const use = {
     main: 'Brand colour: logo, headers, illustrations. Never on its own as a sign that something is clickable',
-    accent: 'Buttons and interactive controls only',
+    accent: 'Buttons and interactive controls, and the accent part of the logo',
     light: 'Tinted panels, badges, chart fills. Not a page background',
     dark: 'Deep brand surfaces such as a footer or hero',
   };
@@ -168,7 +168,7 @@ export const renderBlock = (t) => {
     `${START} ${settings} -->`,
     '<!-- Written by project-spec scripts/tokens.mjs. Change the Main colour and run it again; do not edit by hand. -->',
     '',
-    `**${ACCENT_RULE}** (buttons, links, controls). Never use it for decoration, headings or status.`,
+    `**${ACCENT_RULE}** (buttons, links, controls). The logo is the one exception. Never use it for decoration, headings or status.`,
     '',
     '| Token | Hex | HSB | Text on it | Contrast | Use |',
     '| --- | --- | --- | --- | --- | --- |',

@@ -6,6 +6,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { approved, brandAssetsFiles } from '../../skills/project-spec/scripts/brand-files.mjs';
+import { load } from '../../skills/project-spec/scripts/brand.mjs';
 import { buildTokens, contrast, hexToHsb, hsbToHex } from '../../skills/project-spec/scripts/tokens.mjs';
 
 const SKILL = join(dirname(fileURLToPath(import.meta.url)), '../../skills/project-spec');
@@ -97,6 +99,83 @@ test('--write fills Brand.md, again on a new colour, and check.mjs docs passes',
   assert.equal(check('docs', dir).ok, true);
   writeFileSync(brand, text.replace('| `accent` | `#', '| `accent` | `#0'));
   assert.match(check('docs', dir).problems.join(), /edited by hand/);
+});
+
+const example = JSON.parse(readFileSync(join(SKILL, 'assets/brand-preview.example.json'), 'utf8'));
+const LOGO = readFileSync(join(SKILL, 'assets/logo.example.svg'), 'utf8');
+const brandProject = (spec = example, logo = LOGO) => join(project({ 'brand.json': JSON.stringify(spec), 'logo.example.svg': logo }), 'brand.json');
+
+test('preview.mjs draws the palette, fonts, type sizes and logo variants, and escapes text', () => {
+  const file = brandProject({ ...example, name: '<b>Fern</b>' });
+  const out = JSON.parse(run('preview.mjs', file).stdout);
+  const html = readFileSync(out.page, 'utf8');
+  const t = buildTokens(example.directions[0]);
+  for (const c of [...Object.values(t.brand), ...Object.values(t.modes.dark)]) assert.ok(html.includes(c.hex), c.hex);
+  for (const text of ['family=Fraunces:wght@600', 'Typography', 'dark mode', 'Horizontal', 'Stacked', 'App icon options', 'On dark', 'With the accent colour', 'Without the accent colour', 'dark, with accent', 'the Accent disappears on Main', '&#60;b&#62;Fern']) assert.ok(html.includes(text), text);
+  assert.ok(!html.includes('<b>Fern'));
+});
+
+test('preview.mjs refuses bad directions and logos that cannot be recoloured', () => {
+  const [direction] = example.directions;
+  for (const change of [{ main: '#777777' }, { fonts: {} }, { radius: 99 }, { fonts: { ...direction.fonts, body: { family: 'x"; }' } } }]) {
+    assert.equal(run('preview.mjs', brandProject({ ...example, directions: [{ ...direction, ...change }] })).status, 1, JSON.stringify(change));
+  }
+  assert.equal(run('preview.mjs', brandProject({ ...example, directions: Array(4).fill(direction) })).status, 1);
+  for (const logo of [LOGO.replace('fill="#000000"', 'fill="#123456"'), LOGO.replace('fill="#000000"', ''), LOGO.replace('<path', '<path stroke="#000000"'), LOGO.replace('0 0 64 64', '0 0 64 32'), LOGO.replace('</svg>', '<script>1</script></svg>'), LOGO.replace('<path', '<path onload="x"'), 'nope']) {
+    assert.equal(run('preview.mjs', brandProject(example, logo)).status, 1, logo);
+  }
+});
+
+const withLogo = (change) => ({ ...example, directions: [{ ...example.directions[0], logos: [{ ...example.directions[0].logos[0], ...change }] }] });
+
+test('brand-files.mjs writes the logo with or without the accent, and never overwrites silently', () => {
+  const file = brandProject();
+  const dir = dirname(file);
+  const svg = (name) => readFileSync(join(dir, `docs/brand/${name}.svg`), 'utf8');
+  assert.equal(JSON.parse(run('brand-files.mjs', file, dir).stdout).written.length, 5);
+  assert.ok(svg('logo').includes('#1f9966') && svg('logo').includes('#f26930'));
+  assert.ok(!svg('logo-black').includes('#FF0000') && !svg('logo-white').includes('#000000'));
+  assert.ok(svg('app-icon').includes('#101413') && svg('app-icon').includes('#f26930'));
+  const again = run('brand-files.mjs', file, dir);
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /Already there.*--force/);
+  const plain = brandProject(withLogo({ accent: false, icon: { ground: 'main', accent: false } }));
+  assert.equal(run('brand-files.mjs', plain, dir, '--force').status, 0);
+  assert.ok(!svg('logo').includes('#f26930') && !svg('app-icon').includes('#f26930'));
+
+  writeFileSync(join(dir, 'docs/Product.md'), template('Product'));
+  const brand = join(dir, 'docs/Brand.md');
+  writeFileSync(brand, template('Brand').replace('- **Files:** filled', '- **Files:** [logo](brand/logo.svg)'));
+  run('tokens.mjs', '--main', '#1f9966', '--write', brand);
+  assert.equal(check('docs', dir).ok, true);
+  rmSync(join(dir, 'docs/brand/logo.svg'));
+  assert.match(check('docs', dir).problems.join(), /brand\/logo\.svg, which does not exist/);
+});
+
+test('brand-files.mjs refuses an unapproved or impossible choice', () => {
+  const direction = example.directions[0];
+  for (const spec of [
+    { ...example, directions: [direction, direction] },
+    withLogo({ accent: undefined }),
+    withLogo({ icon: undefined }),
+    withLogo({ icon: { ground: 'main', accent: true } }),
+  ]) assert.equal(run('brand-files.mjs', brandProject(spec), base).status, 1);
+  const noAccent = LOGO.replace('#FF0000', '#000000');
+  assert.match(run('brand-files.mjs', brandProject(example, noAccent), base).stderr, /no accent shape/);
+});
+
+test('the brand-assets files keep the mark recolourable and name tokens that exist', () => {
+  const spec = load(brandProject());
+  const files = brandAssetsFiles(spec.name, approved(spec), 'public');
+  const identity = JSON.parse(files['docs/brand/brand.identity.json']);
+  const { color, font } = JSON.parse(files['design/tokens.json']);
+  assert.ok(files['docs/brand/mark.svg'].includes('fill="#000000"') && files['docs/brand/mark.svg'].includes('fill="#FF0000"'));
+  for (const mode of ['light', 'dark']) for (const name of [...Object.values(identity.colors), 'background']) assert.match(color[mode][name], /^#[0-9a-f]{6}$/);
+  assert.deepEqual(font[identity.font], { family: 'Fraunces', files: [{ file: 'Fraunces-600.ttf', weight: 600 }] });
+  assert.deepEqual(JSON.parse(files['brand.targets.json']), { targets: { favicons: { dir: 'public' } } });
+  const plain = load(brandProject(withLogo({ accent: false })));
+  const tokens = JSON.parse(brandAssetsFiles(plain.name, approved(plain))['design/tokens.json']);
+  assert.equal(tokens.color.light['logo-accent'], tokens.color.light['logo-ink']);
 });
 
 test('check.mjs docs reports unfilled text, missing sections and missing files', () => {
