@@ -30,7 +30,7 @@ The skill never bumps a version and never publishes; the version is the user's, 
 4. **Draft the entries**
    - Follow the humanize-and-unslop skill's style when it is installed. Otherwise write plain, specific sentences.
    - Start from `assets/changelog-entry.md.template` and match the style of the existing entries in that changelog (headings, bullets, tense). Write what a reader would notice, with no commit-hash dumps.
-   - One entry per changelog with commits: the root, and each package where `changed` is true. A package with no changes gets no entry; the version still moves on without one.
+   - One entry per changelog with commits: the root, and each package where `changed` is true. A package with no changes gets no entry. Some repos still publish it, so that all packages stay at one version; that is no reason to add one. The root entry lists what changed across the repo, so it is complete without the package entries.
    - Skip a changelog where `hasEntryForVersion` is true unless the user wants it replaced.
    - When `unreleased` is `has-entries`, merge that text into the entry and set `"replaceUnreleased": true`.
    - The release page is usually built from the changelog entry, so the entry is also the release notes. Write no separate notes file.
