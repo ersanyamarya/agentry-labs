@@ -1,60 +1,20 @@
-# Source Configuration for dig
+# Sources
 
-## Source Priority (default order)
-1. **Reddit** - r/all, subreddit-specific searches, sorted by new (last 30 days)
-2. **X/Twitter** - Search tweets, sorted by latest, filtered to top posts (10+ engagements)
-3. **YouTube** - Video results, sorted by relevance/upload date, filtered to recent uploads
-4. **Web** - DuckDuckGo search, filtered to recent pages, top community discussions
+Each source keeps at most 20 items from the last 30 days.
 
-## Per-Source Configuration
+| Source | Search | Minimum | What you get |
+|---|---|---|---|
+| `reddit` | reddit.com search, relevance, past month | 5 upvotes | title, link, score, date, top 3 comments of the 3 highest posts |
+| `x` | x.com search, Top tab, `since:` and `min_faves:` | 10 likes | post text, link, likes, author, date (from the post id) |
+| `youtube` | results filtered to this month | 500 views | title, link, views, channel, age |
+| `web` | DuckDuckGo, past month | none | title, link, snippet. No dates or engagement, so check the page before you call it recent |
 
-### Reddit
-- **Search query**: `r/all` or specific subreddit if topic is narrow
-- **Sort**: new (last 30 days) 
-- **Engagement floor**: minimum 5 upvotes for a post to be included
-- **Comments**: top comments per thread (up to 3 per thread)
-- **CSS selectors** (for model-aided extraction):
-  - Posts: `.Post`
-  - Title: `.Post-title` or `.title`
-  - Score: `.Score` or `.score`
-  - Comments: `.Comment`
-  - Comment score: `.Comment-score`
+Reddit's `search.json` is blocked in the browser; the script uses the normal search page.
 
-### X/Twitter
-- **Search query**: General topic search
-- **Sort**: latest
-- **Engagement floor**: minimum 10 likes/retweets for a post
-- **Posts**: max 20 per search
-- **CSS selectors** (for model-aided extraction):
-  - Posts: `[data-testid="tweet"]`
-  - Text: `[data-testid="tweetText"]`
-  - Likes: `[data-testid="like"]`
-  - Retweets: `[data-testid="retweet"]`
+## When a source returns nothing
 
-### YouTube
-- **Search query**: Topic search
-- **Sort**: relevance or date uploaded
-- **Views floor**: minimum 500 views for a video to be included
-- **Results**: max 15 per search
-- **CSS selectors** (for model-aided extraction):
-  - Videos: `.ytd-video-renderer`
-  - Title: `#video-title`
-  - Views: `.view-count`
-  - Channel: `.ytd-channel-name`
+Sites change their markup. Open the search URL with `ardia browse` and compare it with the selectors in `scripts/collect.mjs` (`EXTRACT`):
 
-### Web (DuckDuckGo)
-- **Search query**: Topic search
-- **Time filter**: Past month (if available)
-- **Results**: max 20 per search
-- **CSS selectors** (for model-aided extraction):
-  - Results: `.result`
-  - Title: `.result__a`
-  - Snippet: `.result__snippet`
-
-## Storage Format
-
-Each source run produces:
-- `${slug}-raw-${source}.md` - Raw research config + results
-- `${slug}-summary.md` - Synthesized brief (model-generated)
-
-All files are stored under `${LAST30DAYS_MEMORY_DIR}/` (defaults to `~/Documents/Last30Days/`).
+- a login or block page: the user has to sign in through Ardia
+- posts on screen but "no results on the page": the selectors are out of date
+- "none passed the date and engagement filters": the topic has little recent activity
