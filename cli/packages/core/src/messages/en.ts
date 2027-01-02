@@ -1017,6 +1017,8 @@ export const en = {
         `${name} was not found on this machine; nothing written.`,
       source: (name: string) =>
         `${name} is where the shared setup comes from; it cannot be turned on or off.`,
+      readsClaude: (name: string) =>
+        `${name} reads your Claude setup by itself, so there is nothing to turn on or off.`,
       alwaysOn: (name: string) =>
         `${name} is always on: agentry sync keeps it in step.`,
       noneToTurn: (turnOn: boolean) =>
@@ -1052,6 +1054,7 @@ export const en = {
     share: (kind: string, part: { shared: number; total: number } | null) =>
       part ? `${kind} ${part.shared} of ${part.total}` : `${kind} not shared`,
     readsClaudeSkills: "reads Claude's skills",
+    readsClaudeInstructions: "reads Claude's CLAUDE.md",
     byHand: "MCP servers are added by hand",
     inSettings: "instructions are set in its own settings",
     differ: (n: number) =>
@@ -2112,11 +2115,11 @@ export const en = {
     skipped: (agent: string, item: string, why: string) =>
       `${agent}: skipped ${item}: ${why}`,
     failed: (agent: string, item: string) => `${agent}: ${item} failed`,
+    stillOn: (item: string) =>
+      `Off in Claude, but this entry was written or changed outside agentry, so it still loads there. Remove it (backed up): agentry sync --replace ${item}`,
     noSuchLeft: (item: string) =>
       `${item} is not something sync leaves alone. agentry sync --dry-run lists what is.`,
     kept: (agent: string, item: string) =>
-    stillOn: (item: string) =>
-      `Off in Claude, but this entry was written or changed outside agentry, so it still loads there. Remove it (backed up): agentry sync --replace ${item}`,
       `${agent}: ${item} stays as it is, and sync no longer mentions it. To take Claude's instead: agentry sync --replace ${item}`,
     replacing: (agent: string, item: string, claude: boolean) =>
       claude

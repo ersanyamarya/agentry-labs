@@ -9,9 +9,15 @@ Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/
 - New `app-capture-setup` skill sets up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). It is in the `misc` bundle. Flutter, Rust GPUI, web apps, browser extensions, terminal apps and native iOS and Android apps are ready made; other stacks need their own harness.
 - New `run-act` skill runs a repo's GitHub Actions jobs on your machine with [act](https://nektosact.com/). It lists the jobs first, refuses the ones that publish or deploy, keeps `.env` files and secrets out, and shows only what failed. It is in the `misc` bundle.
 
+**More coding agents**
+
+- `agentry harness on <name>` now also shares your instructions with Goose, Droid, Grok Build, Kimi Code, Kiro, Mistral Vibe, Pi, Qoder, Qwen Code, Roo Code, Rovo Dev, Command Code, ForgeCode, CodeBuddy, Crush and Augment. The paths come from each agent's documentation or source code, listed in `docs/harness-config-sources.md`.
+- Amp, Crush, Augment and Devin for Terminal are known to read `~/.claude/skills` themselves, so they get no links. Devin also reads `~/.claude/CLAUDE.md`, so there is nothing to turn on.
+
 **Fixed**
 
 - `agentry catalog refresh` now follows `AGENTRY_CATALOG_REPO` when a catalog is already cached. Before, it kept fetching the source of the first clone and said the catalog was up to date.
+
 - `agentry mcp disable` and `agentry sync` now say when a server you turned off still loads in Copilot, OpenCode or another agent because its entry there was written or changed outside agentry. They give the command that removes it with a backup: `agentry sync --replace opencode:mcp/<name>`. Before, such an entry was skipped without a word. `agentry status` counts it as left alone.
 
 **Deprecated**

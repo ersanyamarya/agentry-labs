@@ -103,7 +103,11 @@ export const harnessSkillDirs = (
 /** Whether turning it on or off means anything: not Claude itself, not one that is always on, not one with nothing to give. */
 export const canTurn = (harness: Harness): boolean =>
   harness.skills.length > 0 &&
-  !(harness.readsClaudeSkills && harness.mcp === undefined) &&
+  !(
+    harness.readsClaudeSkills &&
+    harness.mcp === undefined &&
+    harness.instructions === undefined
+  ) &&
   !OWN_ENGINE.includes(harness.id);
 
 // The folder agentry links into for it: the shared one when it reads that, else its own.

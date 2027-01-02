@@ -40,7 +40,26 @@ Pick the skills you want afterwards: setup adds none. Open `agentry tui`, or run
 
 ![A skill is copied from the catalog into your library on this machine, where it costs nothing, then loaded, where it costs tokens; Claude Code reads it and Copilot and OpenCode are kept in sync](docs/images/how-it-fits.png)
 
-The catalog is this repo. `agentry catalog add` copies a skill into your library: a folder of topic bundles on your machine, where it costs nothing and is never published. `agentry shelf on <bundle>` loads a bundle for this project (`--global` for all projects), and that is when it starts to cost tokens. Copilot and OpenCode follow every change, and `agentry sync` catches up on anything changed outside agentry. `agentry harness` lists the other coding agents on your machine (Codex, Cursor, Antigravity and more), and `agentry harness on <name>` shares your setup with one. `agentry usage` shows which skills and MCP servers Claude Code and OpenCode really used in the last 30 days, next to what they cost.
+The catalog is this repo. `agentry catalog add` copies a skill into your library: a folder of topic bundles on your machine, where it costs nothing and is never published. `agentry shelf on <bundle>` loads a bundle for this project (`--global` for all projects), and that is when it starts to cost tokens. Copilot and OpenCode follow every change, and `agentry sync` catches up on anything changed outside agentry. `agentry usage` shows which skills and MCP servers Claude Code and OpenCode really used in the last 30 days, next to what they cost.
+
+## Supported coding agents
+
+Keep one setup in Claude Code and use it in your other agents. agentry knows 73 coding agents, and `agentry harness` lists the ones on your machine.
+
+| What the agent does | Agents | What agentry adds |
+|---|---|---|
+| **Always in step** | GitHub Copilot, OpenCode | Skills, agents, rules and MCP servers, on every change |
+| **Reads Claude's skills by itself** | Cursor, Amp, Augment, Crush, Devin for Terminal | MCP servers for Cursor; your instructions for Amp, Augment and Crush; Devin needs nothing |
+| **Reads `AGENTS.md` or a file like it** | Codex, Antigravity (app and `agy` CLI), Cline, CodeBuddy, Command Code, Droid, ForgeCode, Goose, Grok Build, Junie, Kimi Code, Kiro, Mistral Vibe, Pi, Qoder, Qwen Code, Roo Code, Rovo Dev, Zed | Skills and your instructions; MCP servers too for Codex and Antigravity |
+| **Reads skills only** | Gemini CLI, Hermes, Kilo Code, OpenHands, Trae, Warp, Windsurf and about 40 more | Skills |
+
+```bash
+agentry harness                    # which agents are here, and how much of your setup each one gets
+agentry harness on codex           # share your setup with one; --all for every installed one
+agentry harness off codex          # take it back
+```
+
+Every change shows a preview first, your own text in those files stays as it is, and your keys are never copied. Most entries come from each agent's documentation or source code, not from a run of the agent: the [sources](cli/docs/harness-config-sources.md) say which. If one is wrong for you, please [open an issue](https://github.com/ersanyamarya/agentry-labs/issues).
 
 ## What is in the repo
 

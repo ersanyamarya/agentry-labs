@@ -45,6 +45,7 @@ A command that writes shows a preview first and asks before it writes. Without a
 | `mcp`, `hook`, `plugin` | Turn servers, hooks and plugins on or off, add or edit servers |
 | `agents`, `rules` | List subagents and rule files |
 | `sync` | Share Claude's skills, agents and MCP servers with Copilot and OpenCode |
+| `harness` | List the other coding agents on this machine, and share your setup with one (Antigravity, Codex, Cursor and more) |
 | `tui`, `ui` | The two interactive views |
 
 Every flag and example is in the [command reference](https://github.com/ersanyamarya/agentry-labs/blob/main/cli/docs/commands.md). The [UI guide](https://github.com/ersanyamarya/agentry-labs/blob/main/cli/docs/ui.md) lists the keys of the terminal UI and what the web UI can do.

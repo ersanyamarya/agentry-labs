@@ -25,12 +25,23 @@ export interface HarnessItem {
   name: string;
   /** It gets your skills. Always true when canTurn is false. */
   on: boolean;
+  /** It loads ~/.claude/CLAUDE.md by itself. */
+  readsClaudeInstructions?: boolean;
   readsClaudeSkills: boolean;
   skills: Share;
   /** Claude Code: where the shared setup comes from. */
   source: boolean;
   state: "installed" | "settings";
 }
+
+const instructionsSummary = (item: HarnessItem): string => {
+  if (item.readsClaudeInstructions) {
+    return text.readsClaudeInstructions;
+  }
+  return item.instructionsInSettings
+    ? text.inSettings
+    : text.share(text.kinds.instructions, item.instructions);
+};
 
 /** "skills 12 of 14, instructions 2 of 2, MCP servers not shared yet": one line, the same in the CLI and both UIs. */
 export const harnessSummary = (item: HarnessItem): string =>
@@ -40,8 +51,6 @@ export const harnessSummary = (item: HarnessItem): string =>
         item.readsClaudeSkills
           ? text.readsClaudeSkills
           : text.share(text.kinds.skills, item.skills),
-        item.instructionsInSettings
-          ? text.inSettings
-          : text.share(text.kinds.instructions, item.instructions),
+        instructionsSummary(item),
         item.mcp ? text.share(text.kinds.mcp, item.mcp) : text.byHand,
       ].join(", ");

@@ -227,6 +227,38 @@ describe("which file", () => {
   });
 });
 
+describe("agents that read Claude's files", () => {
+  test("Crush reads the skills itself, so it gets the instructions and no links", async () => {
+    put(".claude/skills/one/SKILL.md", "---\nname: one\n---\n");
+    mkdirSync(at(".config/crush"), { recursive: true });
+    assert.equal(await turn(true, "crush"), 0);
+    assert.match(get(".config/crush/CRUSH.md"), /Always do X\./);
+    assert.ok(!existsSync(at(".agents/skills/one")));
+    assert.equal(await turn(false, "crush"), 0);
+    assert.ok(!existsSync(at(".config/crush/CRUSH.md")));
+  });
+
+  test("Devin reads CLAUDE.md too, so it cannot be turned on and gets no second copy", async () => {
+    mkdirSync(at(".config/devin"), { recursive: true });
+    assert.equal(await turn(true, "devin"), 1);
+    said(/reads your Claude setup by itself/);
+    assert.ok(!existsSync(at(".config/devin/AGENTS.md")));
+    const devin = createHarnesses(paths, { env: {} })
+      .entries(home)
+      .find(({ id }) => id === "devin");
+    assert.match(
+      devin ? harnessSummary(devin) : "",
+      /^reads Claude's skills, reads Claude's CLAUDE\.md, /
+    );
+  });
+
+  test("no harness that reads CLAUDE.md itself has a file to write it to", () => {
+    for (const item of HARNESSES) {
+      assert.ok(!(item.readsClaudeInstructions && item.instructions), item.id);
+    }
+  });
+});
+
 describe("repo-agents-md", () => {
   const repo = () => at("repo");
   const doctor = () => createDoctor(paths, io());

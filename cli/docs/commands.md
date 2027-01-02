@@ -104,6 +104,7 @@ The first run reads every log of the period (about 2 seconds for 1.5 GB). After 
 `agentry harness on codex` gives a coding agent every skill in `~/.claude/skills`, your instructions and your user MCP servers; `--all` does it for each installed one. `off` takes them back. Both preview first and need `--yes` without a terminal.
 
 - **One link per skill:** most agents read `~/.agents/skills`, so one link serves them all. The others (Hermes, Continue) get links in their own skill folder.
+- **Skills with scripts work in Antigravity:** tested with `agy` 1.6.5 on 2027-01-02. It loaded `release-prep` from `~/.agents/skills` and ran its script by full path, although only Claude Code fills in `${CLAUDE_SKILL_DIR}`.
 - **It stays in step:** `agentry sync` and every skill change follow the choice, saved in `~/.claude/agentry/harnesses.json`.
 - **Off removes only what agentry wrote,** and keeps the links while another agent that is on reads the same folder. To undo `on`, use `off`.
 - **If `~/.agents/skills` is a link to `~/.claude/skills`,** those agents have every skill already and agentry never writes there.
@@ -116,14 +117,23 @@ The first run reads every log of the period (about 2 seconds for 1.5 GB). After 
 | Antigravity | `~/.gemini/AGENTS.md` |
 | Zed, Amp | `~/.config/zed/AGENTS.md`, `~/.config/amp/AGENTS.md` |
 | Junie | `~/.junie/AGENTS.md` |
-| Cline | `~/.cline/rules/agentry.md` |
+| Cline, Roo Code, Augment | `agentry.md` in `~/.cline/rules`, `~/.roo/rules`, `~/.augment/rules` |
+| Crush | `~/.config/crush/CRUSH.md` |
+| Goose | `~/.config/goose/.goosehints` |
+| Droid, Grok Build, Qoder | `~/.factory/AGENTS.md`, `~/.grok/AGENTS.md`, `~/.qoder/AGENTS.md` |
+| Kimi Code, Kiro | `~/.kimi-code/AGENTS.md`, `~/.kiro/steering/AGENTS.md` |
+| Mistral Vibe, ForgeCode | `~/.vibe/AGENTS.md`, `~/.forge/AGENTS.md` |
+| Pi | `~/.pi/agent/AGENTS.md` (ignored while `AGENTS.override.md` has text) |
+| Command Code, Rovo Dev | `~/.commandcode/AGENTS.md`, `~/.rovodev/AGENTS.md` |
+| Qwen Code, CodeBuddy | `~/.qwen/QWEN.md`, `~/.codebuddy/CODEBUDDY.md` |
 
 - **No file to write:** Cursor keeps instructions in its settings. Gemini CLI gets skills only, because Antigravity reads its `GEMINI.md` too. For other agents no file is known yet.
 - **One file per repo:** with an agent on, doctor points out a repo that has `CLAUDE.md` but no `AGENTS.md`. `agentry fix --rule repo-agents-md` moves the text to `AGENTS.md` and leaves `@AGENTS.md` in `CLAUDE.md`. A plain `agentry fix` never does this.
 - **MCP servers:** Codex, Antigravity and Cursor get one entry per server in their own file (`~/.codex/config.toml`, `~/.gemini/config/mcp_config.json`, `~/.cursor/mcp.json`). The rest of the file stays byte for byte the same. For other agents, add them by hand.
 - **Your keys are never copied.** An entry only names variables, and `on` lists the ones to set before that agent starts. An app opened from the Dock does not see variables from your shell profile.
 - **Some servers are skipped, with the reason:** Antigravity has no documented way to read a variable, so a server that needs one is left out. Codex and Antigravity do not connect to SSE servers. Details: [harness-config-sources.md](harness-config-sources.md).
-- **Always on:** Copilot and OpenCode. Cursor reads Claude's skills by itself, so `on` gives it your MCP servers only.
+- **Always on:** Copilot and OpenCode.
+- **Some read Claude's files by themselves:** Cursor, Amp, Crush and Augment load `~/.claude/skills`, so `on` gives Cursor your MCP servers and the others your instructions. Devin for Terminal loads your skills and `~/.claude/CLAUDE.md`, so there is nothing to turn on.
 - **Careful with Hermes:** it can rewrite skills while it works, and through a link that changes your Claude skill. The preview says so.
 
 The table is `packages/core/src/harnesses.ts`. `node scripts/harness-drift.mjs` (repo root) compares it with the list in `vercel-labs/skills` that it started from.

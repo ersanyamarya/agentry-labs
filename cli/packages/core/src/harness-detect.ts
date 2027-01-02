@@ -207,6 +207,9 @@ export const createHarnesses = (
             ...(harness.instructionsInSettings && {
               instructionsInSettings: true,
             }),
+            ...(harness.readsClaudeInstructions && {
+              readsClaudeInstructions: true,
+            }),
             ...shares(harness),
           },
         ];

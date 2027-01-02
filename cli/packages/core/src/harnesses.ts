@@ -45,6 +45,8 @@ export interface Harness {
   name: string;
   /** A file next to `instructions` that it reads instead when that one has text. */
   overrideFile?: string;
+  /** It loads ~/.claude/CLAUDE.md by itself, so a second copy would load twice. */
+  readsClaudeInstructions?: boolean;
   /** It loads Claude's user skills from ~/.claude/skills by itself. */
   readsClaudeSkills?: boolean;
   /** The user-level skill folders it reads. */
@@ -169,6 +171,7 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     commands: ["amp"],
     instructions: "$config/amp/AGENTS.md",
+    readsClaudeSkills: true,
   },
   {
     id: "astrbot",
@@ -183,6 +186,9 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     commands: ["auggie"],
     extensions: ["augment.vscode-augment"],
+    readsClaudeSkills: true,
+    // One of the files in its rules folder.
+    instructions: "~/.augment/rules/agentry.md",
   },
   {
     id: "autohand-code",
@@ -220,6 +226,7 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.codebuddy/skills"],
     commands: ["codebuddy"],
     apps: ["CodeBuddy"],
+    instructions: "~/.codebuddy/CODEBUDDY.md",
   },
   {
     id: "codemaker",
@@ -232,6 +239,7 @@ export const HARNESSES: Harness[] = [
     name: "Command Code",
     folders: ["~/.commandcode"],
     skills: ["~/.agents/skills"],
+    instructions: "~/.commandcode/AGENTS.md",
   },
   {
     id: "continue",
@@ -252,6 +260,8 @@ export const HARNESSES: Harness[] = [
     folders: ["$config/crush"],
     skills: ["~/.agents/skills"],
     commands: ["crush"],
+    readsClaudeSkills: true,
+    instructions: "$config/crush/CRUSH.md",
   },
   {
     id: "deepagents",
@@ -266,6 +276,8 @@ export const HARNESSES: Harness[] = [
     folders: ["$config/devin"],
     skills: ["~/.agents/skills"],
     commands: ["devin"],
+    readsClaudeSkills: true,
+    readsClaudeInstructions: true,
   },
   {
     id: "dexto",
@@ -280,6 +292,7 @@ export const HARNESSES: Harness[] = [
     folders: ["~/.factory"],
     skills: ["~/.agents/skills"],
     commands: ["droid"],
+    instructions: "~/.factory/AGENTS.md",
   },
   {
     id: "firebender",
@@ -294,6 +307,8 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     commands: ["forge"],
     ambiguousCommand: true,
+    envFolder: "FORGE_CONFIG",
+    instructions: "~/.forge/AGENTS.md",
   },
   {
     id: "fx",
@@ -309,6 +324,7 @@ export const HARNESSES: Harness[] = [
     commands: ["goose"],
     ambiguousCommand: true,
     apps: ["Goose"],
+    instructions: "$config/goose/.goosehints",
   },
   {
     id: "grok",
@@ -317,6 +333,7 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     envFolder: "GROK_HOME",
     commands: ["grok"],
+    instructions: "~/.grok/AGENTS.md",
   },
   {
     id: "hermes-agent",
@@ -374,6 +391,8 @@ export const HARNESSES: Harness[] = [
     folders: ["~/.kimi-code", "~/.kimi"],
     skills: ["~/.agents/skills"],
     commands: ["kimi"],
+    envFolder: "KIMI_CODE_HOME",
+    instructions: "~/.kimi-code/AGENTS.md",
   },
   {
     id: "kiro-cli",
@@ -382,6 +401,7 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     commands: ["kiro-cli", "kiro"],
     apps: ["Kiro"],
+    instructions: "~/.kiro/steering/AGENTS.md",
   },
   {
     id: "kode",
@@ -423,6 +443,7 @@ export const HARNESSES: Harness[] = [
     envFolder: "VIBE_HOME",
     commands: ["vibe"],
     ambiguousCommand: true,
+    instructions: "~/.vibe/AGENTS.md",
   },
   {
     id: "moxby",
@@ -470,6 +491,8 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     commands: ["pi"],
     ambiguousCommand: true,
+    instructions: "~/.pi/agent/AGENTS.md",
+    overrideFile: "AGENTS.override.md",
   },
   {
     id: "pochi",
@@ -491,6 +514,7 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     commands: ["qodercli"],
     apps: ["Qoder"],
+    instructions: "~/.qoder/AGENTS.md",
   },
   {
     id: "qoder-cn",
@@ -505,6 +529,7 @@ export const HARNESSES: Harness[] = [
     skills: ["~/.agents/skills"],
     envFolder: "QWEN_HOME",
     commands: ["qwen"],
+    instructions: "~/.qwen/QWEN.md",
   },
   {
     id: "reasonix",
@@ -519,12 +544,15 @@ export const HARNESSES: Harness[] = [
     folders: ["~/.roo"],
     skills: ["~/.agents/skills"],
     extensions: ["rooveterinaryinc.roo-cline"],
+    // One of the files in its rules folder.
+    instructions: "~/.roo/rules/agentry.md",
   },
   {
     id: "rovodev",
     name: "Rovo Dev",
     folders: ["~/.rovo", "~/.rovodev"],
     skills: ["~/.agents/skills"],
+    instructions: "~/.rovodev/AGENTS.md",
   },
   {
     id: "sarvam-code",

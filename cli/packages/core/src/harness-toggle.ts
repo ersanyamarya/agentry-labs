@@ -284,6 +284,15 @@ export const createHarnessToggle = (
     }
   };
 
+  const cannotTurn = (item: Harness): string => {
+    if (item.id === "claude-code") {
+      return words.source(item.name);
+    }
+    return item.readsClaudeInstructions
+      ? words.readsClaude(item.name)
+      : words.alwaysOn(item.name);
+  };
+
   const run = async ({
     all = false,
     dryRun = false,
@@ -307,9 +316,7 @@ export const createHarnessToggle = (
         ? on && !found.some(({ id }) => id === item.id)
           ? words.notFound(item.name)
           : undefined
-        : item.id === "claude-code"
-          ? words.source(item.name)
-          : words.alwaysOn(item.name);
+        : cannotTurn(item);
       if (why !== undefined) {
         err(core.refused(why));
         return 1;

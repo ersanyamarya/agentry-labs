@@ -303,6 +303,7 @@ const harnessSchema = z.object({
   instructionsInSettings: z.boolean().optional(),
   mcp: shareSchema.nullable(),
   name: z.string(),
+  readsClaudeInstructions: z.boolean().optional(),
   readsClaudeSkills: z.boolean(),
   skills: shareSchema,
   source: z.boolean(),
