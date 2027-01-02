@@ -2,7 +2,7 @@
 
 The engine knows a record only through one `RecordType`. A new type needs that and its screen; no engine file changes.
 
-1. Check the server gives the type what [spec.md](spec.md) lists under "What the server must support". Stop if it does not.
+1. Check the server gives the type what [server-contract.md](server-contract.md) lists. Stop if it does not.
 2. Regenerate the client so `create`, `update`, `delete` and `list` exist for the type.
 3. Write the record type from `assets/record_type.dart.template` in the owning feature. Each call returns the server's
    record as JSON with `id` and `version` (`recordJson`).
@@ -11,7 +11,7 @@ The engine knows a record only through one `RecordType`. A new type needs that a
 5. Screen: show `repository.visible(type, parentId: …)` and read fields from `row.shown`. Write with `repository.create`,
    `edit` (pass `baseVersion`, the version the form was filled from) and `delete` (ask first and name `unsentChildren`).
    Show an empty list only when `repository.isLoaded(…)` (P4). Call `controller.open(parentId)` for the open parent.
-6. Show the change in the changes list and the status (P1 to P3 in the spec).
+6. Show the change in the changes list and the status (P1 to P3 in `docs/sync-engine-rules.md`).
 
 ## Limits of the engine as shipped
 
@@ -23,4 +23,4 @@ The engine knows a record only through one `RecordType`. A new type needs that a
 
 With a fake server that can hold, drop and repeat answers: an offline create survives a restart, a lost answer is retried
 with the same key, a child waits for its parent, and a refused version keeps both texts. The full list is under "Tests" in
-[spec.md](spec.md).
+the app's `docs/sync-engine-rules.md`.

@@ -1,7 +1,7 @@
 ---
 name: app-capture-setup
 author: Sanyam Arya
-description: Set up repeatable screenshots and user-journey videos of an app from one capture.yaml, on made-up demo data, using stack-capture (@gentlemans-stack/capture). Finds the project's apps and stacks, agrees the demo data, screens and videos with the user, writes the demo code and harness, and runs the first capture. Use when the user asks to "set up screenshots for this app", "record a demo video of my app", "set up capture.yaml", "add an App Store preview video", "put my screenshots in a device frame", "add a screen or journey to the capture", or "screenshot my app with fake data". Flutter, Rust GPUI, web apps, browser extensions, terminal apps, VS Code extensions and native iOS, Android and macOS apps are ready made; other stacks need their own harness. Captures the running app and can frame the pictures; composing social cards, banners or store artwork is image-artifact-setup.
+description: "Set up repeatable screenshots and demo videos of a running app from one capture.yaml on made-up data, using stack-capture (Flutter, web, extensions, terminal, GPUI, VS Code, native). Use for \"set up screenshots\", \"record a demo video\", \"App Store preview\", \"screenshots in a device frame\" or \"add a screen to the capture\". Social cards, banners and store artwork: image-artifact-setup."
 argument-hint: "[app-folder]"
 ---
 

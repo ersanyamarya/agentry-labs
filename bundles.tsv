@@ -27,11 +27,9 @@ flutter	skills/flutter-lib-refactor
 flutter	skills/flutter-logging-strategy
 flutter	skills/flutter-quality-gate
 flutter	skills/flutter-sync-engine
-flutter	skills/theme-hardcoding-audit
 flutter-assets	skills/flutter-brand-icons
 flutter-assets	skills/flutter-bundle-google-fonts
 flutter-assets	skills/flutter-device-scripts-setup
-flutter-assets	skills/flutter-store-assets
 mongodb	skills/mongodb-data-modeling
 mongodb	skills/mongoose-schema-docs
 video	skills/youtube-upload-kit

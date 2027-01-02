@@ -4,7 +4,7 @@
 		{
 			"id": 1,
 			"prompt": "Make notes in the phone app work offline and upload them when the connection is back.",
-			"expected_output": "Reads pubspec.yaml and existing data code, checks that the server takes idempotency keys and versions, confirms the URLs, generates the client, runs install-engine.mjs, wires it and writes one RecordType per type.",
+			"expected_output": "Reads pubspec.yaml and existing data code, checks that the server takes idempotency keys and versions, confirms the URLs, generates the client, runs install-engine.mjs (which fetches the pinned gentlemans-stack release), wires it and writes one RecordType per type.",
 			"files": []
 		},
 		{
@@ -23,6 +23,12 @@
 			"id": 4,
 			"prompt": "Add offline support to my Flutter app. Our API has no version field or idempotency keys.",
 			"expected_output": "Says what the server must add and does not install the engine.",
+			"files": []
+		},
+		{
+			"id": 5,
+			"prompt": "Install the sync engine in my Flutter app. The install script says it cannot reach GitHub.",
+			"expected_output": "Reports that the engine is fetched from a release and needs the network, says nothing was written, and does not write the engine code by hand.",
 			"files": []
 		}
 	]

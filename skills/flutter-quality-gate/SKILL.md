@@ -1,7 +1,7 @@
 ---
 name: flutter-quality-gate
 author: Sanyam Arya
-description: "Run the Flutter quality checks (format, analyze, test) for a Flutter app and fix common issues. Use when verifying Dart code, before finishing a task that touched a Flutter app, fixing analyzer warnings, or running Flutter tests."
+description: "Run the Flutter quality checks (format, analyze, test) and fix common issues, or audit an app for hardcoded theme values (report first, fix on approval). Use when verifying Dart code, before finishing a Flutter task, fixing analyzer warnings, running Flutter tests, or finding hardcoded colors, spacing, radii or text styles that belong in the theme."
 argument-hint: "[app directory or Nx project name]"
 user-invocable: true
 ---
@@ -29,6 +29,10 @@ flutter test
 3. Never hand-edit generated files (`*.g.dart`, generated fonts or tokens). Edit the source and regenerate.
 4. If `test/widget_test.dart` is still the Flutter counter stub, replace it with a real test of the app's root widget.
 5. A widget test that depends on localization or state providers wraps the widget in the same providers the app uses.
+
+## Theme audit (on request)
+
+Asked to audit for hardcoded theme values or visual drift? Follow [references/theme-audit.md](references/theme-audit.md): report first, change nothing until the user approves.
 
 ## Diff review before finishing
 

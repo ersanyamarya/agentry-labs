@@ -20,9 +20,15 @@ Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/
 
 - `agentry mcp disable` and `agentry sync` now say when a server you turned off still loads in Copilot, OpenCode or another agent because its entry there was written or changed outside agentry. They give the command that removes it with a backup: `agentry sync --replace opencode:mcp/<name>`. Before, such an entry was skipped without a word. `agentry status` counts it as left alone.
 
-**Deprecated**
+**Changed skills**
 
-- `flutter-store-assets` runs the old `image-gen-tools` and now triggers only when you name it or the tool. Move to `app-capture-setup` and `brand-assets`.
+- `flutter-sync-engine` now downloads the engine, its tests and its rules from the gentlemans-stack `v2.0.0` release, instead of carrying its own copy.
+- `flutter-quality-gate` can now audit an app for hardcoded theme values. It reports first and changes nothing until you approve.
+
+**Removed skills**
+
+- `flutter-store-assets` is gone. Use `app-capture-setup` for screenshots and videos, and `@gentlemans-stack/brand-assets` for store artwork.
+- `theme-hardcoding-audit` is gone. Its audit is now part of `flutter-quality-gate`.
 
 ## 1.5.0 (2026-12-23)
 

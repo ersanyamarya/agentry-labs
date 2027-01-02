@@ -3,7 +3,7 @@
 With Riverpod, `lib/core/sync/start_sync.dart` does the wiring: it opens the store, follows the network and the app's life
 cycle, and offers retry or delete when saved data cannot be read (S6). `sync_providers.dart` exposes `syncProvider` (null when
 the store could not open) and `syncHolderProvider`. It logs to `appLog` in `lib/core/logging/app_logger.dart`; the installer
-writes a minimal one when the app has none.
+writes the stack's when the app has none: call its `initLogging()` first in `main`, or the engine's warnings are lost.
 
 `main` calls this before `runApp`:
 

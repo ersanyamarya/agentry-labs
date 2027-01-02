@@ -65,7 +65,7 @@ final dioProvider = Provider<Dio>((ref) {
 /// Only your repository layer should consume this directly — screens and
 /// feature providers should go through the repository instead, so they get
 /// the offline-first Hive read path rather than a bare network call. See
-/// the specification in docs/sync-engine.md, if the app has the engine.
+/// the specification in docs/sync-engine-rules.md, if the app has the engine.
 final apiClientProvider = Provider<__ROOT_CLIENT_CLASS__>((ref) {
   return __ROOT_CLIENT_CLASS__(ref.watch(dioProvider));
 });

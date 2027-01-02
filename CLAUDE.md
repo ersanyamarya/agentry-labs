@@ -128,7 +128,6 @@ claude -p "/image-artifact-setup"
 | `flutter-lib-refactor` | flutter |
 | `flutter-logging-strategy` | flutter |
 | `flutter-quality-gate` | flutter |
-| `flutter-store-assets` | flutter-assets |
 | `flutter-sync-engine` | flutter |
 | `generate-commit-message` | general |
 | `gpui` | rust |
@@ -149,7 +148,6 @@ claude -p "/image-artifact-setup"
 | `skill-architect` | general |
 | `swift` | swift |
 | `sync-docs-from-diff` | misc |
-| `theme-hardcoding-audit` | flutter |
 | `write-linkedin-post` | linkedin |
 | `write-project-readme` | misc |
 | `youtube-upload-kit` | video |

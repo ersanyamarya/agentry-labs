@@ -18,6 +18,18 @@
       "prompt": "the theme file generated from tokens has a wrong color, can you fix it quickly",
       "expected_output": "Refuses to hand-edit the generated file, finds the source (token file named in CLAUDE.md), edits it, runs the repo's generator and its check, then runs analyze and test.",
       "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "audit the app for hardcoded theme values and give me a report",
+      "expected_output": "Finds the theme source of truth, scans widgets for literal colors, spacing, radii, text styles and decorations, labels each finding theme-token, local-exception or design-choice, reports by file and asks before changing anything.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "some screens feel off from the rest, find the local colors and text styles that should live in the theme",
+      "expected_output": "Reports the drift by file with a recommended fix and confidence, edits no file until the user approves, and uses the app's own theme accessors rather than assumed ones.",
+      "files": []
     }
   ]
 }

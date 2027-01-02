@@ -6,8 +6,8 @@ argument-hint: "App folder, schema URL or the type to sync"
 
 # Flutter Sync Engine
 
-The engine and test files in `${CLAUDE_SKILL_DIR}/assets/` are copied from gentlemans-stack's Phase 13 work on top of commit
-98fbe29 (uncommitted when copied; release 1.5.0 is the last release). `references/spec.md` is its specification.
+The engine, its tests and its rules are [gentlemans-stack](https://github.com/ersanyamarya/gentlemans-stack)'s, fetched from a
+pinned release at install time; this skill keeps no copy.
 
 Run every command from the Flutter app's folder (the one whose `pubspec.yaml` has `flutter:`). Stop if there is none.
 Generated API files are outputs: regenerate them, never edit them.
@@ -20,7 +20,7 @@ Generated API files are outputs: regenerate them, never edit them.
 | Read saved data offline or accept offline writes | "Client", then "Engine". |
 | Engine exists; add a type | Use the project's `add-synced-record` skill if it has one. Else follow [adding-a-synced-entity.md](references/adding-a-synced-entity.md). |
 | Schema changed | Run the sync script or task, then `flutter analyze` and fix the record types and screens. |
-| Explain behavior or an edge case | Read [spec.md](references/spec.md), or the app's `docs/sync-engine.md`. |
+| Explain behavior or an edge case | Read the app's `docs/sync-engine-rules.md` (without the engine, `install-engine.mjs --dry-run` names the release). |
 
 ## Client
 
@@ -45,18 +45,21 @@ Generated API files are outputs: regenerate them, never edit them.
 
 ## Engine
 
-1. Read "What the server must support" in [spec.md](references/spec.md) and check the backend's schema and code. The engine
+1. Read [server-contract.md](references/server-contract.md) and check the backend's schema and code. The engine
    needs idempotency keys and record versions. If they are missing, tell the user what the server must add and stop.
 2. Ask whether the app may be used without signing in (G1 to G6).
 3. `flutter pub add dio hive_ce hive_ce_flutter logging connectivity_plus`, plus `flutter_riverpod` for the app wiring. No Hive adapters or `hive_ce_generator`: rows are
    JSON text.
-4. `node ${CLAUDE_SKILL_DIR}/scripts/install-engine.mjs` copies the engine into `lib/core/sync/`, its tests into `test/sync/`
-   and the specification into `docs/sync-engine.md`. It keeps existing files; for those, compare with the templates and ask
-   before replacing. Without `flutter_riverpod` it leaves out `start_sync.dart` and `sync_providers.dart`.
+4. `node ${CLAUDE_SKILL_DIR}/scripts/install-engine.mjs` fetches a pinned gentlemans-stack release (the tag is `REF` in the
+   script) and writes the engine into `lib/core/sync/`, its tests into `test/sync/` and its rules into
+   `docs/sync-engine-rules.md`. It needs the network; if it fails it writes nothing, so report the error and do not write the
+   engine by hand. It keeps existing files: compare and ask before `--force`. `--ref <tag>` takes another release, which can
+   differ from what this skill describes. `--dry-run` lists the files. Without `flutter_riverpod` it leaves out
+   `start_sync.dart` and `sync_providers.dart`.
 5. Follow [wiring.md](references/wiring.md) to write the app's `SyncSession` (`--wiring` adds the stack's).
 6. Follow [adding-a-synced-entity.md](references/adding-a-synced-entity.md) for each type the user named (starting from
    `assets/record_type.dart.template`). Invent none.
-7. Add tests for the new types and the wiring from the "Tests" list in the spec, then run `flutter analyze` and
+7. Add tests for the new types and the wiring from the "Tests" list in `docs/sync-engine-rules.md`, then run `flutter analyze` and
    `flutter test`.
 
 Rows are not encrypted (S8), and on the web they live in memory, so a reload loses unsent changes (S7). Say so to the user.

@@ -1,7 +1,7 @@
 ---
 name: flutter-brand-icons
 author: Sanyam Arya
-description: Generate every app icon and native splash asset for a Flutter project from one single-color logo SVG, with colors taken from the project's brand doc, design doc, or Dart app theme. Saves the SVG into the project, writes a small config file, runs the skill's own sharp-based generator in place, writes flutter_launcher_icons.yaml and flutter_native_splash.yaml, then runs both packages. In a gentlemans-stack project (brand-assets tool) it leaves generation to `pnpm brand` and writes no config. Store listing icons are not made here; the stack's brand-assets store target owns them. Use when the user asks to "generate app icons from an SVG", "set up the splash screen", "regenerate launcher icons", "make the icons match the brand colors", "set up flutter_launcher_icons / flutter_native_splash", or pastes a logo SVG in a Flutter repo. Flutter projects only.
+description: "Generate a Flutter app's icons and native splash from one single-color logo SVG, colored from its brand doc or theme (gentlemans-stack projects: leaves it to `pnpm brand`). Use for \"generate app icons\", \"set up the splash screen\", \"regenerate launcher icons\", flutter_launcher_icons / flutter_native_splash, or a logo SVG pasted in a Flutter repo. Flutter only; no store listing icons."
 argument-hint: "[logo.svg path or pasted <svg>] [--wordmark <svg>] [--theme <file>]"
 ---
 
