@@ -35,6 +35,7 @@ Remember, before writing any code:
 │   ├── production-readiness-audit/ # Judge an app on 33 engineering checks (fast, looks good, secure, scalable, reliable) where they apply; changes no code
 │   ├── project-spec/           # Interview the user about a new project (no code yet) and write docs/Product.md and docs/Brand.md; scripts compute every colour, contrast ratio and type size, and draw a preview page of the palette, fonts and logo variants
 │   ├── release-prep/           # Prepare a release: last tag, version-vs-tag check, commits since the tag, root and per-package changelog entries written after the user confirms; never bumps; commits, tags and pushes only on a yes for each (prep.mjs + judgment)
+│   ├── run-act/                # Run GitHub Actions jobs locally with act (act.mjs judges every job, refuses ones that publish, keeps secrets out, condenses the log; model explains failures)
 │   ├── run-fallow/             # Run fallow CLI for dead code, dupes, complexity, security
 │   ├── rust/                   # Rust project setup, lint table, final checks and the rules no tool enforces
 │   ├── rust-rewrite/           # Port TypeScript, JavaScript, Python or Swift to Rust and prove old and new behave the same (MIT, partly based on Fldicoahkiin/rust-rewrite)
@@ -141,6 +142,7 @@ claude -p "/image-artifact-setup"
 | `production-readiness-audit` | misc |
 | `project-spec` | misc |
 | `release-prep` | general |
+| `run-act` | misc |
 | `run-fallow` | web |
 | `rust` | rust |
 | `rust-rewrite` | rust |

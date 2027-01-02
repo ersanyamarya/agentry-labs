@@ -44,10 +44,15 @@ waitfor '[ -s "$T/calls.log" ] && [ ! -d "$LOCK" ]'
 check "stale lock replaced, agentry ran" "$(calls)" 1
 
 echo "config folder not writable"
-rm -rf "$T/home/.claude"; mkdir -p "$T/home/.claude"; chmod 500 "$T/home/.claude"
-: > "$T/calls.log"
-PATH="$T/bin:/usr/bin:/bin" sh "$SCRIPT" < /dev/null; check "exits 0" "$?" 0
-chmod 700 "$T/home/.claude"
-check "agentry not run" "$(calls)" 0
+if [ "$(id -u)" = 0 ]; then
+  echo "  skip root can write to any folder"
+else
+  rm -rf "$T/home/.claude"; mkdir -p "$T/home/.claude"; chmod 500 "$T/home/.claude"
+  : > "$T/calls.log"
+  PATH="$T/bin:/usr/bin:/bin" sh "$SCRIPT" < /dev/null; check "exits 0" "$?" 0
+  sleep 0.3 # a wrongly started background run needs time to reach calls.log
+  chmod 700 "$T/home/.claude"
+  check "agentry not run" "$(calls)" 0
+fi
 
 if [ "$fail" -eq 0 ]; then echo "all passed"; else echo "$fail failed"; exit 1; fi

@@ -25,6 +25,7 @@ Every skill, rule and guidance file in this repo. Each skill's bundle is set in 
 | `compliance-audit` | Audit an app against the SaveMySlop checklist of legal traps AI-built apps ship with (trackers before consent, exposed keys, privacy policy, subscriptions, AI disclosure, app stores). Fetches the live checklist, judges each applicable check with file evidence, reports fixes by severity, changes no code. |
 | `production-readiness-audit` | Audit an app against 33 engineering checks (Fast, Looks good, Secure, Scalable, Reliable), only where each applies, with file evidence and fixes by severity; changes no code. |
 | `project-spec` | Interview you about a brand new project, then write `docs/Product.md` and `docs/Brand.md` for coding agents. Scripts compute every colour, contrast ratio and type size from one Main colour, and a preview page shows the palette, fonts, and logo and app icon options with and without the accent colour for approval. Can hand the approved logo to `@gentlemans-stack/brand-assets`; stops when the folder already has code. |
+| `run-act` | Run a repo's GitHub Actions jobs on your machine with [act](https://nektosact.com/) before you push. Lists the jobs with a verdict, refuses the ones that publish or deploy, keeps `.env` files and secrets out, and tells a real failure from a difference between act and GitHub |
 | `sync-docs-from-diff` | Update repo documentation from a git diff. |
 | `write-project-readme` | Draft or refresh a project README from Product.md, Brand.md, and the repository structure. |
 

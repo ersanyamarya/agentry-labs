@@ -121,6 +121,20 @@ describe("catalog kinds", () => {
     assert.match(stdout, /^general +mcp\/docs +- +not added$/m);
   });
 
+  test("refresh follows AGENTRY_CATALOG_REPO when a clone of another source is cached", () => {
+    catalog("refresh");
+    const other = join(fx.root, "other");
+    execFileSync("git", ["clone", "-q", origin, other]);
+    origin = other;
+    write(
+      join(other, "skills/beta/SKILL.md"),
+      "---\nname: beta\ndescription: Beta does a thing\n---\n"
+    );
+    commit("beta");
+    catalog("refresh");
+    assert.match(catalog("list").stdout, /beta/);
+  });
+
   test("agents: dry run, user and project targets, never overwrites", () => {
     catalog("refresh");
     assert.match(

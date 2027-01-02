@@ -4,9 +4,14 @@ Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/
 
 ## Unreleased
 
-**New skill**
+**New skills**
 
 - New `app-capture-setup` skill sets up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). It is in the `misc` bundle. Flutter, Rust GPUI, web apps, browser extensions, terminal apps and native iOS and Android apps are ready made; other stacks need their own harness.
+- New `run-act` skill runs a repo's GitHub Actions jobs on your machine with [act](https://nektosact.com/). It lists the jobs first, refuses the ones that publish or deploy, keeps `.env` files and secrets out, and shows only what failed. It is in the `misc` bundle.
+
+**Fixed**
+
+- `agentry catalog refresh` now follows `AGENTRY_CATALOG_REPO` when a catalog is already cached. Before, it kept fetching the source of the first clone and said the catalog was up to date.
 
 **Deprecated**
 

@@ -25,7 +25,7 @@ import {
   rmSync,
   statSync,
 } from "node:fs";
-import { basename, dirname, join, relative } from "node:path";
+import { basename, dirname, join, relative, resolve } from "node:path";
 import type { ReconcileScopeItem } from "./agents-reconcile.js";
 import {
   defaultConfirm,
@@ -276,6 +276,10 @@ export const createCatalog = (
   const refresh = (): number => {
     try {
       if (existsSync(join(dir, ".git"))) {
+        // The cached clone may come from another source than the one asked for now. A local path is made absolute,
+        // because git would read it from inside the clone.
+        const source = existsSync(repo) ? resolve(repo) : repo;
+        run(["-C", dir, "remote", "set-url", "origin", source]);
         // A depth-1 clone cannot fast-forward (its history is rewritten), so fetch the tip and move to it.
         run(["-C", dir, "fetch", "--depth", "1", "origin", "HEAD"]);
         run(["-C", dir, "reset", "--hard", "FETCH_HEAD"]);
