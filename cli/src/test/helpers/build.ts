@@ -38,6 +38,8 @@ const upToDate = (): boolean => {
 };
 
 export default () => {
+  // Linux runners and some shells set it, and it would send "$config" paths outside each test's temp home.
+  Reflect.deleteProperty(process.env, "XDG_CONFIG_HOME");
   if (upToDate()) {
     return;
   }
