@@ -24,6 +24,7 @@ FAILED=0
 export HOME="$WORK/home" npm_config_prefix="$WORK/npm-global" npm_config_cache="$WORK/npm-cache" TMPDIR="$WORK/tmp" DO_NOT_TRACK=1
 export PATH="$npm_config_prefix/bin:$NODE_DIR:/usr/bin:/bin"
 unset CLAUDE_CONFIG_DIR COPILOT_HOME XDG_CONFIG_HOME AGENTRY_HOME
+export OPENCODE_APP_CLI="" # setup.sh would otherwise use the CLI inside macOS's OpenCode.app, which clashes with a running one
 mkdir -p "$HOME/.config/opencode" "$npm_config_prefix" "$TMPDIR"
 echo "node $(node --version), npm $(npm --version), HOME=$HOME"
 
