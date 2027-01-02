@@ -50,13 +50,13 @@ Create a single module — `lib/core/logging/app_logger.dart` or wherever the pr
 
 Three properties make this file work, and all three are worth preserving when you adapt it:
 
-**It is the only file that imports `package:logging`.** Everything else imports *this* file and gets a ready-made logger. That keeps the level policy, the sink format, and the redaction rule in one reviewable place instead of spread across every feature.
+**It is the only file that configures logging.** It sets the level, attaches the sink and documents the levels and the redaction rule, so they are reviewable in one place. A subsystem declares its own child, such as `final _log = Logger('app.sync');`, where it logs.
 
 **It is the only remaining legal `print`/`debugPrint` site, because it *is* the sink.** This sounds contradictory until you state it plainly: the ban applies to call sites, not to the implementation of the sink. Say so in the file, or the next person will "fix" it. Prefer `debugPrint` over `print` — it throttles output, so Android's logcat doesn't drop lines under bursty logging, and it satisfies the `avoid_print` lint that most strict lint sets enable.
 
 **The sink must format `error` and `stackTrace` itself.** This is the trap worth knowing about, because the broken version looks finished: `LogRecord.toString()` renders only `[LEVEL] loggerName: message`. It does **not** include the error or the stack. So a sink written as `onRecord.listen((r) => debugPrint('$r'))` silently discards both — every call site can be passing its exception correctly and nothing ever reaches the console. If someone reports "we log errors but there's never anything useful in there", check the sink before checking the call sites.
 
-**Named loggers form a dotted hierarchy, one per subsystem.** `logging` uses dot-separated names as its hierarchy convention. Give the project a single root prefix (its name) plus one child per genuine subsystem — networking, persistence, auth, and whatever the app's core domain is. Keep the root logger too: global error handlers log things that belong to no subsystem.
+**Named loggers form a dotted hierarchy, one per subsystem.** `logging` uses dot-separated names as its hierarchy convention. Keep the project's root prefix, or use `app`, plus one child per genuine subsystem — networking, persistence, auth, and whatever the app's core domain is. Keep the root logger too: global error handlers log things that belong to no subsystem.
 
 Pick subsystems by *where you'd look during an incident*, not by folder structure. Five or six is plenty. A logger per feature folder is the failure mode — it produces names nobody remembers and no filtering benefit.
 
@@ -142,7 +142,7 @@ Establish this as an explicit list, because "don't log secrets" is too vague to 
 
 **Then check what logs *around* your loggers.** An HTTP client's own logging interceptor — Dio's `LogInterceptor`, `PrettyDioLogger`, a Chopper `HttpLoggingInterceptor` — prints full request and response bodies and headers, and never passes through your loggers at all. Neither the level budget nor the redaction rule applies to it. A project can do everything in this skill correctly and still ship tokens and payloads to the console through one line of client setup, so the audit looks for these specifically (§13 of the report).
 
-One nuance worth stating so the rule doesn't gut diagnostics: this governs fields *you choose to log*. Passing a caught exception object as the `error` argument is fine and expected, even though its message is text you didn't write. The rule is about not reaching into a model for a secret field, not about scrubbing exception text.
+Passing a caught exception object as the `error` argument is fine when its message cannot carry user data. Decode, storage and HTTP errors can quote the row or the body: log their type (`error.runtimeType`) instead.
 
 ## Phase 7 — Audit the docs and skills
 

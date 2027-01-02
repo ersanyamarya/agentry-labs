@@ -1,0 +1,4 @@
+import 'package:logging/logging.dart';
+
+/// The root logger. Attach a sink in `main()`, or the engine's warnings are lost.
+final Logger appLog = Logger('app');

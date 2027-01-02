@@ -1,0 +1,46 @@
+// One file per synced type, in the feature that owns it, such as lib/features/notes/note_record.dart.
+// `api` is the generated client. Rename the DTOs and fields to the generated ones.
+// This example has a parent; for a type without one, drop `parent` and every `parentId`.
+import 'package:__PACKAGE__/core/sync/record_type.dart';
+import 'package:__PACKAGE__/data/api/export.dart';
+
+RecordType noteRecordType(NoteApi api) => RecordType(
+  name: 'notes',
+  parent: 'notebooks', // the parent type's `name`
+  createFields: const {'title'}, // other fields follow a create as an update
+  trimmedFields: const {'title'}, // those the server trims
+  create: (fields, {required options, parentId}) async => recordJson(
+    await api.api.create(
+      body: CreateNoteInput(
+        notebookId: parentId!,
+        title: fields['title']! as String,
+      ),
+      options: options, // carries the Idempotency-Key header
+    ),
+  ),
+  update: (id, fields, {required options, required version, parentId}) async =>
+      recordJson(
+        await api.api.update(
+          id: id,
+          body: UpdateNoteInput(
+            title: fields['title'] as String?,
+            version: version,
+          ),
+          options: options,
+        ),
+      ),
+  delete: (id, {parentId, version}) async {
+    await api.api.delete(id: id, version: version);
+  },
+  list: ({cursor, parentId}) async {
+    final page = await api.api.list(
+      cursor: cursor,
+      limit: 100,
+      notebookId: parentId!,
+    );
+    return (
+      items: [for (final item in page.items) recordJson(item)],
+      nextCursor: page.nextCursor,
+    );
+  },
+);

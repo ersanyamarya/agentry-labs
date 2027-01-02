@@ -3,7 +3,7 @@
  * Builds every app icon and native splash source image from one single-color
  * logo SVG, writes the flutter_launcher_icons / flutter_native_splash configs,
  * then runs both generators. Store-listing icons are not written here: the stack's
- * image-gen-tools `store` target owns them.
+ * brand-assets `store` target owns them.
  *
  * Runs in place from the skill folder and is never copied into the project. All inputs live
  * in the project's brand-icons.config.json, passed with --config. The splash wordmark

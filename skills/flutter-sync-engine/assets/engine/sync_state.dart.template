@@ -1,0 +1,201 @@
+/// One record in the phone's store and what still has to happen to it.
+///
+/// The rules (S2 to S4, the states) are in docs/sync-engine.md, "The sync
+/// engine".
+library;
+
+import 'dart:math';
+
+enum ChangeKind { create, update, delete }
+
+enum SyncState { synced, waitingCreate, waitingUpdate, waitingDelete, refused }
+
+/// A random UUID (version 4): the id of a record made on this phone (S2).
+String newLocalId([Random? random]) {
+  final source = random ?? Random.secure();
+  final bytes = List<int>.generate(16, (_) => source.nextInt(256));
+  bytes[6] = (bytes[6] & 0x0f) | 0x40;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-'
+      '${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
+}
+
+/// The person's change.
+class Change {
+  const Change({
+    required this.change,
+    required this.key,
+    required this.kind,
+    this.baseVersion,
+    this.fields = const {},
+  });
+
+  factory Change.fromJson(Map<String, Object?> json) => Change(
+    baseVersion: json['baseVersion'] as int?,
+    change: json['change']! as int,
+    fields: (json['fields']! as Map).cast<String, Object?>(),
+    key: json['key']! as String,
+    kind: ChangeKind.values.byName(json['kind']! as String),
+  );
+
+  /// The version the form was filled from. A create has none.
+  final int? baseVersion;
+
+  /// Rises with each edit, so a late answer can tell a newer edit apart.
+  final int change;
+
+  /// Only the changed fields.
+  final Map<String, Object?> fields;
+
+  /// The idempotency key.
+  final String key;
+
+  final ChangeKind kind;
+
+  Map<String, Object?> toJson() => {
+    'baseVersion': baseVersion,
+    'change': change,
+    'fields': fields,
+    'key': key,
+    'kind': kind.name,
+  };
+}
+
+/// A frozen copy of a change as it was sent, kept while the answer is unknown.
+class Attempt {
+  const Attempt({required this.firstSentAt, required this.sent});
+
+  factory Attempt.fromJson(Map<String, Object?> json) => Attempt(
+    firstSentAt: DateTime.parse(json['firstSentAt']! as String),
+    sent: Change.fromJson(json),
+  );
+
+  final DateTime firstSentAt;
+  final Change sent;
+
+  Map<String, Object?> toJson() => {
+    ...sent.toJson(),
+    'firstSentAt': firstSentAt.toUtc().toIso8601String(),
+  };
+}
+
+/// Why and when the server refused a change.
+class Refusal {
+  const Refusal({required this.at, required this.cause});
+
+  factory Refusal.fromJson(Map<String, Object?> json) => Refusal(
+    at: DateTime.parse(json['at']! as String),
+    cause: json['cause']! as String,
+  );
+
+  final DateTime at;
+  final String cause;
+
+  Map<String, Object?> toJson() => {
+    'at': at.toUtc().toIso8601String(),
+    'cause': cause,
+  };
+}
+
+/// One row (S3).
+class SyncRow {
+  const SyncRow({
+    required this.id,
+    this.attempt,
+    this.gone = false,
+    this.parentId,
+    this.refusal,
+    this.saved,
+    this.serverId,
+    this.waiting,
+  });
+
+  factory SyncRow.fromJson(Map<String, Object?> json) {
+    Map<String, Object?>? object(String name) =>
+        (json[name] as Map?)?.cast<String, Object?>();
+    final attempt = object('attempt');
+    final refusal = object('refusal');
+    final waiting = object('waiting');
+    return SyncRow(
+      attempt: attempt == null ? null : Attempt.fromJson(attempt),
+      gone: json['gone'] == true,
+      id: json['id']! as String,
+      parentId: json['parentId'] as String?,
+      refusal: refusal == null ? null : Refusal.fromJson(refusal),
+      saved: object('saved'),
+      serverId: json['serverId'] as String?,
+      waiting: waiting == null ? null : Change.fromJson(waiting),
+    );
+  }
+
+  final Attempt? attempt;
+
+  /// The server no longer lists this record for this person. It is kept until
+  /// the person discards it.
+  final bool gone;
+
+  /// Made on the phone and never changed: a random UUID for a record made here,
+  /// the server's id for a loaded one (S2).
+  final String id;
+
+  /// The parent's [id] on this phone, never its server id.
+  final String? parentId;
+
+  final Refusal? refusal;
+
+  /// The server's last known copy with its `version`. Null until the server
+  /// has confirmed the record.
+  final Map<String, Object?>? saved;
+
+  final String? serverId;
+
+  final Change? waiting;
+
+  SyncState get state {
+    if (refusal != null) return SyncState.refused;
+    return switch (waiting?.kind) {
+      null => SyncState.synced,
+      ChangeKind.create => SyncState.waitingCreate,
+      ChangeKind.update => SyncState.waitingUpdate,
+      ChangeKind.delete => SyncState.waitingDelete,
+    };
+  }
+
+  /// What a screen shows (S4): [saved] with the waiting fields on top. Null when
+  /// the record is not shown, because its delete is waiting.
+  Map<String, Object?>? get shown {
+    if (state == SyncState.waitingDelete) return null;
+    return {...?saved, ...?waiting?.fields};
+  }
+
+  /// A copy with the given fields. A function, so a field can be cleared.
+  SyncRow copyWith({
+    Attempt? Function()? attempt,
+    bool? gone,
+    Refusal? Function()? refusal,
+    Map<String, Object?>? Function()? saved,
+    String? Function()? serverId,
+    Change? Function()? waiting,
+  }) => SyncRow(
+    attempt: attempt == null ? this.attempt : attempt(),
+    gone: gone ?? this.gone,
+    id: id,
+    parentId: parentId,
+    refusal: refusal == null ? this.refusal : refusal(),
+    saved: saved == null ? this.saved : saved(),
+    serverId: serverId == null ? this.serverId : serverId(),
+    waiting: waiting == null ? this.waiting : waiting(),
+  );
+
+  Map<String, Object?> toJson() => {
+    'attempt': attempt?.toJson(),
+    'gone': gone,
+    'id': id,
+    'parentId': parentId,
+    'refusal': refusal?.toJson(),
+    'saved': saved,
+    'serverId': serverId,
+    'waiting': waiting?.toJson(),
+  };
+}

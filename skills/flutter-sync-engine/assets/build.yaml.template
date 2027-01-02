@@ -1,0 +1,5 @@
+# retrofit_generator reads the toJson/fromJson that json_serializable writes, so it runs second.
+global_options:
+  json_serializable:
+    runs_before:
+      - retrofit_generator

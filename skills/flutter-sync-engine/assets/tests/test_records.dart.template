@@ -1,0 +1,79 @@
+/// Two record types that stand for any app's: a folder, and the items in it.
+library;
+
+import 'package:dio/dio.dart';
+import 'package:__PACKAGE__/core/sync/record_type.dart';
+
+/// A generated client rejects an answer that is not a record, so these do too.
+Map<String, Object?> _record(Response<Object?> response) {
+  final record = response.data;
+  if (record case {'id': String(), 'version': int()}) {
+    return record as Map<String, Object?>;
+  }
+  throw const FormatException('Not a record');
+}
+
+RecordType folderRecordType(Dio dio) => RecordType(
+  name: 'folders',
+  createFields: const {'name'},
+  trimmedFields: const {'name'},
+  create: (fields, {required options, parentId}) async => _record(
+    await dio.post<Object?>('/folders', data: fields, options: options),
+  ),
+  update: (id, fields, {required options, required version, parentId}) async =>
+      _record(
+        await dio.patch<Object?>(
+          '/folders/$id',
+          data: {...fields, 'version': version},
+          options: options,
+        ),
+      ),
+  delete: (id, {parentId, version}) async {
+    await dio.delete<Object?>('/folders/$id', data: {'version': version});
+  },
+  list: ({cursor, parentId}) async {
+    final response = await dio.get<Object?>('/folders');
+    return (
+      items: (response.data! as List).cast<Map<String, Object?>>(),
+      nextCursor: null,
+    );
+  },
+);
+
+RecordType itemRecordType(Dio dio) => RecordType(
+  name: 'items',
+  parent: 'folders',
+  createFields: const {'title'},
+  create: (fields, {required options, parentId}) async => _record(
+    await dio.post<Object?>(
+      '/',
+      data: {...fields, 'folderId': parentId},
+      options: options,
+    ),
+  ),
+  update: (id, fields, {required options, required version, parentId}) async =>
+      _record(
+        await dio.patch<Object?>(
+          '/$id',
+          data: {...fields, 'folderId': parentId, 'version': version},
+          options: options,
+        ),
+      ),
+  delete: (id, {parentId, version}) async {
+    await dio.delete<Object?>(
+      '/$id',
+      data: {'folderId': parentId, 'version': version},
+    );
+  },
+  list: ({cursor, parentId}) async {
+    final response = await dio.get<Object?>(
+      '/',
+      queryParameters: {'cursor': ?cursor, 'folderId': parentId, 'limit': 100},
+    );
+    final page = response.data! as Map<String, Object?>;
+    return (
+      items: (page['items']! as List).cast<Map<String, Object?>>(),
+      nextCursor: page['nextCursor'] as String?,
+    );
+  },
+);

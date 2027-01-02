@@ -10,7 +10,7 @@ user-invocable: true
 
 Audits the current `lib/` layout, proposes a migration to a layered, feature-first structure, applies the migration when approved, and verifies the app still builds and tests pass.
 
-Follow the repo's code checklist (see `CLAUDE.md` → "Before Writing Any Code"): a refactor **moves and reuses** existing code — it must not rewrite working code or add new abstractions/dependencies that YAGNI would reject. Prefer moving files over recreating them; only extract a shared file/widget when something is genuinely reused.
+Follow the repo's code checklist in `AGENTS.md` or `CLAUDE.md`: a refactor **moves and reuses** existing code — it must not rewrite working code or add new abstractions/dependencies that YAGNI would reject. Prefer moving files over recreating them; only extract a shared file/widget when something is genuinely reused.
 
 ## When to Use
 
@@ -24,22 +24,16 @@ Follow the repo's code checklist (see `CLAUDE.md` → "Before Writing Any Code")
 ```
 lib/
 ├── main.dart
-├── core/
-│   ├── localization/    # Easy Localization helpers and keys
-│   ├── router/          # go_router configuration
-│   ├── theme/           # ThemeData + Google Fonts
-│   └── utils/           # UUID generators and small helpers
+├── app.dart
+├── core/              # theme, auth, config, router, logging, layouts, localization, sync, providers.dart
 ├── data/
-│   ├── api/             # Generated API client + Dio interceptors (stubbed today)
-│   ├── local/           # Hive CE boxes + SharedPreferences wrappers
-│   └── repository/      # App-wide repositories
+│   └── api/           # generated API clients; never hand-edit
 ├── features/
-│   └── <feature>/
-│       ├── data/        # Feature repositories + models
-│       ├── presentation/# Screens/pages for the feature
-│       └── providers/   # Riverpod providers for the feature
-└── widgets/             # Shared reusable UI components
+│   └── <feature>/     # screens, controllers and record types, flat
+└── widgets/           # shared widgets, once two features need them
 ```
+
+This is the layout of the gentlemans-stack's Flutter app. Add a `core/` folder only for code that exists, and subfolders inside a feature only when the project already uses them.
 
 The exact target can be overridden with a JSON or YAML file passed as the skill argument.
 
@@ -53,9 +47,8 @@ The exact target can be overridden with a JSON or YAML file passed as the skill 
 
 2. **Map files to the target structure**
    - Use heuristics and the import graph to propose a new location for each file.
-   - Screens/pages map into `features/<feature>/presentation/`.
-   - App-wide state maps into `features/<feature>/providers/` or a shared `core/providers/` if truly global.
-   - Models and repositories map into `data/` or `features/<feature>/data/`.
+   - Screens, controllers and a feature's own models map into `features/<feature>/`.
+   - App-wide providers map into `core/providers.dart`; the rest of app-wide state into its `core/` folder.
    - Theme, routing, localization helpers, and generic utils map into `core/`.
    - Shared UI components map into `widgets/`.
    - Flag ambiguous files for user review instead of guessing.
@@ -65,7 +58,6 @@ The exact target can be overridden with a JSON or YAML file passed as the skill 
      - Proposed directory tree
      - Every file move
      - Import rewrites required
-     - New stub files/directories to create (e.g. `data/api/`)
      - Any files that need manual review
    - Default to dry-run: no files are moved yet.
 
@@ -77,21 +69,21 @@ The exact target can be overridden with a JSON or YAML file passed as the skill 
    - Ensure the repo is under git and the working tree is clean (or create a backup branch).
    - Create target directories.
    - Move files with `git mv` when possible.
-   - Rewrite Dart imports to match new relative paths.
+   - Rewrite imports to the new paths, keeping the project's style (`package:<name>/…` or relative).
    - Update or create barrel files (`export` statements) only when safe.
-   - Create stub `data/api/` contents with a README explaining where the generated client will go.
+   - Move generated code by changing the generator's output setting and regenerating, never by editing it.
    - Update `pubspec.yaml` only if needed packages are missing (do not add API packages until the user supplies an API spec).
 
 6. **Verify the refactor**
    - Run `dart fix --apply`.
-   - Run `dart format .`.
+   - Run `dart format lib test`.
    - Run `flutter analyze`.
    - Run `flutter test`.
    - Capture output in `REFACTOR_LOG.md`.
    - If verification fails, report the errors and suggest fixes; do not hide failures.
 
 7. **Report results**
-   - Summarize what moved, what was stubbed, and any remaining manual steps.
+   - Summarize what moved, and any remaining manual steps.
    - Point to `REFACTOR_PLAN.md` and `REFACTOR_LOG.md`.
 
 ## Safety Rules

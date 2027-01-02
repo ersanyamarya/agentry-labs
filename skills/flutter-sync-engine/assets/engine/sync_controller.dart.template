@@ -1,0 +1,493 @@
+/// Decides when the engine runs and for whose account: one run at a time (send,
+/// then load), the wait between tries, and what happens to saved data when the
+/// signed-in person changes. It knows their iam-service id and nothing about
+/// how they signed in.
+///
+/// The rules (F, L1, O4, A1 to A4) are in docs/sync-engine.md, "The sync
+/// engine".
+library;
+
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/foundation.dart';
+import 'package:logging/logging.dart';
+import 'package:__PACKAGE__/core/sync/local_store.dart';
+import 'package:__PACKAGE__/core/sync/retry_policy.dart';
+import 'package:__PACKAGE__/core/sync/sync_repository.dart';
+
+final _log = Logger('app.sync');
+
+/// A run gives up after this many rows or lists that failed (500, unreadable).
+const _failureLimit = 3;
+
+/// Why nothing is sent or stored until the person answers (A2).
+enum AccountQuestion {
+  /// The store holds another account's unsent changes: delete them
+  /// ([SyncController.deleteSavedData]), or sign out again. A guest meets it
+  /// too, after a session ended with changes unsent.
+  otherAccount,
+
+  /// Data made without signing in meets an account that has data: add it
+  /// ([SyncController.addToAccount]), delete it, or sign out again.
+  guestData,
+}
+
+/// What one run found out.
+class _Run {
+  int failures = 0;
+  bool paused = false;
+  bool retry = false;
+  Duration? retryAfter;
+  bool sent = false;
+  bool stopped = false;
+
+  void take(SyncResult result) {
+    switch (result.status) {
+      case SyncStatus.paused:
+        paused = true;
+        stopped = true;
+      case SyncStatus.stop:
+        retry = true;
+        retryAfter = result.retryAfter;
+        stopped = true;
+      case SyncStatus.rowFailed:
+        retry = true;
+        if (++failures >= _failureLimit) stopped = true;
+      case SyncStatus.rowWaits:
+        retry = true;
+      case SyncStatus.done ||
+          SyncStatus.dropped ||
+          SyncStatus.refused ||
+          SyncStatus.skipped:
+        break;
+    }
+  }
+}
+
+class SyncController extends ChangeNotifier {
+  /// [checkSession] asks whether the session still exists, after a 401 (F3).
+  /// [signOut] ends it.
+  SyncController({
+    required this.repository,
+    required this._checkSession,
+    required this._signOut,
+    DateTime Function()? now,
+    Random? random,
+    Timer Function(Duration, void Function())? schedule,
+  }) : _now = now ?? DateTime.now,
+       _random = random ?? Random(),
+       _schedule = schedule ?? Timer.new {
+    repository.onChange = _changed;
+  }
+
+  final SyncRepository repository;
+  final Future<void> Function() _checkSession;
+  final Future<void> Function() _signOut;
+  final DateTime Function() _now;
+  final Random _random;
+  final Timer Function(Duration, void Function()) _schedule;
+
+  /// Rises on sign-in, sign-out and wipe. An answer from an earlier one is
+  /// dropped (A4).
+  var _session = 0;
+  String? _userId;
+  var _guest = false;
+  Future<void> _account = Future.value();
+  AccountQuestion? _question;
+
+  Future<void>? _running;
+  var _again = false;
+  var _skipWait = false;
+  Timer? _timer;
+  var _attempts = 0;
+  DateTime? _notBefore;
+
+  var _foreground = true;
+  var _online = true;
+  String? _openParentId;
+  DateTime? _lastSynced;
+
+  LocalStore get _store => repository.store;
+
+  AccountQuestion? get question => _question;
+
+  /// Whether the app is used without an account. Nothing is sent or loaded.
+  bool get guest => _guest;
+  bool get running => _running != null;
+  bool get online => _online;
+
+  /// Whether the last run did not get through, so another try is due.
+  bool get failing => _attempts > 0;
+
+  /// Whether screens may show the stored rows: they belong to the signed-in
+  /// person, or were made without an account. Never another account's (S4).
+  bool get showsData => _userId == null
+      ? _guest && _store.owner == LocalStore.guestOwner
+      : _store.owner == _userId || _store.owner == LocalStore.guestOwner;
+
+  /// When a run last got everything through, in this session.
+  DateTime? get lastSynced => _lastSynced;
+
+  /// How many records have a change the server does not have.
+  int get unsent => repository.unsent;
+
+  /// Completes when no run is going on.
+  Future<void> get idle => _running ?? _account;
+
+  // Copies of what needs a connection (members, invitations).
+
+  /// The copy under [key], only while the store is the signed-in person's.
+  Object? saved(String key) => _ownsStore ? _store.saved(key) : null;
+
+  /// Asks the server and saves its answer. An answer that arrives after the
+  /// account changed is not stored (A4).
+  Future<void> refreshSaved(
+    String key,
+    Future<Object?> Function() fetch,
+  ) async {
+    final session = _session;
+    await _account;
+    final value = await fetch();
+    if (session != _session || !_ownsStore) return;
+    await _store.save(key, value);
+    notifyListeners();
+  }
+
+  bool get _ownsStore => _userId != null && _store.owner == _userId;
+
+  /// Forgets the copies of a record the server says is not the person's.
+  Future<void> forgetSaved(String id) async {
+    await _store.forgetSaved(id);
+    notifyListeners();
+  }
+
+  // Who is signed in.
+
+  /// The signed-in person's iam-service id, or null for no one. No one signed
+  /// in leaves the stored rows as they are, and does not wait for a run. With
+  /// [guest], the app is used without an account.
+  Future<void> setUser(String? userId, {bool guest = false}) {
+    final asGuest = userId == null && guest;
+    if (userId == _userId && asGuest == _guest) return idle;
+    _newSession();
+    _userId = userId;
+    _guest = asGuest;
+    final session = _session;
+    if (userId == null) {
+      notifyListeners();
+      if (!asGuest) return Future.value();
+      return _account = _account.then((_) => _applyGuest(session));
+    }
+    _account = _account.then((_) => _applyAccount(session));
+    return _request(skipWait: true);
+  }
+
+  /// Signing out by hand (A3). With unsent changes it does nothing and returns
+  /// their number, until [discardUnsent] says the person agreed to lose them.
+  /// Data that is not this account's (an open question) always stays.
+  Future<int> signOut({bool discardUnsent = false}) async {
+    final own = _userId != null && _store.owner == _userId;
+    if (own && !discardUnsent && unsent > 0) return unsent;
+    _newSession();
+    _userId = null;
+    _guest = false;
+    if (own) {
+      await _account;
+      await _store.wipe();
+    }
+    notifyListeners();
+    await _signOut();
+    return 0;
+  }
+
+  /// Keeps the guest's data beside the account's: one write, the new owner,
+  /// before anything is sent (A2, G6).
+  Future<void> addToAccount() async {
+    final userId = _userId;
+    if (userId == null || _question != AccountQuestion.guestData) return;
+    await _store.setOwner(userId);
+    _question = null;
+    notifyListeners();
+    await _request(skipWait: true);
+  }
+
+  /// Answers either question by deleting what is stored (A1, A2).
+  Future<void> deleteSavedData() async {
+    final owner = _userId ?? (_guest ? LocalStore.guestOwner : null);
+    if (owner == null || _question == null) return;
+    _newSession();
+    final session = _session;
+    await _store.wipe();
+    if (session != _session) return;
+    await _store.setOwner(owner);
+    notifyListeners();
+    await _request(skipWait: true);
+  }
+
+  void _newSession() {
+    _session++;
+    _attempts = 0;
+    _lastSynced = null;
+    _question = null;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  /// The account table, as far as the store alone decides it.
+  Future<void> _applyAccount(int session) async {
+    if (session != _session) return;
+    final userId = _userId!;
+    final owner = _store.owner;
+    if (owner == userId) return;
+    if (owner != null && owner != LocalStore.guestOwner) {
+      if (unsent > 0) {
+        _question = AccountQuestion.otherAccount;
+        notifyListeners();
+        return;
+      }
+      await _store.wipe();
+      if (session != _session) return;
+    } else if (repository.hasUnsentCreates) {
+      // The first run asks the server whether the account has data.
+      return;
+    }
+    await _store.setOwner(userId);
+    notifyListeners();
+  }
+
+  /// The store is the guest's from the first row on. Another account's synced
+  /// copy goes; its unsent changes wait for an answer.
+  Future<void> _applyGuest(int session) async {
+    if (session != _session) return;
+    final owner = _store.owner;
+    if (owner == LocalStore.guestOwner) return;
+    if (owner != null) {
+      if (unsent > 0) {
+        _question = AccountQuestion.otherAccount;
+        notifyListeners();
+        return;
+      }
+      await _store.wipe();
+      if (session != _session) return;
+    }
+    await _store.setOwner(LocalStore.guestOwner);
+    notifyListeners();
+  }
+
+  // When to run.
+
+  /// "Sync now": skips the wait, but never `Retry-After` (F2).
+  Future<void> syncNow() => _request(skipWait: true);
+
+  /// The app is shown again.
+  Future<void> resumed() {
+    _foreground = true;
+    return _request(skipWait: true);
+  }
+
+  /// Nothing is sent while the app is in the background (F4).
+  void paused() {
+    _foreground = false;
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  Future<void> setOnline(bool online) {
+    final back = online && !_online;
+    _online = online;
+    notifyListeners();
+    return back ? _request(skipWait: true) : idle;
+  }
+
+  /// The open parent record, by its id on this phone, whose lists a run loads (L1).
+  Future<void> open(String? parentId) {
+    if (parentId == _openParentId) return idle;
+    _openParentId = parentId;
+    return _request();
+  }
+
+  void _changed() {
+    notifyListeners();
+    unawaited(_request());
+  }
+
+  Future<void> _request({bool skipWait = false}) {
+    if (_userId == null || !_foreground) return idle;
+    final running = _running;
+    if (running != null) {
+      _again = true;
+      _skipWait |= skipWait;
+      return running;
+    }
+    if (_timer != null && !skipWait) return idle;
+    _timer?.cancel();
+    _timer = null;
+
+    final notBefore = _notBefore;
+    if (notBefore != null && _now().isBefore(notBefore)) {
+      _timer = _schedule(notBefore.difference(_now()), _retry);
+      return idle;
+    }
+    final run = _running = _loop();
+    notifyListeners();
+    return run;
+  }
+
+  void _retry() {
+    _timer = null;
+    unawaited(_request());
+  }
+
+  Future<void> _loop() async {
+    // Lets [_running] be set before anything below can finish.
+    await null;
+    try {
+      do {
+        _again = false;
+        _skipWait = false;
+        await _once();
+      } while (_again && (_timer == null || _skipWait) && _mayGoOn());
+    } finally {
+      _running = null;
+      notifyListeners();
+    }
+  }
+
+  bool _mayGoOn() {
+    if (_userId == null || !_foreground) return false;
+    final notBefore = _notBefore;
+    if (notBefore != null && _now().isBefore(notBefore)) return false;
+    _timer?.cancel();
+    _timer = null;
+    return true;
+  }
+
+  // One run.
+
+  Future<void> _once() async {
+    final session = _session;
+    bool isStale() => session != _session;
+    final run = _Run();
+    try {
+      await _account;
+      if (isStale() || _userId == null || _question != null) return;
+      if (_store.owner != _userId) await _claim(run, isStale);
+      if (_store.owner == _userId) {
+        await _send(run, isStale);
+        await _load(run, isStale);
+      }
+      if (isStale()) return;
+      if (run.paused) {
+        await _checkSession();
+        if (isStale()) return;
+        run.retry = true;
+      }
+    } on Object catch (error) {
+      _log.severe('A run failed (${error.runtimeType})');
+      if (isStale()) return;
+      run.retry = true;
+    }
+
+    if (run.sent) _attempts = 0;
+    if (run.retry) {
+      _wait(run.retryAfter);
+    } else if (_question == null && _foreground) {
+      _attempts = 0;
+      _lastSynced = _now();
+    }
+  }
+
+  /// Guest data: asks the person only if the account has data of its own.
+  Future<void> _claim(_Run run, bool Function() isStale) async {
+    var found = false;
+    for (final type in repository.types) {
+      if (type.parent != null) continue;
+      final (result, any) = await repository.hasRecords(type.name);
+      if (isStale()) return;
+      run.take(result);
+      if (result.status != SyncStatus.done) return;
+      found |= any;
+    }
+    if (found) {
+      _question = AccountQuestion.guestData;
+      notifyListeners();
+    } else {
+      await _store.setOwner(_userId!);
+    }
+  }
+
+  /// Sends what waits now, and what those answers leave to send (K4, K6a). A
+  /// change the person makes meanwhile is for the next run (O4).
+  Future<void> _send(_Run run, bool Function() isStale) async {
+    final first = repository.queue().toSet();
+    final failed = <String>{};
+    final tried = <String>{};
+    var entries = first.toList();
+    while (entries.isNotEmpty) {
+      var progressed = false;
+      for (final (:id, :type) in entries) {
+        if (run.stopped || isStale() || !_foreground) {
+          run.stopped = true;
+          return;
+        }
+        final row = _store.row(type, id);
+        final key = row?.attempt?.sent.key ?? row?.waiting?.key;
+        if (key == null || !tried.add(key)) continue;
+        progressed = true;
+        // A failed parent's children wait with it.
+        if (failed.contains(row!.parentId)) continue;
+
+        final result = await repository.send(type, id, isStale: isStale);
+        if (isStale()) return;
+        run.take(result);
+        if (result.status == SyncStatus.done) run.sent = true;
+        if (result.status == SyncStatus.rowFailed) failed.add(id);
+        notifyListeners();
+      }
+      if (!progressed) return;
+      entries = [
+        for (final entry in repository.queue())
+          if (first.contains(entry)) entry,
+      ];
+    }
+  }
+
+  Future<void> _load(_Run run, bool Function() isStale) async {
+    final open = _openParentId;
+    final lists = <({String? parentId, String type})>{
+      for (final type in repository.types)
+        if (type.parent == null) (parentId: null, type: type.name),
+      for (final type in repository.types)
+        if (type.parent != null && open != null)
+          (parentId: open, type: type.name),
+      ...repository.staleLists(),
+    };
+    for (final (:parentId, :type) in lists) {
+      if (run.stopped || isStale() || !_foreground) return;
+      run.take(
+        await repository.load(type, isStale: isStale, parentId: parentId),
+      );
+      if (isStale()) return;
+      notifyListeners();
+    }
+  }
+
+  /// F1: the growing wait, and never shorter than `Retry-After`.
+  void _wait(Duration? retryAfter) {
+    var delay = retryDelay(attempt: ++_attempts, random: _random);
+    if (retryAfter != null) {
+      _notBefore = _now().add(retryAfter);
+      if (retryAfter > delay) delay = retryAfter;
+    }
+    _timer?.cancel();
+    _timer = _foreground ? _schedule(delay, _retry) : null;
+  }
+
+  @override
+  void dispose() {
+    _newSession();
+    repository.onChange = null;
+    super.dispose();
+  }
+}

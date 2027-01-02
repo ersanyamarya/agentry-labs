@@ -1,0 +1,83 @@
+import 'dart:math';
+
+/// What a failed request does to its row: wait and try again, mark it refused,
+/// pause the whole run until the session is checked, or count it as finished.
+///
+/// The table is in docs/sync-engine.md, "The sync engine", under "Failures".
+enum RetryOutcome { retry, refused, paused, done }
+
+/// The request that failed. A delete of a record that can hold others
+/// ([deleteParent]) has its own rule.
+enum SyncOperation { create, update, deleteRecord, deleteParent }
+
+const _firstDelaySeconds = 15;
+const _delayLimitSeconds = 300;
+const _jitterShare = 0.2;
+
+/// How long to wait before the next try (F1), after [attempt] failed tries in
+/// a row. The first wait is 15 seconds; each wait doubles and stops at 5
+/// minutes. Then up to 20 % more is added at random, so the longest wait is
+/// 6 minutes. The caller counts attempts and resets them when a run sends
+/// something.
+Duration retryDelay({required int attempt, required Random random}) {
+  assert(attempt >= 1, 'attempt counts failed tries from 1');
+  final doublings = min(attempt - 1, 10);
+  final baseSeconds = min(_firstDelaySeconds << doublings, _delayLimitSeconds);
+  final baseMilliseconds = baseSeconds * 1000;
+  final jitterMilliseconds =
+      baseMilliseconds * _jitterShare * random.nextDouble();
+  return Duration(
+    milliseconds: (baseMilliseconds + jitterMilliseconds).floor(),
+  );
+}
+
+/// Sorts one answer from the service into what the engine does next.
+///
+/// [status] is null when there was no answer at all (a timeout or no network).
+/// [code] is the error model's `code`, or null when the body has none, and
+/// [cause] is its `data.cause`, such as `request_in_progress`. An answer without a code is a retry, except a 401, which pauses. A success
+/// (2xx) is not a failure: its unreadable body is a retry, and a readable one
+/// is an error in the caller.
+RetryOutcome classifyAnswer({
+  required SyncOperation operation,
+  required int? status,
+  required String? code,
+  String? cause,
+  bool bodyReadable = true,
+}) {
+  if (status == null) {
+    return RetryOutcome.retry;
+  }
+  if (status >= 200 && status < 300) {
+    if (bodyReadable) {
+      throw ArgumentError.value(
+        status,
+        'status',
+        'a readable success is not a failure',
+      );
+    }
+    return RetryOutcome.retry;
+  }
+  if (status == 401) {
+    return RetryOutcome.paused;
+  }
+  const retryStatuses = {408, 429, 500, 502, 503, 504};
+  if (retryStatuses.contains(status)) {
+    return RetryOutcome.retry;
+  }
+  if (code == null || status < 400 || status >= 500) {
+    return RetryOutcome.retry;
+  }
+  if (status == 409 && cause == 'request_in_progress') {
+    return RetryOutcome.retry;
+  }
+  if (status == 404 &&
+      (operation == SyncOperation.deleteRecord ||
+          operation == SyncOperation.deleteParent)) {
+    return RetryOutcome.done;
+  }
+  if (operation == SyncOperation.deleteParent && cause == 'not_a_member') {
+    return RetryOutcome.done;
+  }
+  return RetryOutcome.refused;
+}

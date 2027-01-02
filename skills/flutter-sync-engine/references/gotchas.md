@@ -18,15 +18,12 @@ An integer enum becomes a Dart enum, not an `int`. Map every known value plus `$
 
 ## Create responses
 
-A successful create must identify the backend row before the client can re-key its local id. If no id is returned, leave the row pending; marking it synced loses reconciliation, while blindly retrying may duplicate it.
+A create must answer with the record's `id` and `version`. The engine stores the id as `serverId`; the row's id on the
+phone never changes. Without both, the answer counts as unreadable and the row is retried.
 
 ## Update arrays
 
 A non-nullable array is always serialized. If the backend treats it as replacement rather than patch data, an empty list can detach every relationship. Send the full ids currently attached or change the API contract.
-
-## Required remote state
-
-Do not invent placeholders for create fields that depend on a hydrated profile or adopted parent id. Leave the row pending until the dependency exists.
 
 ## Defaults
 

@@ -1,0 +1,110 @@
+/// Wires the engine into the running app: the store, who is using it
+/// ([SyncSession]), the network and the app's life cycle.
+library;
+
+import 'dart:async';
+
+import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:__PACKAGE__/core/logging/app_logger.dart';
+import 'package:__PACKAGE__/core/sync/local_store.dart';
+import 'package:__PACKAGE__/core/sync/record_type.dart';
+import 'package:__PACKAGE__/core/sync/sync_controller.dart';
+import 'package:__PACKAGE__/core/sync/sync_providers.dart';
+import 'package:__PACKAGE__/core/sync/sync_repository.dart';
+
+/// What the engine needs from the app's sign-in. The app writes one.
+typedef SyncSession = ({
+  /// Asks whether the session still exists, after a 401 (F3).
+  Future<void> Function() checkSession,
+
+  /// Tells [controller] who is using the app, now and on every change.
+  void Function(SyncController controller) connect,
+
+  /// Ends the session, when the person signs out.
+  Future<void> Function() signOut,
+});
+
+/// Starts the engine, or remembers that it could not and how to try again, so
+/// a page can offer that and, for unreadable saved data, deleting it (S6).
+Future<void> startSyncOrOffer(
+  ProviderContainer container, {
+  required SyncSession session,
+  required List<RecordType> types,
+  Future<LocalStore> Function(List<String> types) open =
+      LocalStore.openOnDevice,
+  Future<void> Function(List<String> types) delete = LocalStore.deleteSavedData,
+  Stream<List<ConnectivityResult>>? connectivity,
+  Timer Function(Duration, void Function())? schedule,
+}) async {
+  final holder = container.read(syncHolderProvider);
+  final names = [for (final type in types) type.name];
+
+  Future<bool> attempt() async {
+    try {
+      await startSync(
+        container,
+        connectivity: connectivity,
+        schedule: schedule,
+        session: session,
+        store: await open(names),
+        types: types,
+      );
+    } on Object catch (error) {
+      appLog.severe('The sync engine cannot start (${error.runtimeType})');
+      holder.unreadable = error is StoreUnreadable;
+      return false;
+    }
+    container.invalidate(syncProvider);
+    return true;
+  }
+
+  holder.retry = attempt;
+  holder.deleteAndRetry = () async {
+    try {
+      await delete(names);
+    } on Object catch (error) {
+      appLog.severe('Cannot delete the saved data (${error.runtimeType})');
+    }
+    return await attempt();
+  };
+  await attempt();
+}
+
+/// Starts the engine for [types], parents first, and returns its controller.
+/// It lives as long as the app, and [syncHolderProvider] holds it. [store],
+/// [connectivity] and [schedule] are for tests.
+Future<SyncController> startSync(
+  ProviderContainer container, {
+  required SyncSession session,
+  required List<RecordType> types,
+  Stream<List<ConnectivityResult>>? connectivity,
+  LocalStore? store,
+  Timer Function(Duration, void Function())? schedule,
+}) async {
+  final names = [for (final type in types) type.name];
+  final controller = SyncController(
+    checkSession: session.checkSession,
+    repository: SyncRepository(
+      store: store ?? await LocalStore.openOnDevice(names),
+      types: types,
+    ),
+    schedule: schedule,
+    signOut: session.signOut,
+  );
+  container.read(syncHolderProvider).controller = controller;
+  session.connect(controller);
+  (connectivity ?? Connectivity().onConnectivityChanged).listen(
+    (results) => unawaited(
+      controller.setOnline(
+        results.any((result) => result != ConnectivityResult.none),
+      ),
+    ),
+  );
+  AppLifecycleListener(
+    onHide: controller.paused,
+    onShow: () => unawaited(controller.resumed()),
+  );
+  return controller;
+}
