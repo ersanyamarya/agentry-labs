@@ -63,6 +63,7 @@ import {
   harnessMcpDrift,
   harnessMcpRefusal,
   harnessMcpStates,
+  hasHarnessMcp,
   mcpTargets,
   sameHarnessMcp,
 } from "./harness-mcp.js";
@@ -73,6 +74,7 @@ import {
   skillLinkStates,
   skillTargets,
 } from "./harness-skills.js";
+import { readParkedStore } from "./mcp-toggle.js";
 import { messages } from "./messages.js";
 import { translateOpenCodeAgent } from "./opencode-agents.js";
 import {
@@ -176,6 +178,8 @@ interface ItemState {
 /** What the rest of this file needs to know about one agent; the only place that tells them apart. */
 interface Target {
   drift: () => AnyDriftItem[];
+  /** An MCP server of this name is there, whoever put it there: "setup" when setup did. */
+  hasMcp: (name: string) => boolean | "setup";
   id: ReconcileAgent;
   kinds: ReconcileKind[];
   /** Short name, for one line in a message. */
@@ -215,6 +219,9 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
                   copilotEntry(paths, name)
                 ),
           drift: () => copilotDrift(paths),
+          hasMcp: (name: string) =>
+            copilotEntry(paths, name) !== undefined &&
+            (readSetupOwned(paths).copilotMcp.has(name) ? "setup" : true),
           states: () => copilotStates(paths, cwd),
           taken: (kind: ReconcileKind, name: string) =>
             copilotTaken(paths, kind as ShareKind, name),
@@ -244,6 +251,12 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
               )?.entry
             ),
           drift: () => opencodeDrift(paths),
+          hasMcp: (name: string) =>
+            findEntry(
+              readOpenCodeConfig(opencodeConfigFile(paths)).json,
+              name
+            ) !== undefined &&
+            (readSetupOwned(paths).opencodeMcp.has(name) ? "setup" : true),
           states: () => opencodeStates(paths, cwd),
           taken: () => undefined,
           refusal: (kind: ReconcileKind, name: string) =>
@@ -261,6 +274,7 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
     same: (_kind: ReconcileKind, name: string) =>
       sameSkill(paths, name, join(target.dir, name)),
     drift: () => skillLinkDrift(paths, target),
+    hasMcp: () => false,
     states: () => skillLinkStates(paths, target),
     taken: (_kind: ReconcileKind, name: string) =>
       lexists(join(target.dir, name)) ? copilot.whyNot.other : undefined,
@@ -275,6 +289,7 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
     writes: ["instructions"] as ReconcileKind[],
     same: () => false,
     drift: () => instructionsDrift(paths, target),
+    hasMcp: () => false,
     states: () => instructionsStates(paths, target),
     taken: () => undefined,
     refusal: () => undefined,
@@ -289,6 +304,7 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
     same: (_kind: ReconcileKind, name: string) =>
       sameHarnessMcp(paths, target, name),
     drift: () => harnessMcpDrift(paths, target),
+    hasMcp: (name: string) => hasHarnessMcp(target, name),
     states: () => harnessMcpStates(paths, target),
     taken: () => undefined,
     refusal: (_kind: ReconcileKind, name: string) =>
@@ -299,6 +315,14 @@ const targetsOf = (paths: Paths, cwd: string): Target[] => [
 const copilotEntry = (paths: Paths, name: string): unknown => {
   const read = readMcpServers(mcpConfigPath(paths));
   return read.error === undefined ? read.servers[name] : undefined;
+};
+
+/** The servers `agentry mcp disable` took out of Claude, without one that is back in it. */
+const parkedServers = (paths: Paths): string[] => {
+  const claude = claudeUserServers(paths);
+  return Object.keys(readParkedStore(paths).servers).filter(
+    (name) => !Object.hasOwn(claude, name)
+  );
 };
 
 const sameEntry = (
@@ -378,6 +402,7 @@ const copilotTaken = (
 };
 /** A scope item with this name stands for every Claude user item of its kind (used for ~/.claude.json: every MCP server). */
 export const ANY_NAME = "*";
+const MCP_ITEM = /^(?:[^/]*:)?mcp\/(.+)$/;
 const KIND_ORDER: ReconcileKind[] = [
   "skill",
   "agent",
@@ -679,11 +704,47 @@ export const createReconcile = (
       });
     };
 
+    // MCP servers that are off in Claude (or will be, with hints): an entry agentry may not remove still loads there.
+    const claude = claudeUserServers(paths);
+    const off = new Set(
+      scope === "all"
+        ? parkedServers(paths)
+        : scope
+            .filter(
+              ({ kind, name, after }) =>
+                kind === "mcp" &&
+                after === "absent" &&
+                (useHints || !Object.hasOwn(claude, name))
+            )
+            .map(({ name }) => name)
+    );
+    const noteStillOn = (name: string, state?: DriftState): boolean => {
+      const there = off.has(name) && target.hasMcp(name);
+      if (there) {
+        note(
+          { kind: "mcp", name, ...(state !== undefined && { drift: state }) },
+          "left",
+          there === "setup"
+            ? copilot.whyNot.setup
+            : words.stillOn(keepKey(agent, "mcp", name))
+        );
+      }
+      return Boolean(there);
+    };
+
     // ---- recorded shares ----
     const drift = target.drift();
     const recorded = new Set(drift.map((item) => keyOf(item.kind, item.name)));
     for (const item of drift) {
       if (!inScope(item.kind, item.name)) {
+        continue;
+      }
+      if (
+        item.kind === "mcp" &&
+        (item.drift === "changed" ||
+          (item.drift === "gone" && item.why !== undefined)) &&
+        noteStillOn(item.name, item.drift)
+      ) {
         continue;
       }
       if (item.drift === "changed") {
@@ -777,6 +838,13 @@ export const createReconcile = (
           action: "share",
           checked: true,
         });
+      }
+    }
+
+    // ---- servers that are off in Claude, with no record ----
+    for (const name of off) {
+      if (!recorded.has(keyOf("mcp", name))) {
+        noteStillOn(name);
       }
     }
 
@@ -897,12 +965,19 @@ export const createReconcile = (
   };
 
   // The items sync leaves alone that `item` names: "mcp/browse" for every agent, "copilot:mcp/browse" for one.
-  const leftAlone = async (item: string): Promise<ReconcileNote[]> =>
-    (await planWith("all", false, true)).agents
+  // A server Claude does not have is asked for by name: one that was removed, not parked, is in no list.
+  const leftAlone = async (item: string): Promise<ReconcileNote[]> => {
+    const server = MCP_ITEM.exec(item)?.[1];
+    const scope: ReconcileScope =
+      server !== undefined && !claudeHas("mcp", server)
+        ? [{ kind: "mcp", name: server, after: "absent" }]
+        : "all";
+    return (await planWith(scope, false, true)).agents
       .flatMap(({ notes }) => notes)
       .filter(({ agent, kind, name }) =>
         [itemId(kind, name), keepKey(agent, kind, name)].includes(item)
       );
+  };
   const find = async (
     items: string[]
   ): Promise<ReconcileNote[] | undefined> => {
@@ -1189,6 +1264,7 @@ export const agentsStatus = (
   cwd: string = process.cwd()
 ): AgentStatus[] => {
   const { keep } = readChoices(paths);
+  const parked = parkedServers(paths);
   const all = targetsOf(paths, cwd).map((target) => {
     const drift = target.drift();
     const recorded = new Set(drift.map((item) => keyOf(item.kind, item.name)));
@@ -1229,6 +1305,11 @@ export const agentsStatus = (
         !target.same(item.kind, item.name)
       ) {
         count(item, true);
+      }
+    }
+    for (const name of parked) {
+      if (!recorded.has(keyOf("mcp", name)) && target.hasMcp(name) === true) {
+        count({ kind: "mcp", name }, true);
       }
     }
     return { target, differ, left };

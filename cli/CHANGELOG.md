@@ -12,6 +12,7 @@ Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/
 **Fixed**
 
 - `agentry catalog refresh` now follows `AGENTRY_CATALOG_REPO` when a catalog is already cached. Before, it kept fetching the source of the first clone and said the catalog was up to date.
+- `agentry mcp disable` and `agentry sync` now say when a server you turned off still loads in Copilot, OpenCode or another agent because its entry there was written or changed outside agentry. They give the command that removes it with a backup: `agentry sync --replace opencode:mcp/<name>`. Before, such an entry was skipped without a word. `agentry status` counts it as left alone.
 
 **Deprecated**
 

@@ -313,6 +313,10 @@ export const harnessMcpDrift = (
 const tildeOf = (paths: Pick<Paths, "home">, file: string): string =>
   file.replace(`${paths.home}/`, "~/");
 
+/** Whether a server of this name is in the agent's file, whoever put it there. */
+export const hasHarnessMcp = (target: McpTarget, name: string): boolean =>
+  entryIn(readTarget(target), name) !== undefined;
+
 /** Whether what is there says the same as Claude's, whoever put it there. */
 export const sameHarnessMcp = (
   paths: Paths,

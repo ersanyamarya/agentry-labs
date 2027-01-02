@@ -12,7 +12,11 @@ import {
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { afterEach, beforeEach, describe, expect, test } from "vitest";
-import { createReconcile, previewLines } from "../agents-reconcile.js";
+import {
+  agentsStatus,
+  createReconcile,
+  previewLines,
+} from "../agents-reconcile.js";
 import { createPaths } from "../paths.js";
 
 let root: string;
@@ -348,5 +352,103 @@ describe("agents reconcile", () => {
       "Copilot: remove rule style",
       "OpenCode: remove rule style",
     ]);
+  });
+
+  describe("an MCP server that is off in Claude", () => {
+    const config = () => join(oc, "opencode.json");
+    const handWritten = (args: string[] = ["mine.js"]) =>
+      put(
+        config(),
+        JSON.stringify({
+          mcp: {
+            servers: {
+              docs: { type: "local", command: ["node", ...args] },
+              other: { type: "local", command: ["other"] },
+            },
+          },
+        })
+      );
+    const park = () =>
+      put(
+        join(claude, "agentry", "parked-mcp.json"),
+        JSON.stringify({
+          version: 1,
+          servers: { docs: { config: { command: "node" } } },
+        })
+      );
+    const stillOn =
+      /^OpenCode: left mcp\/docs alone: Off in Claude.*agentry sync --replace opencode:mcp\/docs$/;
+    const scope = [
+      { kind: "mcp" as const, name: "docs", after: "absent" as const },
+    ];
+
+    test("a hand-written entry is reported before and after the change, also when it equals Claude's", async () => {
+      servers({ docs: { command: "node", args: ["server.js"] } });
+      handWritten(["server.js"]);
+      const before = previewLines(await reconcile().plan({ scope }));
+      expect(before).toEqual([expect.stringMatching(stillOn)]);
+      // Claude still has it, so a plan read from disk does not call it off.
+      expect(previewLines(await reconcile().current({ scope }))).toEqual([
+        "Copilot: add MCP server docs",
+      ]);
+
+      servers({});
+      const after = previewLines(await reconcile().current({ scope }));
+      expect(after).toEqual(before);
+    });
+
+    test("sync reports and status counts a parked server; --replace removes only that entry", async () => {
+      servers({});
+      park();
+      handWritten();
+      const { engine, plan } = await all();
+      expect(previewLines(plan)).toEqual([expect.stringMatching(stillOn)]);
+      expect(await engine.apply(plan, { yes: true })).toBe(0);
+      expect(readFileSync(config(), "utf8")).toContain("mine.js");
+      const status = agentsStatus(paths(), repo);
+      expect(status.find(({ name }) => name === "opencode")).toMatchObject({
+        differ: 0,
+        left: 1,
+      });
+
+      expect(await engine.replace(["opencode:mcp/docs"], { yes: true })).toBe(
+        0
+      );
+      expect(errors).toEqual([]);
+      expect(
+        Object.keys(JSON.parse(readFileSync(config(), "utf8")).mcp.servers)
+      ).toEqual(["other"]);
+      expect((await all()).plan.agents.flatMap(({ notes }) => notes)).toEqual(
+        []
+      );
+    });
+
+    test("a shared entry changed outside agentry is reported and can be removed", async () => {
+      servers({ docs: { command: "node", args: ["server.js"] } });
+      const first = await all();
+      expect(await first.engine.apply(first.plan, { yes: true })).toBe(0);
+      put(
+        config(),
+        readFileSync(config(), "utf8").replace("server.js", "edited.js")
+      );
+      expect(previewLines(await reconcile().plan({ scope }))).toEqual([
+        "Copilot: remove MCP server docs",
+        expect.stringMatching(stillOn),
+      ]);
+      servers({});
+      // Removed, not parked: still found by name.
+      expect(
+        await reconcile().replace(["opencode:mcp/docs"], { yes: true })
+      ).toBe(0);
+      expect(readFileSync(config(), "utf8")).not.toContain("edited.js");
+    });
+
+    test("a parked server that is back in Claude is not reported as off", async () => {
+      servers({ docs: { command: "node", args: ["server.js"] } });
+      park();
+      handWritten(["server.js"]);
+      const { plan } = await all();
+      expect(plan.agents.flatMap(({ notes }) => notes)).toEqual([]);
+    });
   });
 });

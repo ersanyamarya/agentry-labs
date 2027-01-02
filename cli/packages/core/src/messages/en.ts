@@ -2115,6 +2115,8 @@ export const en = {
     noSuchLeft: (item: string) =>
       `${item} is not something sync leaves alone. agentry sync --dry-run lists what is.`,
     kept: (agent: string, item: string) =>
+    stillOn: (item: string) =>
+      `Off in Claude, but this entry was written or changed outside agentry, so it still loads there. Remove it (backed up): agentry sync --replace ${item}`,
       `${agent}: ${item} stays as it is, and sync no longer mentions it. To take Claude's instead: agentry sync --replace ${item}`,
     replacing: (agent: string, item: string, claude: boolean) =>
       claude

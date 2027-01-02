@@ -87,6 +87,22 @@ export interface ParkedStore {
   version: number;
 }
 
+/** The parked servers; a missing or unreadable store reads as empty. */
+export const readParkedStore = (
+  paths: Pick<Paths, "parkedMcp">
+): ParkedStore => {
+  try {
+    const store = JSON.parse(
+      readFileSync(paths.parkedMcp, "utf8")
+    ) as ParkedStore | null;
+    return isObject(store?.servers)
+      ? (store as ParkedStore)
+      : { version: 1, servers: {} };
+  } catch {
+    return { version: 1, servers: {} };
+  }
+};
+
 /** What `inspect` found: a refusal (with exit code), a per-project switch (`projectOff`), or a user-scope server to park/restore. */
 export type Inspected =
   | {
@@ -129,18 +145,7 @@ export const createMcpToggle = (
     return isObject(raw) ? raw : undefined;
   };
 
-  const readParked = (): ParkedStore => {
-    try {
-      const store = JSON.parse(
-        readFileSync(paths.parkedMcp, "utf8")
-      ) as ParkedStore | null;
-      return isObject(store?.servers)
-        ? (store as ParkedStore)
-        : { version: 1, servers: {} };
-    } catch {
-      return { version: 1, servers: {} };
-    }
-  };
+  const readParked = (): ParkedStore => readParkedStore(paths);
   const writeParked = (store: ParkedStore): void => {
     mkdirSync(dirname(paths.parkedMcp), { recursive: true, mode: 0o700 });
     atomicWrite(
