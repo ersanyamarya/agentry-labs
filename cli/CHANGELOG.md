@@ -4,10 +4,25 @@ Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/
 
 ## Unreleased
 
+## 1.6.0 (2027-01-02)
+
 **New skills**
 
-- New `app-capture-setup` skill sets up repeatable screenshots and user-journey videos of an app from one `capture.yaml`, on made-up demo data, using `stack-capture` (`@gentlemans-stack/capture`). It is in the `misc` bundle. Flutter, Rust GPUI, web apps, browser extensions, terminal apps and native iOS and Android apps are ready made; other stacks need their own harness.
-- New `run-act` skill runs a repo's GitHub Actions jobs on your machine with [act](https://nektosact.com/). It lists the jobs first, refuses the ones that publish or deploy, keeps `.env` files and secrets out, and shows only what failed. It is in the `misc` bundle.
+- `app-capture-setup` sets up repeatable screenshots and demo videos of a running app from one `capture.yaml`, on made-up data. Flutter, Rust GPUI, web apps, browser extensions, VS Code extensions, terminal apps and native iOS, Android and macOS apps are ready made.
+- `run-act` runs a repo's GitHub Actions jobs on your machine with [act](https://nektosact.com/). It refuses jobs that publish or deploy, keeps secrets out and shows only what failed.
+- `project-spec` interviews you about a new project and writes `docs/Product.md` and `docs/Brand.md`.
+- `production-readiness-audit` checks whether an app is fast, looks good, is secure, scales and is reliable. It changes no code.
+- `flutter-sync-engine` adds an offline-first sync layer to a Flutter app, downloaded from the gentlemans-stack `v2.0.0` release.
+- `android-signing-backup` creates, backs up and restores the release signing key of an Android or Flutter app.
+- `rust`, `rust-rewrite` and `gpui`, in a new `rust` bundle, cover Rust projects, ports to Rust and GPUI desktop apps.
+- `swift`, in a new `swift` bundle, covers Swift and macOS project structure and testing.
+- `dig` researches what people said about a topic in the last 30 days on Reddit, X, YouTube and the web.
+
+**Changed skills**
+
+- `phased-plan` can also send tasks to `agy` or a free model pool, and run tasks on separate files in parallel. It warns that a free pool sends your code to third parties.
+- `agentry` can suggest which skills to load for a task.
+- `flutter-quality-gate` can now audit an app for hardcoded theme values. It reports first and changes nothing until you approve.
 
 **More coding agents**
 
@@ -19,11 +34,6 @@ Upgrading and rolling back: [docs/upgrading.md](https://github.com/ersanyamarya/
 - `agentry catalog refresh` now follows `AGENTRY_CATALOG_REPO` when a catalog is already cached. Before, it kept fetching the source of the first clone and said the catalog was up to date.
 
 - `agentry mcp disable` and `agentry sync` now say when a server you turned off still loads in Copilot, OpenCode or another agent because its entry there was written or changed outside agentry. They give the command that removes it with a backup: `agentry sync --replace opencode:mcp/<name>`. Before, such an entry was skipped without a word. `agentry status` counts it as left alone.
-
-**Changed skills**
-
-- `flutter-sync-engine` now downloads the engine, its tests and its rules from the gentlemans-stack `v2.0.0` release, instead of carrying its own copy.
-- `flutter-quality-gate` can now audit an app for hardcoded theme values. It reports first and changes nothing until you approve.
 
 **Removed skills**
 
