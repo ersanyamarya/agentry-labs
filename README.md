@@ -1,8 +1,8 @@
 # Agentry Labs
 
-![Agentry Labs: reusable skills, rules, Claude guidance, and tooling for AI agents](.github/assets/cover.jpg)
+![Agentry Labs: see what your AI agent loads, what it costs, and change it safely](.github/assets/cover.jpg)
 
-Reusable skills, rules, Claude guidance, and tooling for AI agents
+See what your AI agent loads, what it costs, and change it safely
 
 [![npm](https://img.shields.io/npm/v/@ersanyamarya/agentry-cli?label=agentry-cli)](https://www.npmjs.com/package/@ersanyamarya/agentry-cli)
 [![GitHub release](https://img.shields.io/github/v/release/ersanyamarya/agentry-labs)](https://github.com/ersanyamarya/agentry-labs/releases/latest)
@@ -38,7 +38,7 @@ Pick the skills you want afterwards: setup adds none. Open `agentry tui`, or run
 
 ## How it fits together
 
-![A skill is copied from the catalog into your library on this machine, where it costs nothing, then loaded, where it costs tokens; Claude Code reads it and Copilot and OpenCode are kept in sync](docs/images/how-it-fits.png)
+![A skill is copied from the catalog into your library on this machine, where it costs nothing, then loaded, where it costs tokens; Claude Code reads it, Copilot and OpenCode are kept in sync, and so are other agents once turned on](docs/images/how-it-fits.png)
 
 The catalog is this repo. `agentry catalog add` copies a skill into your library: a folder of topic bundles on your machine, where it costs nothing and is never published. `agentry shelf on <bundle>` loads a bundle for this project (`--global` for all projects), and that is when it starts to cost tokens. Copilot and OpenCode follow every change, and `agentry sync` catches up on anything changed outside agentry. `agentry usage` shows which skills and MCP servers Claude Code and OpenCode really used in the last 30 days, next to what they cost.
 

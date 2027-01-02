@@ -66,7 +66,7 @@ const body = `
 <div class="frame">
   <div class="left">
     <div class="logo">${logoSvg}</div>
-    <div class="eyebrow">Claude Code · Copilot · OpenCode</div>
+    <div class="eyebrow">Claude Code · Copilot · and more</div>
     <h1>${escapeHtml(title)}</h1>
     <p class="desc">${escapeHtml(tagline)}</p>
     <p class="counts">${escapeHtml(counts)}</p>
